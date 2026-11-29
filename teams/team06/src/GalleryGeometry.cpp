@@ -71,25 +71,131 @@ std::array<Vec, 4> ribbonSection(int index) {
 }
 
 constexpr int kTreeDepth = 3;
-constexpr int kBranchSlices = 5;
+constexpr int kLeavesPerSpray = 18;
+constexpr Vec kBark{0.34f, 0.23f, 0.17f};
+constexpr Vec kTwig{0.37f, 0.27f, 0.17f};
 
-void branch(float length, float radius, int depth) {
-    color(depth == 1 ? bronze : Vec{0.35f, 0.22f, 0.13f});
-    citylab::shapes::cylinder(radius, length, kBranchSlices, true);
+struct Branch {
+    float length;
+    float radius;
+    float bend;
+
+    Vec center(float t) const { return {bend * t * t, length * t, 0.0f}; }
+    Vec across(float t) const { return glm::normalize(Vec{length, -2.0f * bend * t, 0.0f}); }
+};
+
+void taperedBark(const Branch& shape, bool trunk) {
+    constexpr std::array<float, 3> levels{0.0f, 0.34f, 1.0f};
+    const std::array<float, 3> radii{trunk ? 1.23f : 1.0f, 0.75f, 0.43f};
+    const int sides = trunk ? 8 : 6;
+    const auto barkVertex = [&](std::size_t ring, int side) {
+        const float t = levels[ring];
+        const float a = (side % sides) * kFullTurn / sides;
+        const Vec outward = shape.across(t) * std::cos(a) - Vec{0, 0, std::sin(a)};
+        const float shade = 0.83f + 0.07f * (side % sides % 3) + 0.10f * t;
+        color(kBark * shade);
+        glNormal3f(outward.x, outward.y, outward.z);
+        vertex(shape.center(t) + outward * (shape.radius * radii[ring]));
+    };
+    for (std::size_t ring = 0; ring + 1 < levels.size(); ++ring) {
+        glBegin(GL_QUAD_STRIP);
+        for (int side = 0; side <= sides; ++side) {
+            barkVertex(ring + 1, side);
+            barkVertex(ring, side);
+        }
+        glEnd();
+    }
+    for (const std::size_t ring : {std::size_t{0}, levels.size() - 1}) {
+        const float t = levels[ring];
+        const Vec across = shape.across(t);
+        const Vec up{-across.y, across.x, 0.0f};
+        const Vec axis = ring == 0 ? -up : up;
+        const float radius = shape.radius * radii[ring];
+        glBegin(GL_TRIANGLE_FAN);
+        color(kBark * 0.94f);
+        glNormal3f(axis.x, axis.y, axis.z);
+        vertex(shape.center(t));
+        for (int side = 0; side <= sides; ++side) {
+            const float a = (ring == 0 ? -1.0f : 1.0f) * side * kFullTurn / sides;
+            vertex(shape.center(t) + radius * (across * std::cos(a) - Vec{0, 0, std::sin(a)}));
+        }
+        glEnd();
+    }
+}
+
+void mapleLeaf(const Vec& tint) {
+    // Two shaded halves share the ridge from the stem to the central tip.
+    constexpr std::array<Vec, 10> edge{{
+        {0, 0, -0.77f}, {-0.54f, 0.01f, -0.43f}, {-0.80f, 0.04f, 0.29f},
+        {-0.35f, -0.06f, 0.23f}, {-0.49f, 0.03f, 0.67f}, {0, 0.14f, 1.0f},
+        {0.49f, 0.03f, 0.67f}, {0.35f, -0.06f, 0.23f}, {0.80f, 0.04f, 0.29f},
+        {0.54f, 0.01f, -0.43f},
+    }};
+    constexpr std::array<int, 5> left{4, 5, 0, 1, 2};
+    constexpr std::array<int, 5> right{8, 9, 0, 5, 6};
+    glBegin(GL_TRIANGLES);
+    for (std::size_t i = 0; i + 1 < left.size(); ++i) {
+        color(tint * 0.86f);
+        triangle(edge[3], edge[left[i]], edge[left[i + 1]]);
+        color(tint);
+        triangle(edge[7], edge[right[i]], edge[right[i + 1]]);
+    }
+    glEnd();
+}
+
+void foliageSpray(const Branch& tip, Foliage foliage, float variation) {
+    constexpr std::array<Vec, 5> copper{{
+        {0.48f, 0.13f, 0.10f}, {0.64f, 0.20f, 0.12f}, {0.77f, 0.31f, 0.15f},
+        {0.86f, 0.46f, 0.22f}, {0.92f, 0.57f, 0.27f},
+    }};
+    constexpr std::array<Vec, 5> sage{{
+        {0.22f, 0.35f, 0.17f}, {0.30f, 0.43f, 0.20f}, {0.42f, 0.53f, 0.25f},
+        {0.56f, 0.60f, 0.31f}, {0.69f, 0.65f, 0.34f},
+    }};
+    const auto& shades = foliage == Foliage::Copper ? copper : sage;
+    for (int i = 0; i < kLeavesPerSpray; ++i) {
+        const float degrees = 137.51f * i + 31.0f * variation;
+        const float a = glm::radians(degrees);
+        const float radius = 0.70f * std::sqrt((i + 0.5f) / kLeavesPerSpray);
+        const Vec anchor = tip.center(0.57f + 0.087f * (i % 5));
+        const Vec petiole = anchor + Vec{radius * std::cos(a), 0.26f - 0.18f * radius,
+                                         0.86f * radius * std::sin(a)};
+        color(kTwig);
+        glBegin(GL_LINES);
+        glNormal3f(0, 1, 0);
+        vertex(anchor);
+        vertex(petiole);
+        glEnd();
+
+        MatrixFrame leaf;
+        glTranslatef(petiole.x, petiole.y, petiole.z);
+        glRotatef(90.0f - degrees, 0, 1, 0);
+        glRotatef(-27.0f + 11.0f * (i % 6), 1, 0, 0);
+        glRotatef(8.0f * (i % 5 - 2), 0, 0, 1);
+        const float size = 0.20f + 0.029f * ((i * 3) % 5);
+        glScalef(size * 0.93f, size, size);
+        glTranslatef(0, 0, 0.77f);
+        mapleLeaf(shades[(i * 2 + static_cast<int>((variation + 1.0f) * 2.0f)) % shades.size()]);
+    }
+}
+
+void branch(const Branch& shape, int depth, Foliage foliage, float variation) {
+    taperedBark(shape, depth == kTreeDepth);
     if (depth == 1) {
-        MatrixFrame leaves;
-        glTranslatef(0.0f, length * 0.9f, 0.0f);
-        glScalef(0.92f, 0.48f, 0.79f);
-        color(olive);
-        citylab::shapes::sphere(1.0f, 7, 4);
+        foliageSpray(shape, foliage, variation);
         return;
     }
-    for (const float sign : {-1.0f, 1.0f}) {
+
+    // Alternate a sweeping lateral shoot with a steeper leader.
+    for (const bool leader : {false, true}) {
         MatrixFrame fork;
-        glTranslatef(0.0f, length * 0.89f, 0.0f);
-        glRotatef(sign * 58.0f + depth * 19.0f, 0.0f, 1.0f, 0.0f);
-        glRotatef(sign * 32.0f, 0.0f, 0.0f, 1.0f);
-        branch(length * 0.72f, radius * 0.60f, depth - 1);
+        const Vec origin = shape.center(leader ? 0.95f : 0.67f);
+        glTranslatef(origin.x, origin.y, origin.z);
+        glRotatef((leader ? 118.0f : -44.0f) + 18.0f * variation + 13.0f * depth, 0, 1, 0);
+        glRotatef((leader ? 20.0f : 43.0f) - 7.0f * variation, 0, 0, 1);
+        const float length = shape.length * (leader ? 0.75f : 0.68f);
+        branch({length, shape.radius * (leader ? 0.52f : 0.48f), length * (leader ? 0.16f : -0.21f)},
+               depth - 1, foliage, leader ? -variation * 0.53f : variation * 0.74f);
     }
 }
 
@@ -269,8 +375,8 @@ void ceramicVessel() {
     glEnd();
 }
 
-void gardenTree() {
-    branch(1.65f, 0.19f, kTreeDepth);
+void gardenTree(Foliage foliage, float lean) {
+    branch({1.86f, 0.15f, 0.20f * lean}, kTreeDepth, foliage, lean);
 }
 
 }  // namespace team06

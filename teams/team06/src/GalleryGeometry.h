@@ -48,6 +48,8 @@ void galleryDoor();
 void foldedRoof(const Vec& accent);
 void ribbon();
 void ceramicVessel();
-void gardenTree();
+
+enum class Foliage { Copper, Sage };
+void gardenTree(Foliage foliage, float lean);
 
 }  // namespace team06

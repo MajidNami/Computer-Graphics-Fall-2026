@@ -477,11 +477,16 @@ void gardens(const PlotInfo& plot, const Colliders& site) {
             solid(site, {x, 0.24f, z}, {5.2f, 0.48f, 4.1f}, i % 2 ? limestone : clay);
             surface(x, 0.487f, z, 4.93f, 3.83f, olive * 0.75f);
             for (const float plant : {-1.15f, 1.15f}) {
+                const bool taller = plant * side > 0;
+                const float scale = (taller ? 1.0f : 0.89f) - 0.04f * (i % 3);
                 const Placement pose{{x + plant, 0.49f, z + 0.26f * plant}, skew + 41.0f * plant,
-                                     Vec{0.84f + 0.12f * static_cast<float>(i % 3)}};
+                                     Vec{scale}};
+                medallion(pose.position.x, 0.489f, pose.position.z, 0.51f * scale,
+                          {0.34f, 0.28f, 0.19f}, 12);
                 MatrixFrame tree;
                 pose.apply();
-                gardenTree();
+                const auto foliage = taller == (i % 2 == 0) ? Foliage::Copper : Foliage::Sage;
+                gardenTree(foliage, taller ? 0.88f : -0.72f);
             }
         }
         constexpr std::array<glm::vec2, 6> beds{{

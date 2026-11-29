@@ -7,7 +7,7 @@ Phase 1 · Build the Plot · `team06` · Culture & Education · `CU-6` · 80 × 
 | Arian Kheirandish | 40231413 | `ArianKheir` |
 | Sadra Shadmehry | 40231062 | `sadrashadmehry` |
 
-Fold Gallery is a campus for art made by bending and shaping flat material. A copper-colored ribbon stands in the street sightline, framing the entrance to the Exhibition Hall as visitors pass through the gate. The paved court carries visitors around either side of the sculpture and past outdoor reliefs to the terracotta Print Room, the teal Making Studio, or the main hall. A pair of shallow ceramic basins, planted beds, and a path around the back make the outdoor space part of the exhibition.
+Fold Gallery is a campus for art made by bending and shaping flat material. A copper-colored ribbon stands in the street sightline, framing the entrance to the Exhibition Hall as visitors pass through the gate. The paved court carries visitors around either side of the sculpture and past outdoor reliefs to the terracotta Print Room, the teal Making Studio, or the main hall. A pair of shallow ceramic basins, groves of copper and sage maples, and a path around the back make the outdoor space part of the exhibition. The folded maple leaves carry the geometry of the exhibition into the gardens.
 
 ![Dimensioned site plan showing the buildings, gate, ribbon and basins](report/site-plan.png)
 
@@ -76,7 +76,7 @@ All child placements use their immediate parent's coordinates. Change `kHall` to
 
 `FoldGallery::init()` records the full site once using `GL_COMPILE`. `draw()` replays the list, with a direct-drawing fallback for allocation failure. For the performance experiment, the same scene was built with display-list allocation bypassed and the two builds were checked in alternation.
 
-On the same Apple M5, the median of three 90-frame checker averages was 0.924 ms with direct submission and 0.853 ms with the display list, a reduction of about 8%. Both modes measured 50,632 vertices per frame.
+On the same Apple M5, the median of three 90-frame checker averages was 2.683 ms with direct submission and 2.570 ms with the display list, a reduction of about 4%. Both modes measured 92,056 vertices per frame.
 
 ### Canopy shear
 
@@ -97,7 +97,7 @@ The shear coefficient is at index 8. Only X uses Z; Y, Z and w pass through.
 
 ### Recursive plant
 
-`gardenTree()` calls `branch()` at depth 3. Each nonterminal branch draws two shorter branches relative to its tip with different rotations about Y and Z. Depths 3, 2, and 1 therefore produce 7 capped branches and 4 leaf clusters per tree. The mesh submits `7 × 26 + 4 × 64 = 438` immediate-mode vertices per tree. Counting triangle corners after expansion gives up to `7 × 60 + 4 × 168 = 1,092` per tree before discarding any degeneracies at the sphere poles. The site contains 24 trees.
+`gardenTree()` calls `branch()` at depth 3. Each nonterminal branch places two shorter branches on its curved centerline and rotates them about Y and Z. The result is seven tapered branches and four terminal sprays of 18 folded leaves per tree. Leaves follow a golden-angle spiral and attach to the branch by stems. Each tree submits `56 + 6 × 44 + 72 × (24 + 2) = 2,192` immediate-mode vertices, or 2,664 triangle corners and line endpoints after expanding the bark strips and caps. The site contains 24 trees.
 
 ### Surface of revolution
 
