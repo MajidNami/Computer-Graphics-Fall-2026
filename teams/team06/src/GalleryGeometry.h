@@ -46,8 +46,11 @@ void seat();
 void bollard();
 void galleryDoor();
 void foldedRoof(const Vec& accent);
+void studioRoof();
+void paperSail(const Vec& tint);
 void ribbon();
-void ceramicVessel();
+void ceramicVessel(int sides = 18, const Vec& body = palette::teal,
+                   const Vec& slip = palette::glaze);
 
 enum class Foliage { Copper, Sage };
 void gardenTree(Foliage foliage, float lean);

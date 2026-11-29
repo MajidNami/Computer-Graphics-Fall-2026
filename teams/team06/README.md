@@ -7,7 +7,7 @@ Phase 1 · Build the Plot · `team06` · Culture & Education · `CU-6` · 80 × 
 | Arian Kheirandish | 40231413 | `ArianKheir` |
 | Sadra Shadmehry | 40231062 | `sadrashadmehry` |
 
-Fold Gallery is a campus for art made by bending and shaping flat material. A copper-colored ribbon stands in the street sightline, framing the entrance to the Exhibition Hall as visitors pass through the gate. The paved court carries visitors around either side of the sculpture and past outdoor reliefs to the terracotta Print Room, the teal Making Studio, or the main hall. A pair of shallow ceramic basins, groves of copper and sage maples, and a path around the back make the outdoor space part of the exhibition. The folded maple leaves carry the geometry of the exhibition into the gardens.
+Fold Gallery is a campus for art made by bending and shaping material. From the street, *Unfolding* frames the entrance to the Exhibition Hall, where visitors can walk around a series of monumental paper sails. The west path leads past a walk-on star mosaic to the Print Room, with a roller press and proofs drying on a rack. On the east side, a basin with glazed ceramics leads to an open-air Making Studio with a kiln and throwing wheels beneath a circular roof. Copper and sage maples tie the outdoor spaces together.
 
 ![Dimensioned site plan showing the buildings, gate, ribbon and basins](report/site-plan.png)
 
@@ -16,11 +16,11 @@ Fold Gallery is a campus for art made by bending and shaping flat material. A co
 | Brief requirement | Implementation |
 |---|---|
 | Complete ground and paths | [`grounds()` and `gardens()`](src/MyZone.cpp) cover the site with a 9 × 11 landscape grid, a paved forecourt, three connecting approaches, a rear loop, and planted beds. The gate approach uses the plot’s actual frontage and gate width. |
-| Three main structures, eight parts each, one over 8 m | [`exhibitionHall()`](src/MyZone.cpp) rises to about 11.6 m and has 22 façade fins alone. The Print Room has 11 roof fins. The Making Studio has 11 canopy rafters. Both pavilions use [`pavilion()`](src/MyZone.cpp), with different roofs, façades and workbenches. All three entrances face the street. |
+| Three main structures, eight parts each, one over 8 m | [`exhibitionHall()`](src/MyZone.cpp) rises to about 11.6 m and has 22 façade fins. `printRoom()` pairs 11 roof fins with an off-center entry and a wide window. `makingStudio()` uses eight free-standing posts and rafters under a 24-panel ring roof. All three entrances face the street. |
 | Street-visible landmark with five parts and height ≥ 4 m | [`ribbonCourt()`](src/MyZone.cpp) assembles the 11 m-tall *Unfolding* from a closed ribbon, three plinth layers, two mounts, and a two-piece plaque. |
 | Translation, rotation, nonuniform scale and a non-Y rotation | [`Placement::apply()` and `block()`](src/GalleryGeometry.cpp) place objects and scale the unit box. The mullions, façade fins, and canopy rafters each use three different scale factors. The relief folds, sign strokes, and branches rotate about Z. |
 | Two rotations about an off-center point | [`openDoor()`](src/MyZone.cpp) swings the two door leaves by ±65° about their respective outer jambs. The three pivot calls are labeled in place. |
-| Three reusable multi-part geometries, five placements each | [`artwork()`, `seat()`, and `bollard()`](src/GalleryGeometry.cpp) are reused 44, 10, and 14 times. Each object type has a distinct placement rule or table with varying yaw or scale. |
+| Three reusable multi-part geometries, five placements each | [`artwork()`, `seat()`, and `bollard()`](src/GalleryGeometry.cpp) are reused 18, 12, and 14 times. Each object type has a distinct placement rule or table with varying yaw or scale. |
 | Two closed handmade meshes with at least ten faces in one | [`ribbon()`](src/GalleryGeometry.cpp) emits 192 quads around a closed swept section. `galleryDoor()` and `foldedRoof()` use closed polygon extrusions. `ceramicVessel()` closes both the base and the interior bottom of the revolved profile. |
 | Three nested local frames and twelve leaf-level parts | [`exhibitionHall() → hallRoof()`](src/MyZone.cpp) nests the hall, roof assembly, and individual roof bays. Each bay owns 14 separate mullions and a folded roof leaf. |
 | City contract and static discipline | [`FoldGallery`](src/MyZone.cpp) compiles static geometry and registers colliders during `init()`. Draw calls use classic OpenGL and the SDK. The plot uses zero textures, zero additional lights, and zero moving objects. |
@@ -76,11 +76,11 @@ All child placements use their immediate parent's coordinates. Change `kHall` to
 
 `FoldGallery::init()` records the full site once using `GL_COMPILE`. `draw()` replays the list, with a direct-drawing fallback for allocation failure. For the performance experiment, the same scene was built with display-list allocation bypassed and the two builds were checked in alternation.
 
-On the same Apple M5, the median of three 90-frame checker averages was 2.683 ms with direct submission and 2.570 ms with the display list, a reduction of about 4%. Both modes measured 92,056 vertices per frame.
+On the same Apple M5, the median of three 90-frame checker averages was 2.730 ms with direct submission and 2.604 ms with the display list, a reduction of about 5%. Both modes measured 93,800 vertices per frame.
 
 ### Canopy shear
 
-`pavilionCanopy()` applies a shear using `glMultMatrixf()`. For the Print Room, `k = +0.23`, so the canopy at depth `z` slides by `+0.23z` along X. The studio uses `k = −0.23`. The posts under both canopies are placed using the same rule.
+`pavilionCanopy()` applies a shear to the Print Room awning using `glMultMatrixf()`. With `k = +0.23`, a point at depth `z` slides by `+0.23z` along X. The two posts under the awning are placed using the same rule.
 
 ```text
     ⎡ 1  0  k  0 ⎤
@@ -101,7 +101,7 @@ The shear coefficient is at index 8. Only X uses Z; Y, Z and w pass through.
 
 ### Surface of revolution
 
-`ceramicVessel()` uses nine `(radius, height)` samples and 18 angular slices. It computes `Ry(θ) · (r, y, 0) = (r cos θ, y, −r sin θ)` for every ring and joins successive rings with quads. The final samples roll inward across the rim and descend to the inside floor. The inner and outer bottoms are capped with triangles.
+`ceramicVessel()` uses nine `(radius, height)` samples. The basin pots use 18 angular slices, while the studio pieces use nine. The function computes `Ry(θ) · (r, y, 0) = (r cos θ, y, −r sin θ)` for every ring and joins successive rings with quads. The final samples roll inward across the rim and descend to the inside floor. The inner and outer bottoms are capped with triangles.
 
 ## CityLab views
 
@@ -112,6 +112,8 @@ Captured through CityLab’s F12 screenshot command.
 - [Close view of *Unfolding*](report/ribbon.jpg)
 - [Exhibition Hall interior](report/interior.jpg)
 - [Print Room interior](report/print-room.jpg)
+- [Making Studio under the oculus](report/making-studio.jpg)
+- [Mosaic Terrace](report/mosaic-terrace.jpg)
 
 ## Contributions and sources
 

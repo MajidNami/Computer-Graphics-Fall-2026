@@ -342,14 +342,65 @@ void ribbon() {
     glEnd();
 }
 
-void ceramicVessel() {
+void paperSail(const Vec& tint) {
+    constexpr std::array<Vec, 6> edge{{
+        {-0.27f, 0.0f, 0.0f}, {0.34f, 0.0f, 0.0f}, {0.63f, 0.56f, -0.09f},
+        {0.29f, 1.0f, 0.16f}, {-0.35f, 0.87f, -0.08f}, {-0.59f, 0.39f, -0.17f},
+    }};
+    constexpr Vec crease{-0.08f, 0.48f, 0.29f};
+    constexpr Vec thickness{0.0f, 0.0f, 0.026f};
+    constexpr std::array<float, 6> shades{0.92f, 1.0f, 0.80f, 0.66f, 0.71f, 0.86f};
+    glBegin(GL_TRIANGLES);
+    for (std::size_t i = 0; i < edge.size(); ++i) {
+        const Vec a = edge[i];
+        const Vec b = edge[(i + 1) % edge.size()];
+        color(tint * shades[i]);
+        triangle(crease, a, b);
+        triangle(crease - thickness, b - thickness, a - thickness);
+    }
+    glEnd();
+    color(tint * 0.65f);
+    glBegin(GL_QUADS);
+    for (std::size_t i = 0; i < edge.size(); ++i) {
+        const Vec a = edge[i];
+        const Vec b = edge[(i + 1) % edge.size()];
+        quad(a, a - thickness, b - thickness, b);
+    }
+    glEnd();
+}
+
+void studioRoof() {
+    constexpr int panels = 24;
+    constexpr float inner = 3.12f;
+    constexpr float outer = 7.95f;
+    const auto ring = [](float radius, float y, int index) {
+        const float a = kFullTurn * (index % panels) / panels;
+        return Vec{radius * std::cos(a), y, -radius * std::sin(a)};
+    };
+    glBegin(GL_QUADS);
+    for (int i = 0; i < panels; ++i) {
+        const Vec a = ring(inner, 5.56f, i), b = ring(inner, 5.56f, i + 1);
+        const Vec c = ring(outer, 4.82f, i + 1), d = ring(outer, 4.82f, i);
+        constexpr Vec thickness{0.0f, 0.26f, 0.0f};
+        color(i % 3 == 0 ? teal : glaze);
+        quad(a, d, c, b);
+        color(limestone);
+        quad(a - thickness, b - thickness, c - thickness, d - thickness);
+        color(bronze);
+        quad(b, b - thickness, a - thickness, a);
+        color(teal);
+        quad(d, d - thickness, c - thickness, c);
+    }
+    glEnd();
+}
+
+void ceramicVessel(int sides, const Vec& body, const Vec& slip) {
     // Radius and height of the stepped ceramic profile.
     constexpr std::array<glm::vec2, 9> profile{{
         {0.41f, 0.0f}, {0.55f, 0.16f}, {0.76f, 0.43f}, {0.84f, 0.80f},
         {0.63f, 1.19f}, {0.36f, 1.44f}, {0.43f, 1.60f}, {0.35f, 1.60f},
         {0.28f, 1.28f},
     }};
-    constexpr int sides = 18;
     const auto rotated = [&](std::size_t row, int side) {
         const float a = side % sides * kFullTurn / sides;
         const glm::vec2 p = profile[row];
@@ -357,7 +408,7 @@ void ceramicVessel() {
     };
     glBegin(GL_QUADS);
     for (std::size_t row = 0; row + 1 < profile.size(); ++row) {
-        color(row == 6 ? amber : (row % 2 == 0 ? teal : glaze));
+        color(row == 6 ? amber : (row % 2 == 0 ? body : slip));
         for (int i = 0; i < sides; ++i) {
             quad(rotated(row, i), rotated(row, i + 1),
                  rotated(row + 1, i + 1), rotated(row + 1, i));
@@ -367,7 +418,7 @@ void ceramicVessel() {
     glBegin(GL_TRIANGLES);
     const std::size_t interior = profile.size() - 1;
     for (int i = 0; i < sides; ++i) {
-        color(teal);
+        color(body);
         triangle({0.0f, 0.0f, 0.0f}, rotated(0, i + 1), rotated(0, i));
         color(ink);
         triangle({0.0f, profile.back().y, 0.0f}, rotated(interior, i), rotated(interior, i + 1));
