@@ -460,11 +460,19 @@ void furniture(const PlotInfo& plot, const Colliders& site) {
 
 void gardens(const PlotInfo& plot, const Colliders& site) {
     const float edge = std::min(plot.width * 0.5f - 4.4f, 35.6f);
-    constexpr std::array<float, 6> depths{41.7f, 22.33f, -5.55f, -14.5f, -31.3f, -45.8f};
+    struct TreeBed {
+        float inset;
+        float z;
+    };
+    constexpr std::array<TreeBed, 6> treeBeds{{
+        {0.0f, 41.7f}, {0.0f, 22.33f}, {0.0f, -5.55f},
+        {9.7f, -6.8f},  // Lawn between the hall terrace and the pavilions.
+        {0.0f, -31.3f}, {10.0f, -45.8f},
+    }};
     for (const float side : {-1.0f, 1.0f}) {
-        for (std::size_t i = 0; i < depths.size(); ++i) {
-            const float x = side * (edge - (i == 5 ? 10.0f : i == 3 ? 6.9f : 0.0f));
-            const float z = depths[i];
+        for (std::size_t i = 0; i < treeBeds.size(); ++i) {
+            const float x = side * (edge - treeBeds[i].inset);
+            const float z = treeBeds[i].z;
             const float skew = side * (13.0f + 24.0f * static_cast<float>(i));
             solid(site, {x, 0.24f, z}, {5.2f, 0.48f, 4.1f}, i % 2 ? limestone : clay);
             surface(x, 0.487f, z, 4.93f, 3.83f, olive * 0.75f);
