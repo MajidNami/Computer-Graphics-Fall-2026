@@ -460,7 +460,9 @@ void Application::render() {
         const PlotLayout* f = focusedPlot();
         city_.drawPlotBorders({0.3f, 1.0f, 0.5f}, f ? f->id : std::string());
     }
-    if (camera_.mode() == CameraMode::Walk && options_.bench == 0) {
+    // The hands belong to the display: F10, the checker, scripted screenshots and
+    // benchmarks hide them together with the HUD.
+    if (camera_.mode() == CameraMode::Walk && showHud_) {
         hands_.draw(static_cast<float>(w) / h, env_);
     }
     if (showHud_) drawOverlay();

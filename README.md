@@ -539,7 +539,9 @@ your zone can react to keys of its own.
 
 The walking view shows two hands in full-finger leather gloves, with padded
 knuckles and jacket sleeves. They sway as you move and look around.
-Fly and orbit modes keep an unobstructed view of the city.
+Fly and orbit modes keep an unobstructed view of the city, and **F10** hides
+the hands together with the rest of the display (the check screenshots never
+show them).
 
 [Preview of the gloved walking view](docs/images/first-person-gloves.png).
 
