@@ -67,6 +67,58 @@ constexpr Rgb kTrunkBrown{0.42f, 0.28f, 0.17f};
 constexpr Rgb kLeafGreenA{0.24f, 0.52f, 0.23f};
 constexpr Rgb kLeafGreenB{0.29f, 0.58f, 0.27f};
 constexpr Rgb kLampGlow{0.98f, 0.92f, 0.72f};
+constexpr Rgb kInteriorFloor{0.80f, 0.79f, 0.76f};
+constexpr Rgb kInteriorRunner{0.68f, 0.70f, 0.73f};
+constexpr Rgb kInteriorCeiling{0.93f, 0.93f, 0.91f};
+constexpr Rgb kSkinTone{0.88f, 0.72f, 0.60f};
+constexpr Rgb kUniformShirt{0.78f, 0.87f, 0.95f};
+constexpr Rgb kUniformPants{0.18f, 0.21f, 0.26f};
+constexpr Rgb kHairDark{0.18f, 0.14f, 0.12f};
+
+// Ground-floor shell & interior layout constants (relative to TerminalRoot).
+constexpr float kTerminalWallT = 0.30f;
+constexpr float kTerminalDoorHalfW = 2.30f;
+constexpr float kTerminalDoorH = 2.95f;
+constexpr float kTerminalDoorOpenDeg = 70.0f;
+constexpr float kTerminalWinMinY = 0.65f;
+constexpr float kTerminalWinMaxY = 3.50f;
+constexpr float kInteriorFloorY = 0.01f;
+constexpr float kInteriorCeilingY = 4.14f;
+
+// Interior zone placements (relative to TerminalRoot).
+constexpr float kTicketCounterX = -13.05f;
+constexpr float kTicketCounterZ[3] = {-3.70f, -1.50f, 0.70f};
+constexpr float kTicketClerkX = -14.10f;
+constexpr float kTicketClerkZ = -1.50f;
+
+constexpr float kInfoDeskX = -6.20f;
+constexpr float kInfoDeskZ = 2.60f;
+constexpr float kInfoClerkX = -6.20f;
+constexpr float kInfoClerkZ = 1.55f;
+
+constexpr float kAtmX = -15.05f;
+constexpr float kAtmZ = 4.60f;
+
+constexpr float kVendingX = 14.95f;
+constexpr float kVendingZ = -0.20f;
+
+constexpr float kDepartBoardX = 5.10f;
+constexpr float kDepartBoardY = 1.45f;
+constexpr float kDepartBoardZ = -7.38f;
+
+struct InteriorLightPlacement {
+    float x;
+    float z;
+};
+
+constexpr InteriorLightPlacement kInteriorFixtures[6] = {
+    {-9.5f, -3.5f},
+    {0.0f, -3.5f},
+    {9.5f, -3.5f},
+    {-9.5f, 3.5f},
+    {0.0f, 3.5f},
+    {9.5f, 3.5f},
+};
 
 // Data structures for geometry reuse ("one geometry, many transforms").
 struct ColumnPlacement {
@@ -147,6 +199,16 @@ constexpr BenchPlacement kWaitingBenches[5] = {
     {13.5f, kPlatformDeckY, -3.2f, 180.0f, 1.15f},
     {14.2f, kPlazaY, 34.0f, 0.0f, 0.95f},
     {17.8f, kPlazaY, 34.0f, 0.0f, 0.95f},
+};
+
+// 6 waiting seat bench rows (3 seats each) in the east waiting lounge, facing -z.
+constexpr BenchPlacement kInteriorBenchRows[6] = {
+    {6.2f, kInteriorFloorY, -3.2f, 180.0f, 1.00f},
+    {10.2f, kInteriorFloorY, -3.2f, 180.0f, 1.00f},
+    {6.2f, kInteriorFloorY, -0.2f, 180.0f, 1.00f},
+    {10.2f, kInteriorFloorY, -0.2f, 180.0f, 1.00f},
+    {6.2f, kInteriorFloorY, 2.8f, 180.0f, 1.00f},
+    {10.2f, kInteriorFloorY, 2.8f, 180.0f, 1.00f},
 };
 
 // 2 static coach buses parked at Boarding Bays 1 and 2.

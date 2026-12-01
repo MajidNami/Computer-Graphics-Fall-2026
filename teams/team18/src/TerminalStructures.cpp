@@ -22,14 +22,30 @@ void drawPlaneAt(float x, float y, float z, float w, float d) {
     glPopMatrix();
 }
 
-// Level 2A under TerminalRoot: ground floor walls, pilasters, glazed bays, and pivot doors.
-void drawTerminalGroundFloor() {
+void drawSwingDoorLeaf(float centerX, float hingeX, float hingeZ, float angleDeg, bool glassPass) {
+    glPushMatrix();
+    glTranslatef(hingeX, 0.0f, hingeZ);            // T(p): move hinge back to pivot location
+    glRotatef(angleDeg, 0.0f, 1.0f, 0.0f);         // R: swing door outward around hinge edge
+    glTranslatef(-hingeX, 0.0f, -hingeZ);          // T(-p): bring door hinge to origin
+    if (glassPass) {
+        glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.36f);
+        drawBoxAt(centerX, 0.12f, hingeZ, 2.02f, 2.60f, 0.05f);
+    } else {
+        setColor(kSteelDark);
+        drawBoxAt(centerX, 0.04f, hingeZ, 2.10f, 0.08f, 0.08f);
+        drawBoxAt(centerX, 2.72f, hingeZ, 2.10f, 0.08f, 0.08f);
+        drawBoxAt(hingeX + (centerX > hingeX ? 0.04f : -0.04f), 0.04f, hingeZ, 0.08f, 2.76f, 0.08f);
+        drawBoxAt(centerX + (centerX > hingeX ? 1.01f : -1.01f), 0.04f, hingeZ, 0.08f, 2.76f, 0.08f);
+        setColor(kTransitOrange);
+        drawBoxAt(centerX, 1.15f, hingeZ, 2.06f, 0.12f, 0.11f);
+    }
+    glPopMatrix();
+}
+
+// Level 2A under TerminalRoot: open ground-floor shell, concourse interior, portals, windows, and pivot doors.
+void drawTerminalGroundFloor(const InteriorTextures& interiorTextures, GLuint interiorList, float daylight) {
     glPushMatrix();
     // Level 2 frame at y = 0 relative to TerminalRoot
-
-    // Core ground floor volume
-    setColor(kConcreteLight);
-    drawBoxAt(0.0f, 0.0f, 0.0f, 31.6f, kTerminalGroundH, 15.6f);
 
     // Front & rear access ramps (custom shape)
     setColor(kPlazaStone);
@@ -44,55 +60,86 @@ void drawTerminalGroundFloor() {
     drawAccessRamp(10.0f, kTerminalPlinthY - kConcourseY, 2.2f);
     glPopMatrix();
 
+    // Enable local interior point lights (GL_LIGHT1, GL_LIGHT2) while drawing ground concourse.
+    enableInteriorLighting(daylight);
+
+    // Interior floor, ceiling, fixtures, counters, desks, ATM, vending, seating, departure board, clerks.
+    if (interiorList != 0) {
+        glCallList(interiorList);
+    } else {
+        drawTerminalInterior(interiorTextures);
+    }
+
+    // Ground-floor perimeter walls with open front/rear portals and glazed window openings.
+    setColor(kConcreteLight);
+    for (const float sx : {-15.65f, 15.65f}) {
+        drawBoxAt(sx, 0.0f, 0.0f, kTerminalWallT, kTerminalGroundH, 15.6f);
+    }
+    for (const float wz : {7.65f, -7.65f}) {
+        // Outer corner piers
+        drawBoxAt(-14.30f, 0.0f, wz, 2.40f, kTerminalGroundH, kTerminalWallT);
+        drawBoxAt(14.30f, 0.0f, wz, 2.40f, kTerminalGroundH, kTerminalWallT);
+        // Window sills and headers
+        for (const float wx : {-10.50f, 10.50f}) {
+            drawBoxAt(wx, 0.0f, wz, 5.20f, kTerminalWinMinY, kTerminalWallT);
+            drawBoxAt(wx, kTerminalWinMaxY, wz, 5.20f, kTerminalGroundH - kTerminalWinMaxY, kTerminalWallT);
+        }
+        // Center-flanking piers around the 4.6 m portal
+        drawBoxAt(-5.10f, 0.0f, wz, 5.60f, kTerminalGroundH, kTerminalWallT);
+        drawBoxAt(5.10f, 0.0f, wz, 5.60f, kTerminalGroundH, kTerminalWallT);
+        // Portal header lintel
+        drawBoxAt(0.0f, kTerminalDoorH, wz, kTerminalDoorHalfW * 2.0f, kTerminalGroundH - kTerminalDoorH,
+                  kTerminalWallT);
+    }
+
     // Level 3 leaves: 4 front facade structural pilasters
     setColor(kConcreteMid);
     for (const float px : {-14.0f, -7.0f, 7.0f, 14.0f}) {
         drawBoxAt(px, 0.0f, 7.85f, 0.90f, kTerminalGroundH, 0.45f);
     }
 
-    // Level 3 leaves: 4 glazed curtain window bays (2 front, 2 rear)
-    setColor(kGlassTint);
-    for (const float wx : {-10.5f, 10.5f}) {
-        drawBoxAt(wx, 0.65f, 7.82f, 5.2f, 2.85f, 0.08f);
-        drawBoxAt(wx, 0.65f, -7.82f, 5.2f, 2.85f, 0.08f);
-    }
-
-    // Level 3 leaves: entrance portal recess & frame
+    // Level 3 leaves: curtain window mullions & perimeter frames (2 front, 2 rear)
     setColor(kSteelDark);
-    drawBoxAt(0.0f, 0.0f, 7.83f, 5.4f, 3.25f, 0.14f);
-    drawBoxAt(0.0f, 0.0f, -7.83f, 5.4f, 3.25f, 0.14f);
+    for (const float wz : {7.66f, -7.66f}) {
+        for (const float wx : {-10.5f, 10.5f}) {
+            drawBoxAt(wx, kTerminalWinMinY, wz, 5.20f, 0.07f, 0.34f);
+            drawBoxAt(wx, kTerminalWinMaxY - 0.07f, wz, 5.20f, 0.07f, 0.34f);
+            drawBoxAt(wx, 2.65f, wz, 5.20f, 0.07f, 0.14f);
+            drawBoxAt(wx, kTerminalWinMinY, wz, 0.09f, kTerminalWinMaxY - kTerminalWinMinY, 0.14f);
+        }
+    }
 
-    // Level 3 leaves: Pivot Rotation #1 - Two glass entrance swing doors rotated around hinge edges.
-    // Left door hinge at local p = (-2.3, 0, 7.90), rotated -55 deg around Y (swings outward +z).
-    {
-        const float px = -2.3f;
-        const float py = 0.0f;
-        const float pz = 7.90f;
-        glPushMatrix();
-        glTranslatef(px, py, pz);                  // T(p): move hinge back to pivot location
-        glRotatef(-55.0f, 0.0f, 1.0f, 0.0f);       // R: swing door outward 55 deg
-        glTranslatef(-px, -py, -pz);               // T(-p): bring door hinge to origin
-        setColor(kGlassTint);
-        drawBoxAt(-1.25f, 0.05f, 7.90f, 2.10f, 2.75f, 0.08f);
-        setColor(kTransitOrange);
-        drawBoxAt(-1.25f, 1.15f, 7.90f, 2.10f, 0.12f, 0.11f);
-        glPopMatrix();
+    // Level 3 leaves: open front & rear entrance portal frames
+    setColor(kSteelDark);
+    for (const float pz : {7.68f, -7.68f}) {
+        drawBoxAt(-2.50f, 0.0f, pz, 0.40f, 3.25f, 0.44f);
+        drawBoxAt(2.50f, 0.0f, pz, 0.40f, 3.25f, 0.44f);
+        drawBoxAt(0.0f, kTerminalDoorH, pz, 5.40f, 0.30f, 0.44f);
     }
-    // Right door hinge at local p = (+2.3, 0, 7.90), rotated +55 deg around Y (swings outward +z).
-    {
-        const float px = 2.3f;
-        const float py = 0.0f;
-        const float pz = 7.90f;
-        glPushMatrix();
-        glTranslatef(px, py, pz);                  // T(p)
-        glRotatef(55.0f, 0.0f, 1.0f, 0.0f);        // R
-        glTranslatef(-px, -py, -pz);               // T(-p)
-        setColor(kGlassTint);
-        drawBoxAt(1.25f, 0.05f, 7.90f, 2.10f, 2.75f, 0.08f);
-        setColor(kTransitOrange);
-        drawBoxAt(1.25f, 1.15f, 7.90f, 2.10f, 0.12f, 0.11f);
-        glPopMatrix();
+
+    // Level 3 leaves: Pivot Rotation #1 - Front & rear glass swing doors (frames & push bars).
+    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, 7.90f, -kTerminalDoorOpenDeg, false);
+    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, 7.90f, kTerminalDoorOpenDeg, false);
+    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, -7.90f, kTerminalDoorOpenDeg, false);
+    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, -7.90f, -kTerminalDoorOpenDeg, false);
+
+    // Translucent glass pass for curtain windows and swing doors (drawn after opaque interior).
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.34f);
+    for (const float wx : {-10.5f, 10.5f}) {
+        drawBoxAt(wx, kTerminalWinMinY + 0.07f, 7.72f, 5.12f, kTerminalWinMaxY - kTerminalWinMinY - 0.14f, 0.06f);
+        drawBoxAt(wx, kTerminalWinMinY + 0.07f, -7.72f, 5.12f, kTerminalWinMaxY - kTerminalWinMinY - 0.14f, 0.06f);
     }
+    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, 7.90f, -kTerminalDoorOpenDeg, true);
+    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, 7.90f, kTerminalDoorOpenDeg, true);
+    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, -7.90f, kTerminalDoorOpenDeg, true);
+    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, -7.90f, -kTerminalDoorOpenDeg, true);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+
+    disableInteriorLighting();
 
     glPopMatrix();
 }
@@ -246,7 +293,7 @@ void drawGroundAndCirculation(const PlotInfo& plot) {
     }
 }
 
-void drawMainTerminalHierarchy() {
+void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint interiorList, float daylight) {
     // Level 1 (Root): TerminalRoot frame in plot-local space
     glPushMatrix();
     glTranslatef(kTerminalCenterX, kTerminalPlinthY, kTerminalCenterZ);
@@ -255,8 +302,8 @@ void drawMainTerminalHierarchy() {
     setColor(kConcreteMid);
     drawBoxAt(0.0f, -kTerminalPlinthY, 0.0f, kTerminalWidth + 1.2f, kTerminalPlinthY, kTerminalDepth + 1.2f);
 
-    // Level 2 children: moving TerminalRoot moves all floors, windows, doors, canopy, and penthouse
-    drawTerminalGroundFloor();
+    // Level 2 children: moving TerminalRoot moves all floors, interior, windows, doors, canopy, and penthouse
+    drawTerminalGroundFloor(interiorTextures, interiorList, daylight);
     drawTerminalSecondFloor();
     drawTerminalEntranceCanopy();
     drawTerminalRoofPenthouse();

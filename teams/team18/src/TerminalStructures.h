@@ -2,13 +2,15 @@
 
 #include <citylab/CityLab.h>
 
+#include "TerminalInterior.h"
+
 namespace team18 {
 
 // Base ground, asphalt apron, bus lanes, markings, plazas, walkways, and medians.
 void drawGroundAndCirculation(const citylab::PlotInfo& plot);
 
-// 3-level hierarchical 2-story main terminal building (height ~9.2 m).
-void drawMainTerminalHierarchy();
+// 3-level hierarchical 2-story main terminal building (height ~9.2 m) with walkable ground concourse.
+void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint interiorList, float daylight);
 
 // Covered boarding platform with ramps, wave canopy, and bay signs.
 void drawCoveredBoardingPlatform();

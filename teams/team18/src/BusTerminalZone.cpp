@@ -3,6 +3,7 @@
 #include <citylab/CityLab.h>
 
 #include "ReusableAssets.h"
+#include "TerminalInterior.h"
 #include "TerminalStructures.h"
 #include "TerminalTypes.h"
 
@@ -13,10 +14,52 @@ using namespace citylab;
 class BusTerminalZone final : public Zone {
 public:
     void init(Context& ctx) override {
+        interiorTextures_ = createInteriorTextures(ctx);
+        interiorList_ = buildInteriorDisplayList(interiorTextures_);
+
         // Keep the 10 m front gate strip (x in [-5, +5], z in [+42, +50]) clear of colliders.
 
-        // Main 2-Story Terminal Building
-        ctx.addCollider({-16.2f, 0.0f, 7.0f}, {16.2f, 9.2f, 23.0f});
+        // Walkable ground slabs (height <= 0.45 m acts as step/floor rather than horizontal blocker)
+        ctx.addCollider({-16.6f, 0.0f, 6.4f}, {16.6f, kInteriorFloorY + kTerminalPlinthY, 23.6f});
+        ctx.addCollider({-22.0f, 0.0f, kPlatformCenterZ - kPlatformDepth * 0.5f},
+                        {22.0f, kPlatformDeckY, kPlatformCenterZ + kPlatformDepth * 0.5f});
+
+        // Main 2-Story Terminal overhead story (above walking height)
+        ctx.addCollider({-16.6f, 4.26f, 6.6f}, {16.6f, 9.40f, 23.4f});
+
+        // Main Terminal ground-floor perimeter walls with open front entrance and rear exit (x in [-2.3, +2.3])
+        ctx.addCollider({-15.80f, 0.06f, 7.20f}, {-15.50f, 4.26f, 22.80f});  // West wall
+        ctx.addCollider({15.50f, 0.06f, 7.20f}, {15.80f, 4.26f, 22.80f});    // East wall
+        ctx.addCollider({-15.80f, 0.06f, 22.50f}, {-2.30f, 4.26f, 23.08f});  // Front wall left
+        ctx.addCollider({2.30f, 0.06f, 22.50f}, {15.80f, 4.26f, 23.08f});    // Front wall right
+        ctx.addCollider({-2.30f, 3.01f, 22.50f}, {2.30f, 4.26f, 23.08f});    // Front portal lintel
+        ctx.addCollider({-15.80f, 0.06f, 6.92f}, {-2.30f, 4.26f, 7.50f});    // Rear wall left
+        ctx.addCollider({2.30f, 0.06f, 6.92f}, {15.80f, 4.26f, 7.50f});      // Rear wall right
+        ctx.addCollider({-2.30f, 3.01f, 6.92f}, {2.30f, 4.26f, 7.50f});      // Rear portal lintel
+
+        // Open swing door leaves (leaves x in [-1.25, +1.25] unobstructed)
+        ctx.addCollider({-2.34f, 0.06f, 22.86f}, {-1.55f, 2.90f, 24.90f});
+        ctx.addCollider({1.55f, 0.06f, 22.86f}, {2.34f, 2.90f, 24.90f});
+        ctx.addCollider({-2.34f, 0.06f, 5.10f}, {-1.55f, 2.90f, 7.14f});
+        ctx.addCollider({1.55f, 0.06f, 5.10f}, {2.34f, 2.90f, 7.14f});
+
+        // Interior concourse furniture & staff colliders
+        const float zOff = kTerminalCenterZ;
+        ctx.addCollider({-13.55f, 0.07f, zOff - 4.80f}, {-12.45f, 3.40f, zOff + 1.80f});  // Ticket counters
+        ctx.addCollider({kTicketClerkX - 0.26f, 0.07f, zOff + kTicketClerkZ - 0.32f},
+                        {kTicketClerkX + 0.26f, 1.85f, zOff + kTicketClerkZ + 0.32f});     // Standing clerk
+        ctx.addCollider({kInfoDeskX - 1.60f, 0.07f, zOff + kInfoDeskZ - 0.50f},
+                        {kInfoDeskX + 1.60f, 3.10f, zOff + kInfoDeskZ + 0.50f});           // Information desk
+        ctx.addCollider({kInfoClerkX - 0.35f, 0.07f, zOff + kInfoClerkZ - 0.37f},
+                        {kInfoClerkX + 0.35f, 1.65f, zOff + kInfoClerkZ + 0.37f});         // Seated clerk & chair
+        ctx.addCollider({kAtmX - 0.45f, 0.07f, zOff + kAtmZ - 0.50f},
+                        {kAtmX + 0.40f, 2.15f, zOff + kAtmZ + 0.50f});                     // ATM
+        ctx.addCollider({kVendingX - 0.46f, 0.07f, zOff + kVendingZ - 0.70f},
+                        {kVendingX + 0.50f, 2.20f, zOff + kVendingZ + 0.70f});             // Vending machine
+        for (const auto& bench : kInteriorBenchRows) {
+            ctx.addCollider({bench.x - 1.04f, 0.07f, zOff + bench.z - 0.30f},
+                            {bench.x + 1.04f, 0.96f, zOff + bench.z + 0.30f});             // Waiting seats
+        }
 
         // Ticket & Information Kiosk
         ctx.addCollider({-19.2f, 0.0f, 31.3f}, {-12.8f, 4.0f, 36.7f});
@@ -55,7 +98,7 @@ public:
 
     void draw(const Context& ctx) const override {
         drawGroundAndCirculation(ctx.plot());
-        drawMainTerminalHierarchy();
+        drawMainTerminalHierarchy(interiorTextures_, interiorList_, ctx.frame().daylight);
         drawCoveredBoardingPlatform();
         drawTicketKiosk();
         drawWaitingPavilion();
@@ -63,6 +106,10 @@ public:
         drawBusLaneBoomBarrier();
         drawAllReusableAssets();
     }
+
+private:
+    InteriorTextures interiorTextures_{};
+    GLuint interiorList_ = 0;
 };
 
 }  // namespace team18
