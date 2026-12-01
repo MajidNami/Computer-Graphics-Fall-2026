@@ -1,0 +1,13 @@
+#pragma once
+
+namespace team18 {
+
+// Closed, counter-clockwise corrugated wave canopy centred at (0, 0, 0)
+// in x and z. With numWaves >= 3, produces >= 26 closed quad faces.
+void drawWaveCanopySegment(float width, float depth, float thickness, int numWaves);
+
+// Closed, counter-clockwise trapezoidal access ramp standing on y = 0.
+// Low toe is at z = +depth/2; top landing (y = height) is at z = -depth/2.
+void drawAccessRamp(float width, float height, float depth);
+
+}  // namespace team18
