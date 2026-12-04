@@ -7,8 +7,8 @@ This folder belongs to your team alone. Do not change anything outside
 
 | Name | Student ID | GitHub login |
 |---|---|---|
-| | | |
-| | | |
+|Mahya Beheshti|40131060|mahya-beheshti|
+|Mahsa Kashani|40131034|mahsa-kashani|
 
 ## Place
 

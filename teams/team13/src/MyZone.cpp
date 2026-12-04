@@ -11,9 +11,15 @@
 
 #include <citylab/CityLab.h>
 
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <vector>
+
 namespace team13 {
 
 using namespace citylab;
+
 
 class MyZone : public Zone {
 public:
