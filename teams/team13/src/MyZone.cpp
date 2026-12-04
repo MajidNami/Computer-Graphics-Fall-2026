@@ -324,7 +324,7 @@ void drawRollerCoaster() {
         }
     }
     for (int car = 0; car < 4; ++car) {
-        const float phase = 1.35f + car * 0.105f;
+        const float phase = 1.28f + car * 0.18f;
         const glm::vec3 position = trackPoint(phase);
         const glm::vec3 tangent = glm::normalize(trackPoint(phase + 0.001f) - position);
         glPushMatrix();
@@ -334,6 +334,7 @@ void drawRollerCoaster() {
         box(0, 0.4f, 0, 1.25f, 0.65f, 1.65f, car % 2 ? kGold : kCoral);
         box(0, 0.9f, -0.55f, 1.1f, 0.7f, 0.22f, kNavy);
         box(0, 0.82f, 0.3f, 1.25f, 0.08f, 0.1f, kSteel);
+        box(0, 0.25f, -0.9f, 0.12f, 0.12f, 0.3f, kSteel);
         for (float side : {-0.7f, 0.7f})
             for (float axle : {-0.5f, 0.5f})
                 box(side, 0.1f, axle, 0.18f, 0.3f, 0.3f, kNavy);
@@ -467,6 +468,8 @@ public:
         scaleX_ = plot.width / 80.0f;
         scaleZ_ = plot.depth / 100.0f;
         scaleY_ = std::min(1.0f, plot.height / 32.0f);
+        wheelScale_ = std::min({1.15f, scaleX_, scaleZ_});
+        carouselScale_ = std::min({1.4f, scaleX_, scaleZ_});
         scenery_ = glGenLists(1);
         if (scenery_ != 0) {
             glNewList(scenery_, GL_COMPILE);
@@ -479,11 +482,11 @@ public:
             drawFerrisWheel();
             glEndList();
         }
-        addCollider(ctx, {-15 / scaleX_, 0, -29 - 6 / scaleZ_},
-                    {15 / scaleX_, 28, -29 + 6 / scaleZ_});
+        addCollider(ctx, {-15 * wheelScale_ / scaleX_, 0, -29 - 6 * wheelScale_ / scaleZ_},
+                    {15 * wheelScale_ / scaleX_, 32, -29 + 6 * wheelScale_ / scaleZ_});
         addCollider(ctx, {-36.5f, 0, -19.5f}, {-11.5f, 10, 20.5f});
-        addCollider(ctx, {24 - 8.4f / scaleX_, 0, -8.4f / scaleZ_},
-                    {24 + 8.4f / scaleX_, 9.5f, 8.4f / scaleZ_});
+        addCollider(ctx, {24 - 8.4f * carouselScale_ / scaleX_, 0, -8.4f * carouselScale_ / scaleZ_},
+                    {24 + 8.4f * carouselScale_ / scaleX_, 9.5f, 8.4f * carouselScale_ / scaleZ_});
         addCollider(ctx, {16, 0, -33.5f}, {32, 5.4f, -20.5f});
         addCollider(ctx, {-2.2f, 0, 16.8f}, {2.2f, 3.4f, 21.2f});
         for (int stall = 0; stall < 6; ++stall) {
@@ -499,7 +502,7 @@ public:
         else drawPark(ctx.plot());
         glPushMatrix();
         glTranslatef(shiftParent_ ? 3.0f : 0.0f, 0, -29 * scaleZ_);
-        glScalef(1, scaleY_, 1);
+        glScalef(wheelScale_, wheelScale_ * scaleY_, wheelScale_);
         if (wheel_ != 0) glCallList(wheel_);
         else drawFerrisWheel();
         glPopMatrix();
@@ -551,7 +554,7 @@ private:
         glPopMatrix();
         glPushMatrix();
         glTranslatef(24, 0, 0);
-        glScalef(1 / scaleX_, 1, 1 / scaleZ_);
+        glScalef(carouselScale_ / scaleX_, 1, carouselScale_ / scaleZ_);
         glRotatef(-12, 0, 1, 0);
         drawCarousel();
         glPopMatrix();
@@ -578,6 +581,8 @@ private:
             box(side, 0.025f, -5.5f, 4, 0.05f, 67, kCream);
         box(24, 0.03f, 16, 5, 0.06f, 24, kCream);
         box(24, 0.025f, -24, 4, 0.05f, 30, kCream);
+        box(14, 0.025f, 0, 18, 0.05f, 3, kCream);
+        box(14, 0.025f, 16, 18, 0.05f, 3, kCream);
         box(-25, 0.025f, 38, 16, 0.05f, 11, kCream);
         box(-24, 0.03f, 25, 5, 0.06f, 6, kCream);
         glPushMatrix();
@@ -657,6 +662,22 @@ private:
     }
 
     void drawLandscape() const {
+        const std::array<glm::vec2, 3> gardenTrees{{{14, 5}, {14, -7}, {17, 22}}};
+        for (const auto& position : gardenTrees) {
+            glPushMatrix();
+            glTranslatef(position.x, 0, position.y);
+            glRotatef(position.y * 5, 0, 1, 0);
+            drawTree();
+            glPopMatrix();
+        }
+        const std::array<glm::vec2, 4> gardenBeds{{{18, 18}, {12, 8}, {12, -8}, {20, 22}}};
+        for (const auto& position : gardenBeds) {
+            glPushMatrix();
+            glTranslatef(position.x, 0, position.y);
+            glRotatef(30, 0, 1, 0);
+            drawFlowerBed();
+            glPopMatrix();
+        }
         fence(0, -48.5f, 76);
         fence(-38.5f, 0, 97, 90);
         fence(38.5f, 0, 97, 90);
@@ -706,6 +727,8 @@ private:
     float scaleX_ = 1;
     float scaleY_ = 1;
     float scaleZ_ = 1;
+    float wheelScale_ = 1;
+    float carouselScale_ = 1;
     bool showMath_ = false;
     bool swapOrder_ = false;
     bool shiftParent_ = false;
