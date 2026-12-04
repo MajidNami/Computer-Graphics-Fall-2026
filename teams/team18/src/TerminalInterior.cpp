@@ -838,7 +838,35 @@ InteriorTextures createInteriorTextures(Context& ctx) {
         out.floorTile = c.upload(ctx, true);
     }
 
+    // 7. "BUS ENTRY" roadside sign texture (256x96)
+    {
+        TextureCanvas c(256, 96, cBlue);
+        c.fillRect(0, 0, 256, 6, {46, 178, 92});
+        c.fillRect(0, 90, 256, 6, {46, 178, 92});
+        c.fillRect(8, 12, 240, 2, cWhite);
+        c.fillRect(8, 82, 240, 2, cWhite);
+        c.drawTextCentered(128, 22, "BUS ENTRY", 4, cWhite);
+        c.drawTextCentered(128, 60, "KEEP RIGHT", 2, cAmber);
+        out.busEntrySign = c.upload(ctx);
+    }
+
+    // 8. "BUS EXIT" roadside sign texture (256x96)
+    {
+        TextureCanvas c(256, 96, cDarkBlue);
+        c.fillRect(0, 0, 256, 6, cOrange);
+        c.fillRect(0, 90, 256, 6, cOrange);
+        c.fillRect(8, 12, 240, 2, cWhite);
+        c.fillRect(8, 82, 240, 2, cWhite);
+        c.drawTextCentered(128, 22, "BUS EXIT", 4, cWhite);
+        c.drawTextCentered(128, 60, "STOP ON EXIT", 2, cOrange);
+        out.busExitSign = c.upload(ctx);
+    }
+
     return out;
+}
+
+void drawTexturedSignQuad(GLuint texId, float width, float height, float emissionBoost) {
+    drawTexturedPanel(texId, width, height, emissionBoost);
 }
 
 GLuint buildInteriorDisplayList(const InteriorTextures& textures) {

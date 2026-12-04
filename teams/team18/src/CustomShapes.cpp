@@ -172,4 +172,27 @@ void drawAccessRamp(float width, float height, float depth) {
     glEnd();
 }
 
+void drawRoadArrow(float shaftWidth, float shaftLength, float headWidth, float headLength) {
+    const float hs = shaftWidth * 0.5f;
+    const float hh = headWidth * 0.5f;
+    const float totalLen = shaftLength + headLength;
+    const float zTail = totalLen * 0.5f;
+    const float zNeck = zTail - shaftLength;
+    const float zTip = -totalLen * 0.5f;
+
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    glBegin(GL_QUADS);
+    glVertex3f(-hs, 0.0f, zTail);
+    glVertex3f(hs, 0.0f, zTail);
+    glVertex3f(hs, 0.0f, zNeck);
+    glVertex3f(-hs, 0.0f, zNeck);
+    glEnd();
+
+    glBegin(GL_TRIANGLES);
+    glVertex3f(-hh, 0.0f, zNeck);
+    glVertex3f(hh, 0.0f, zNeck);
+    glVertex3f(0.0f, 0.0f, zTip);
+    glEnd();
+}
+
 }  // namespace team18

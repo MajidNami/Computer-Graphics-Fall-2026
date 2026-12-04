@@ -11,10 +11,15 @@ struct InteriorTextures {
     GLuint atmScreen = 0;
     GLuint monitorScreen = 0;
     GLuint floorTile = 0;
+    GLuint busEntrySign = 0;
+    GLuint busExitSign = 0;
 };
 
-// Creates crisp procedural RGBA textures for interior signs, screens, and floor tiles during Zone::init().
+// Creates crisp procedural RGBA textures for interior signs, screens, floor tiles, and road signs during Zone::init().
 InteriorTextures createInteriorTextures(citylab::Context& ctx);
+
+// Draws a textured XY quad facing +z centred on the origin, with optional self-illumination.
+void drawTexturedSignQuad(GLuint texId, float width, float height, float emissionBoost);
 
 // Compiles static concourse interior geometry into an OpenGL display list during Zone::init().
 GLuint buildInteriorDisplayList(const InteriorTextures& textures);

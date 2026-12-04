@@ -17,6 +17,28 @@ public:
         interiorTextures_ = createInteriorTextures(ctx);
         interiorList_ = buildInteriorDisplayList(interiorTextures_);
 
+        groundShellList_ = glGenLists(1);
+        glNewList(groundShellList_, GL_COMPILE);
+        drawTerminalGroundShell();
+        glEndList();
+
+        upperTerminalList_ = glGenLists(1);
+        glNewList(upperTerminalList_, GL_COMPILE);
+        drawTerminalUpperHierarchy();
+        glEndList();
+
+        staticExteriorList_ = glGenLists(1);
+        glNewList(staticExteriorList_, GL_COMPILE);
+        drawGroundAndCirculation(ctx.plot());
+        drawCoveredBoardingPlatform();
+        drawTicketKiosk();
+        drawWaitingPavilion();
+        drawTerminalSignPylon();
+        drawBusLaneBoomBarrier();
+        drawVehicleAccessSigns(interiorTextures_);
+        drawAllReusableAssets();
+        glEndList();
+
         // Keep the 10 m front gate strip (x in [-5, +5], z in [+42, +50]) clear of colliders.
 
         // Walkable ground slabs (height <= 0.45 m acts as step/floor rather than horizontal blocker)
@@ -62,14 +84,22 @@ public:
         }
 
         // Ticket & Information Kiosk
-        ctx.addCollider({-19.2f, 0.0f, 31.3f}, {-12.8f, 4.0f, 36.7f});
+        ctx.addCollider({kKioskCenterX - 3.2f, 0.0f, kKioskCenterZ - 2.7f},
+                        {kKioskCenterX + 3.2f, 4.0f, kKioskCenterZ + 2.7f});
 
         // Passenger Waiting Pavilion back/side glass walls (front +z remains walkable)
-        ctx.addCollider({12.0f, 0.0f, 31.7f}, {20.0f, 3.6f, 32.1f});
+        ctx.addCollider({kWaitPavilionX - 4.0f, 0.0f, kWaitPavilionZ - 2.3f},
+                        {kWaitPavilionX + 4.0f, 3.6f, kWaitPavilionZ - 1.9f});
 
         // Terminal Sign Pylon Landmark
         ctx.addCollider({kLandmarkX - 1.6f, 0.0f, kLandmarkZ - 0.9f},
                         {kLandmarkX + 1.6f, 6.5f, kLandmarkZ + 0.9f});
+
+        // Roadside BUS ENTRY and BUS EXIT sign posts flanking the gate throat
+        ctx.addCollider({kEntrySignX - 0.25f, 0.0f, kEntrySignZ - 0.25f},
+                        {kEntrySignX + 0.25f, 3.0f, kEntrySignZ + 0.25f});
+        ctx.addCollider({kExitSignX - 0.25f, 0.0f, kExitSignZ - 0.25f},
+                        {kExitSignX + 0.25f, 3.0f, kExitSignZ + 0.25f});
 
         // Boarding platform columns along z = -4
         for (const auto& col : kPlatformColumns) {
@@ -97,19 +127,17 @@ public:
     }
 
     void draw(const Context& ctx) const override {
-        drawGroundAndCirculation(ctx.plot());
-        drawMainTerminalHierarchy(interiorTextures_, interiorList_, ctx.frame().daylight);
-        drawCoveredBoardingPlatform();
-        drawTicketKiosk();
-        drawWaitingPavilion();
-        drawTerminalSignPylon();
-        drawBusLaneBoomBarrier();
-        drawAllReusableAssets();
+        glCallList(staticExteriorList_);
+        drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
+                                  ctx.frame().daylight);
     }
 
 private:
     InteriorTextures interiorTextures_{};
     GLuint interiorList_ = 0;
+    GLuint groundShellList_ = 0;
+    GLuint upperTerminalList_ = 0;
+    GLuint staticExteriorList_ = 0;
 };
 
 }  // namespace team18

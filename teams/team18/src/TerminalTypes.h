@@ -39,15 +39,25 @@ constexpr float kPlatformDepth = 10.0f;
 constexpr float kPlatformRoofY = 4.85f;
 
 constexpr float kKioskCenterX = -16.0f;
-constexpr float kKioskCenterZ = 34.0f;
+constexpr float kKioskCenterZ = 31.0f;
 constexpr float kWaitPavilionX = 16.0f;
-constexpr float kWaitPavilionZ = 34.0f;
+constexpr float kWaitPavilionZ = 31.0f;
 
 constexpr float kLandmarkX = -8.5f;
-constexpr float kLandmarkZ = 40.5f;
+constexpr float kLandmarkZ = 32.5f;
 
-constexpr float kBarrierX = 30.0f;
+constexpr float kBarrierX = 26.2f;
 constexpr float kBarrierZ = 14.0f;
+
+// Gate vehicle access & collector road geometry (metres, plot-local).
+constexpr float kGateRoadHalfW = 3.90f;
+constexpr float kGateSidewalkOuterX = 5.25f;
+constexpr float kCollectorZMin = 37.0f;
+constexpr float kCollectorZMax = 44.5f;
+constexpr float kEntrySignX = 6.6f;
+constexpr float kEntrySignZ = 45.6f;
+constexpr float kExitSignX = -6.6f;
+constexpr float kExitSignZ = 45.6f;
 
 // Palette
 constexpr Rgb kGrassColor{0.34f, 0.50f, 0.24f};
@@ -174,20 +184,20 @@ constexpr ColumnPlacement kPlatformColumns[5] = {
 
 // 6 transit street/plaza lamps with varied heights and orientations.
 constexpr LampPlacement kTransitLamps[6] = {
-    {-10.5f, kPlazaY, 39.5f, 90.0f, 0.88f},
-    {10.5f, kPlazaY, 39.5f, -90.0f, 0.88f},
+    {-7.2f, kPlazaY, 36.2f, 0.0f, 0.88f},
+    {7.2f, kPlazaY, 36.2f, 0.0f, 0.88f},
     {-21.5f, kConcourseY, 3.0f, 0.0f, 1.00f},
     {21.5f, kConcourseY, 3.0f, 0.0f, 1.00f},
     {-7.5f, kConcourseY, -39.5f, 180.0f, 1.14f},
     {7.5f, kConcourseY, -39.5f, 180.0f, 1.14f},
 };
 
-// 6 stylized trees around perimeter lawns and rear buffer.
+// 6 stylized trees along front street greenbelt and rear buffer (clear of bus lanes).
 constexpr TreePlacement kStylizedTrees[6] = {
-    {-32.0f, kLawnY, 39.0f, 25.0f, 1.05f, 1.10f, 1.00f},
-    {-32.0f, kLawnY, 29.0f, 115.0f, 0.90f, 0.88f, 0.95f},
-    {32.0f, kLawnY, 39.0f, 200.0f, 1.00f, 1.15f, 1.05f},
-    {32.0f, kLawnY, 29.0f, 290.0f, 0.92f, 0.90f, 0.88f},
+    {-32.0f, kLawnY, 47.3f, 25.0f, 1.05f, 1.10f, 1.00f},
+    {-20.0f, kLawnY, 47.3f, 115.0f, 0.90f, 0.88f, 0.95f},
+    {20.0f, kLawnY, 47.3f, 200.0f, 1.00f, 1.15f, 1.05f},
+    {32.0f, kLawnY, 47.3f, 290.0f, 0.92f, 0.90f, 0.88f},
     {-32.0f, kLawnY, -46.5f, 55.0f, 1.10f, 1.05f, 1.00f},
     {32.0f, kLawnY, -46.5f, 165.0f, 0.95f, 1.12f, 1.05f},
 };
@@ -197,8 +207,8 @@ constexpr BenchPlacement kWaitingBenches[5] = {
     {-13.5f, kPlatformDeckY, -3.2f, 180.0f, 1.15f},
     {0.0f, kPlatformDeckY, -3.2f, 180.0f, 1.25f},
     {13.5f, kPlatformDeckY, -3.2f, 180.0f, 1.15f},
-    {14.2f, kPlazaY, 34.0f, 0.0f, 0.95f},
-    {17.8f, kPlazaY, 34.0f, 0.0f, 0.95f},
+    {14.2f, kPlazaY, kWaitPavilionZ, 0.0f, 0.95f},
+    {17.8f, kPlazaY, kWaitPavilionZ, 0.0f, 0.95f},
 };
 
 // 6 waiting seat bench rows (3 seats each) in the east waiting lounge, facing -z.
