@@ -1,6 +1,7 @@
 #include <citylab/CityLab.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -9,7 +10,7 @@ namespace {
 using namespace citylab;
 constexpr float kPi = 3.141592654f;
 constexpr int kCabins = 12;
-constexpr int kTrackSegments = 96;
+constexpr int kTrackSegments = 72;
 constexpr float kWheelRadius = 11.5f;
 constexpr float kWheelHeight = 15.5f;
 const glm::vec3 kNavy{0.07f, 0.17f, 0.25f};
@@ -64,47 +65,64 @@ void drawCanopy(float radius, float height, const glm::vec3& accent) {
     for (int panel = 0; panel < kPanels; ++panel) {
         const float first = 2 * kPi * panel / kPanels;
         const float next = 2 * kPi * (panel + 1) / kPanels;
+        const float firstRadius = radius * (panel % 2 == 0 ? 1.0f : 0.92f);
+        const float nextRadius = radius * (panel % 2 == 0 ? 0.92f : 1.0f);
         const float middle = (first + next) * 0.5f;
         const float normalLength = std::sqrt(height * height + radius * radius);
         color(panel % 2 == 0 ? accent : kCream);
         glNormal3f(height * std::cos(middle) / normalLength, radius / normalLength,
                    height * std::sin(middle) / normalLength);
         glVertex3f(0, height, 0);
-        glVertex3f(radius * std::cos(next), 0, radius * std::sin(next));
-        glVertex3f(radius * std::cos(first), 0, radius * std::sin(first));
+        glVertex3f(nextRadius * std::cos(next), 0, nextRadius * std::sin(next));
+        glVertex3f(firstRadius * std::cos(first), 0, firstRadius * std::sin(first));
         color(kCream);
         glNormal3f(0, -1, 0);
         glVertex3f(0, 0, 0);
-        glVertex3f(radius * std::cos(first), 0, radius * std::sin(first));
-        glVertex3f(radius * std::cos(next), 0, radius * std::sin(next));
+        glVertex3f(firstRadius * std::cos(first), 0, firstRadius * std::sin(first));
+        glVertex3f(nextRadius * std::cos(next), 0, nextRadius * std::sin(next));
     }
     glEnd();
 }
 
-// Handmade closed triangular prism; ridge runs along Z.
+// Handmade closed six-sided roof profile with a flat ridge and bevelled eaves.
 void drawPrismRoof() {
+    const std::array<glm::vec2, 6> profile{{{-1, 0}, {1, 0}, {1, 0.35f},
+                                          {0.25f, 1}, {-0.25f, 1}, {-1, 0.35f}}};
     glNormal3f(0.0f, 1.0f, 0.0f);
     color(kCoral);
     glBegin(GL_TRIANGLES);
-    glNormal3f(0, 0, 1);
-    glVertex3f(-1, 0, 1); glVertex3f(1, 0, 1); glVertex3f(0, 1, 1);
-    glNormal3f(0, 0, -1);
-    glVertex3f(1, 0, -1); glVertex3f(-1, 0, -1); glVertex3f(0, 1, -1);
+    for (std::size_t edge = 0; edge < profile.size(); ++edge) {
+        const auto& first = profile[edge];
+        const auto& next = profile[(edge + 1) % profile.size()];
+        glNormal3f(0, 0, 1);
+        glVertex3f(0, 0.35f, 1);
+        glVertex3f(first.x, first.y, 1);
+        glVertex3f(next.x, next.y, 1);
+        glNormal3f(0, 0, -1);
+        glVertex3f(0, 0.35f, -1);
+        glVertex3f(next.x, next.y, -1);
+        glVertex3f(first.x, first.y, -1);
+    }
     glEnd();
+    glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_QUADS);
-    glNormal3f(-0.707107f, 0.707107f, 0);
-    glVertex3f(-1, 0, -1); glVertex3f(-1, 0, 1); glVertex3f(0, 1, 1); glVertex3f(0, 1, -1);
-    glNormal3f(0.707107f, 0.707107f, 0);
-    glVertex3f(1, 0, 1); glVertex3f(1, 0, -1); glVertex3f(0, 1, -1); glVertex3f(0, 1, 1);
-    glNormal3f(0, -1, 0);
-    glVertex3f(-1, 0, -1); glVertex3f(1, 0, -1); glVertex3f(1, 0, 1); glVertex3f(-1, 0, 1);
+    for (std::size_t edge = 0; edge < profile.size(); ++edge) {
+        const auto& first = profile[edge];
+        const auto& next = profile[(edge + 1) % profile.size()];
+        const glm::vec2 normal = glm::normalize(glm::vec2(next.y - first.y, first.x - next.x));
+        glNormal3f(normal.x, normal.y, 0);
+        glVertex3f(first.x, first.y, 1);
+        glVertex3f(first.x, first.y, -1);
+        glVertex3f(next.x, next.y, -1);
+        glVertex3f(next.x, next.y, 1);
+    }
     glEnd();
 }
 
 void drawFenceSegment(float length) {
     box(0, 0.65f, 0, length, 0.10f, 0.10f, kTeal);
     box(0, 1.25f, 0, length, 0.12f, 0.12f, kTeal);
-    const int posts = std::max(2, static_cast<int>(length / 0.8f));
+    const int posts = std::max(2, static_cast<int>(length / 1.6f));
     for (int post = 0; post <= posts; ++post)
         box(-length / 2 + length * post / posts, 0.65f, 0, 0.09f, 1.3f, 0.09f, kNavy);
 }
@@ -148,43 +166,63 @@ void drawParkLamp() {
 }
 
 // A geometric alphabet keeps signage independent of fonts and textures.
-unsigned long long glyph(char letter) {
+std::array<unsigned, 7> glyph(char letter) {
     switch (letter) {
-    case 'A': return 0x0E8C7F631ULL;
-    case 'C': return 0x0F842108FULL;
-    case 'D': return 0x1E8C6313EULL;
-    case 'E': return 0x1F843A11FULL;
-    case 'F': return 0x1F843A108ULL;
-    case 'G': return 0x0F85E318FULL;
-    case 'H': return 0x118C7F631ULL;
-    case 'I': return 0x1F210849FULL;
-    case 'K': return 0x119532531ULL;
-    case 'L': return 0x10842101FULL;
-    case 'M': return 0x11DD6B631ULL;
-    case 'N': return 0x11CD6B731ULL;
-    case 'O': return 0x0E8C6314EULL;
-    case 'P': return 0x1E8C7A108ULL;
-    case 'R': return 0x1E8C7A531ULL;
-    case 'S': return 0x0F82083E0ULL;
-    case 'T': return 0x1F2108421ULL;
-    case 'U': return 0x118C6314EULL;
-    case 'W': return 0x118C6BBAFULL;
-    case 'Y': return 0x118A88421ULL;
-    default: return 0;
+    case 'A': return {14,17,17,31,17,17,17};
+    case 'C': return {15,16,16,16,16,16,15};
+    case 'D': return {30,17,17,17,17,17,30};
+    case 'E': return {31,16,16,30,16,16,31};
+    case 'F': return {31,16,16,30,16,16,16};
+    case 'G': return {15,16,16,23,17,17,15};
+    case 'H': return {17,17,17,31,17,17,17};
+    case 'I': return {31,4,4,4,4,4,31};
+    case 'K': return {17,18,20,24,20,18,17};
+    case 'L': return {16,16,16,16,16,16,31};
+    case 'M': return {17,27,21,21,17,17,17};
+    case 'N': return {17,25,25,21,19,19,17};
+    case 'O': return {14,17,17,17,17,17,14};
+    case 'P': return {30,17,17,30,16,16,16};
+    case 'R': return {30,17,17,30,20,18,17};
+    case 'S': return {15,16,16,14,1,1,30};
+    case 'T': return {31,4,4,4,4,4,4};
+    case 'U': return {17,17,17,17,17,17,14};
+    case 'W': return {17,17,17,21,21,27,17};
+    case 'Y': return {17,17,10,4,4,4,4};
+    default: return {};
     }
 }
 
 void sign(const std::string& text, float x, float y, float z, float width) {
     const float pixel = width / (text.size() * 6 + 2);
     box(x, y, z, width + 0.3f, pixel * 9, 0.25f, kNavy);
+    color(kCream);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    glBegin(GL_QUADS);
+    glNormal3f(0, 0, 1);
     for (std::size_t index = 0; index < text.size(); ++index) {
-        const auto bits = glyph(text[index]);
+        const auto rows = glyph(text[index]);
         for (int row = 0; row < 7; ++row)
             for (int column = 0; column < 5; ++column)
-                if ((bits >> ((6 - row) * 5 + 4 - column)) & 1ULL)
-                    box(x - width / 2 + pixel * (2 + index * 6 + column),
-                        y + pixel * (3 - row), z + 0.15f,
-                        pixel * 0.85f, pixel * 0.85f, 0.05f, kCream);
+                if ((rows[row] >> (4 - column)) & 1U) {
+                    const float left = x - width / 2 + pixel * (1 + index * 6 + column);
+                    const float bottom = y + pixel * (2.5f - row);
+                    const float size = pixel * 0.88f;
+                    glVertex3f(left, bottom, z + 0.13f);
+                    glVertex3f(left + size, bottom, z + 0.13f);
+                    glVertex3f(left + size, bottom + size, z + 0.13f);
+                    glVertex3f(left, bottom + size, z + 0.13f);
+                }
+    }
+    glEnd();
+}
+
+void drawFlowerBed() {
+    box(0, 0.16f, 0, 3, 0.32f, 1.2f, kCream);
+    box(0, 0.34f, 0, 2.8f, 0.05f, 1, {0.18f, 0.35f, 0.22f});
+    for (int flower = 0; flower < 6; ++flower) {
+        const float x = -1.0f + (flower % 3);
+        const float z = flower < 3 ? -0.28f : 0.28f;
+        box(x, 0.41f, z, 0.26f, 0.08f, 0.26f, flower % 2 ? kCoral : kGold);
     }
 }
 
@@ -253,8 +291,9 @@ void drawFerrisWheel() {
 }
 
 glm::vec3 trackPoint(float phase) {
+    const float hill = std::max(0.0f, (0.88f - std::sin(phase)) / 1.88f);
     return {10.2f * std::cos(phase),
-            4.5f + 3 * std::sin(phase) + 1.2f * std::sin(2 * phase),
+            1.15f + 8.5f * std::pow(hill, 1.4f),
             20 * std::sin(phase)};
 }
 
@@ -285,7 +324,7 @@ void drawRollerCoaster() {
         }
     }
     for (int car = 0; car < 4; ++car) {
-        const float phase = -0.65f + car * 0.105f;
+        const float phase = 1.35f + car * 0.105f;
         const glm::vec3 position = trackPoint(phase);
         const glm::vec3 tangent = glm::normalize(trackPoint(phase + 0.001f) - position);
         glPushMatrix();
@@ -300,7 +339,9 @@ void drawRollerCoaster() {
                 box(side, 0.1f, axle, 0.18f, 0.3f, 0.3f, kNavy);
         glPopMatrix();
     }
-    box(0, 0.18f, 18.5f, 7, 0.36f, 5, kCream);
+    box(0, 0.45f, 18.5f, 7, 0.9f, 5, kCream);
+    box(0, 0.15f, 21.3f, 4, 0.3f, 0.6f, kCream);
+    box(0, 0.3f, 20.8f, 4, 0.6f, 0.4f, kCream);
     for (float side : {-3.0f, 3.0f})
         for (float depth : {16.5f, 20.5f})
             cylinder(side, 0.36f, depth, 0.14f, 3.5f, kNavy, 8);
@@ -372,9 +413,9 @@ void drawFoodStall(const glm::vec3& accent, const std::string& label) {
 void drawEntrance(float gateWidth) {
     const float post = std::max(5.5f, gateWidth * 0.5f + 0.5f);
     for (float side : {-1.0f, 1.0f}) {
-        box(side * post, 2.8f, 0, 0.9f, 5.6f, 1.1f, kTeal);
+        box(side * post, 3.6f, 0, 0.9f, 7.2f, 1.1f, kTeal);
         box(side * post, 0.25f, 0, 1.4f, 0.5f, 1.6f, kNavy);
-        cylinder(side * post, 5.6f, 0, 0.65f, 0.2f, kGold);
+        cylinder(side * post, 7.2f, 0, 0.65f, 0.2f, kGold);
         // Each leaf rotates around its fixed hinge endpoint, not its centre.
         glPushMatrix();
         const float pivot = side * post;
@@ -385,8 +426,36 @@ void drawEntrance(float gateWidth) {
         box(pivot - side * 1.1f, 1.1f, 0.08f, 1.7f, 0.9f, 0.08f, kTeal);
         glPopMatrix();
     }
-    box(0, 5.7f, 0, post * 2 + 1, 0.5f, 1.2f, kCoral);
-    sign("AURORA PARK", 0, 6.5f, 0.1f, post * 2 - 1);
+    box(0, 7.3f, 0, post * 2 + 1, 0.5f, 1.2f, kCoral);
+    sign("AURORA PARK", 0, 8.1f, 0.1f, post * 2 - 1);
+}
+
+void drawBumperPavilion() {
+    box(0, 0.18f, 0, 16, 0.36f, 13, kTeal);
+    box(0, 0.38f, 0, 14.8f, 0.04f, 11.8f, {0.42f, 0.55f, 0.57f});
+    for (float side : {-7.4f, 7.4f}) {
+        for (float depth : {-5.8f, 0.0f, 5.8f}) {
+            cylinder(side, 0.36f, depth, 0.16f, 4.6f, kNavy, 8);
+            box(side, 4.6f, depth, 0.5f, 0.5f, 0.5f, kGold);
+        }
+    }
+    box(0, 5, 0, 17, 0.35f, 14, kCream);
+    box(0, 5.22f, 0, 17.3f, 0.12f, 14.3f, kCoral);
+    for (int stripe = 0; stripe < 6; ++stripe)
+        box(-6.5f + stripe * 2.6f, 5.31f, 0, 0.22f, 0.06f, 14, kGold);
+    enclosure(7.6f, 6, 4);
+    for (int car = 0; car < 6; ++car) {
+        glPushMatrix();
+        glTranslatef(-4.8f + (car % 3) * 4.8f, 0.4f, car < 3 ? -2.7f : 2.5f);
+        glRotatef(25 + car * 43.0f, 0, 1, 0);
+        box(0, 0.2f, 0, 1.6f, 0.35f, 2.2f, kNavy);
+        box(0, 0.55f, 0, 1.4f, 0.5f, 1.8f, car % 2 ? kGold : kCoral);
+        box(0, 1.0f, -0.5f, 1.1f, 0.65f, 0.25f, kNavy);
+        beam({0, 0.7f, 0.4f}, {0, 1.1f, 0.2f}, 0.09f, kSteel);
+        cylinder(0, 0.8f, -0.8f, 0.035f, 3.5f, kSteel, 6);
+        glPopMatrix();
+    }
+    sign("BUMPER CARS", 0, 4.4f, 7.2f, 10);
 }
 
 } // namespace
@@ -404,9 +473,19 @@ public:
             drawPark(plot);
             glEndList();
         }
-        addCollider(ctx, {-15, 0, -35}, {15, 28, -23});
+        wheel_ = glGenLists(1);
+        if (wheel_ != 0) {
+            glNewList(wheel_, GL_COMPILE);
+            drawFerrisWheel();
+            glEndList();
+        }
+        addCollider(ctx, {-15 / scaleX_, 0, -29 - 6 / scaleZ_},
+                    {15 / scaleX_, 28, -29 + 6 / scaleZ_});
         addCollider(ctx, {-36.5f, 0, -19.5f}, {-11.5f, 10, 20.5f});
-        addCollider(ctx, {15.6f, 0, -8.4f}, {32.4f, 9.5f, 8.4f});
+        addCollider(ctx, {24 - 8.4f / scaleX_, 0, -8.4f / scaleZ_},
+                    {24 + 8.4f / scaleX_, 9.5f, 8.4f / scaleZ_});
+        addCollider(ctx, {16, 0, -33.5f}, {32, 5.4f, -20.5f});
+        addCollider(ctx, {-2.2f, 0, 16.8f}, {2.2f, 3.4f, 21.2f});
         for (int stall = 0; stall < 6; ++stall) {
             const float x = -30 + stall * 12.0f;
             addCollider(ctx, {x - 2.2f, 0, -46.75f}, {x + 2.2f, 3.6f, -43.25f});
@@ -418,9 +497,44 @@ public:
     void draw(const citylab::Context& ctx) const override {
         if (scenery_ != 0) glCallList(scenery_);
         else drawPark(ctx.plot());
+        glPushMatrix();
+        glTranslatef(shiftParent_ ? 3.0f : 0.0f, 0, -29 * scaleZ_);
+        glScalef(1, scaleY_, 1);
+        if (wheel_ != 0) glCallList(wheel_);
+        else drawFerrisWheel();
+        glPopMatrix();
+        if (showMath_) drawMathExample();
     }
 
+    void onKey(int key) override {
+        if (key == 'm') showMath_ = !showMath_;
+        if (key == 't') { showMath_ = true; swapOrder_ = !swapOrder_; }
+        if (key == 'h') shiftParent_ = !shiftParent_;
+    }
+
+    void reset() override { showMath_ = swapOrder_ = shiftParent_ = false; }
+
 private:
+    void drawMathExample() const {
+        glPushMatrix();
+        glScalef(scaleX_, scaleY_, scaleZ_);
+        glTranslatef(-25, 0.8f, 38);
+        if (swapOrder_) glScalef(2, 1, 1.5f);
+        glTranslatef(-1, 0, 0);                    // T(p)
+        glRotatef(20, 0, 0, 1);                   // R
+        glTranslatef(1, 0, 0);                    // T(-p)
+        if (!swapOrder_) glScalef(2, 1, 1.5f);
+        drawPrismRoof();
+        glPopMatrix();
+        // Independently hand-calculated image of the raw vertex (1, 0, 1).
+        glPushMatrix();
+        glTranslatef((swapOrder_ ? -23.241230f : -23.180922f) * scaleX_,
+                     (swapOrder_ ? 1.484040f : 1.826060f) * scaleY_, 39.5f * scaleZ_);
+        color(kGold);
+        shapes::sphere(0.12f, 8, 5);
+        glPopMatrix();
+    }
+
     void addCollider(citylab::Context& ctx, glm::vec3 minimum, glm::vec3 maximum) const {
         const glm::vec3 scale(scaleX_, scaleY_, scaleZ_);
         ctx.addCollider(minimum * scale, maximum * scale);
@@ -432,17 +546,18 @@ private:
         glScalef(scaleX_, scaleY_, scaleZ_);
         drawGround();
         glPushMatrix();
-        glTranslatef(0, 0, -29);
-        drawFerrisWheel();
-        glPopMatrix();
-        glPushMatrix();
         glTranslatef(-24, 0, 0.5f);
         drawRollerCoaster();
         glPopMatrix();
         glPushMatrix();
         glTranslatef(24, 0, 0);
+        glScalef(1 / scaleX_, 1, 1 / scaleZ_);
         glRotatef(-12, 0, 1, 0);
         drawCarousel();
+        glPopMatrix();
+        glPushMatrix();
+        glTranslatef(24, 0, -27);
+        drawBumperPavilion();
         glPopMatrix();
         glPushMatrix();
         glTranslatef(0, 0, 45);
@@ -462,6 +577,8 @@ private:
         for (float side : {-34.0f, 34.0f})
             box(side, 0.025f, -5.5f, 4, 0.05f, 67, kCream);
         box(24, 0.03f, 16, 5, 0.06f, 24, kCream);
+        box(24, 0.025f, -24, 4, 0.05f, 30, kCream);
+        box(-25, 0.025f, 38, 16, 0.05f, 11, kCream);
         box(-24, 0.03f, 25, 5, 0.06f, 6, kCream);
         glPushMatrix();
         glTranslatef(0, 0.06f, 19);
@@ -525,6 +642,18 @@ private:
         sign("SKY WHEEL", 7, 3.2f, 33, 5);
         sign("CORAL RUN", 7, 2.35f, 33, 5);
         sign("CAROUSEL", 7, 1.5f, 33, 5);
+        for (int planter = 0; planter < 5; ++planter) {
+            glPushMatrix();
+            glTranslatef(-30 + planter * 2.6f, 0, 42);
+            drawFlowerBed();
+            glPopMatrix();
+        }
+        for (float x : {-30.0f, -24.0f, -18.0f}) {
+            glPushMatrix();
+            glTranslatef(x, 0, 35);
+            props::bench();
+            glPopMatrix();
+        }
     }
 
     void drawLandscape() const {
@@ -537,6 +666,8 @@ private:
             for (float depth : {-32.0f, -10.0f, 10.0f, 35.0f, 44.0f}) {
                 glPushMatrix();
                 glTranslatef(side * 36.7f, 0, depth);
+                glRotatef(depth * 3, 0, 1, 0);
+                glScalef(1, depth > 30 ? 1.12f : 0.95f, 1);
                 drawTree();
                 glPopMatrix();
             }
@@ -552,28 +683,32 @@ private:
                 glRotatef(side * -90, 0, 1, 0);
                 props::bench();
                 glTranslatef(0, 0, -1.3f);
-                props::flowerBed();
+                drawFlowerBed();
                 glPopMatrix();
             }
             for (float x : {14.0f, 22.0f, 30.0f}) {
                 glPushMatrix();
                 glTranslatef(side * x, 0, -35.2f);
-                props::flowerBed();
+                drawFlowerBed();
                 glPopMatrix();
             }
         }
         for (int bed = 0; bed < 6; ++bed) {
             glPushMatrix();
             glTranslatef(-29 + bed * 11.5f, 0, 32.7f);
-            props::flowerBed();
+            drawFlowerBed();
             glPopMatrix();
         }
     }
 
     GLuint scenery_ = 0;
+    GLuint wheel_ = 0;
     float scaleX_ = 1;
     float scaleY_ = 1;
     float scaleZ_ = 1;
+    bool showMath_ = false;
+    bool swapOrder_ = false;
+    bool shiftParent_ = false;
 };
 
 } // namespace team13
