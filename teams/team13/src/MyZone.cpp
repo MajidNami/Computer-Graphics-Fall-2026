@@ -10,7 +10,7 @@ namespace {
 using namespace citylab;
 constexpr float kPi = 3.141592654f;
 constexpr int kCabins = 12;
-constexpr int kTrackSegments = 72;
+constexpr int kTrackSegments = 48;
 constexpr float kWheelRadius = 11.5f;
 constexpr float kWheelHeight = 15.5f;
 const glm::vec3 kNavy{0.07f, 0.17f, 0.25f};
@@ -131,7 +131,7 @@ void drawPrismRoof() {
 void drawFenceSegment(float length) {
     box(0, 0.65f, 0, length, 0.10f, 0.10f, kTeal);
     box(0, 1.25f, 0, length, 0.12f, 0.12f, kTeal);
-    const int posts = std::max(2, static_cast<int>(length / 1.6f));
+    const int posts = std::max(2, static_cast<int>(length / 3.0f));
     for (int post = 0; post <= posts; ++post)
         box(-length / 2 + length * post / posts, 0.65f, 0, 0.09f, 1.3f, 0.09f, kNavy);
 }
@@ -144,6 +144,19 @@ void fence(float x, float z, float length, float yaw = 0) {
     glPopMatrix();
 }
 
+// Boom barrier: the arm is hinged on top of its post and swung open around that hinge.
+void drawBarrier(float openAngle) {
+    constexpr float kHingeHeight = 1.0f;
+    constexpr float kArmLength = 2.2f;
+    box(0, kHingeHeight / 2, 0, 0.3f, kHingeHeight, 0.3f, kNavy);  // post
+    glPushMatrix();
+    glTranslatef(0, kHingeHeight, 0);                                        // T(p): p = hinge on top of the post
+    glRotatef(openAngle, 0, 0, 1);                                           // R: raise the arm
+    glTranslatef(0, -kHingeHeight, 0);                                       // T(-p)
+    box(kArmLength / 2, kHingeHeight, 0, kArmLength, 0.12f, 0.12f, kCoral);  // arm along +x
+    glPopMatrix();
+}
+
 void enclosure(float halfWidth, float halfDepth, float opening) {
     fence(0, -halfDepth, halfWidth * 2);
     fence(-halfWidth, 0, halfDepth * 2, 90);
@@ -151,6 +164,11 @@ void enclosure(float halfWidth, float halfDepth, float opening) {
     const float length = halfWidth - opening / 2;
     fence(-(halfWidth + opening / 2) / 2, halfDepth, length);
     fence((halfWidth + opening / 2) / 2, halfDepth, length);
+    // Open boom barrier beside the entrance of every ride.
+    glPushMatrix();
+    glTranslatef(-opening / 2 + 0.3f, 0, halfDepth);
+    drawBarrier(70.0f);
+    glPopMatrix();
 }
 
 void drawTree() {
@@ -160,7 +178,7 @@ void drawTree() {
         glTranslatef(0, 2.7f + layer * 1.1f, 0);
         glScalef(1.5f - layer * 0.3f, 1.35f, 1.35f - layer * 0.2f);
         color({0.16f, 0.42f + layer * 0.08f, 0.29f});
-        shapes::sphere(1, 8, 5);
+        shapes::sphere(1, 6, 4);
         glPopMatrix();
     }
     cylinder(0, 0.01f, 0, 1.7f, 0.2f, kCream);
@@ -323,7 +341,7 @@ void drawRollerCoaster() {
             beam(point + rail * side, end + rail * endSide, 0.16f, kCoral);
         beam(point - 0.85f * side, point + 0.85f * side, 0.10f, kGold);
         beam(point - glm::vec3(0, 0.5f, 0), end - glm::vec3(0, 0.5f, 0), 0.22f, kNavy);
-        if (segment % 4 == 0) {
+        if (segment % 3 == 0) {
             for (float offset : {-1.1f, 1.1f}) {
                 const glm::vec3 top = point + offset * side;
                 cylinder(top.x, 0.08f, top.z, 0.45f, 0.25f, kCream, 8);
@@ -422,7 +440,7 @@ void drawFoodStall(const glm::vec3& accent, const std::string& label) {
 }
 
 void drawEntrance(float gateWidth) {
-    const float post = std::max(5.5f, gateWidth * 0.5f + 0.5f);
+    const float post = gateWidth * 0.5f + 0.5f;
     for (float side : {-1.0f, 1.0f}) {
         box(side * post, 3.6f, 0, 0.9f, 7.2f, 1.1f, kTeal);
         box(side * post, 0.25f, 0, 1.4f, 0.5f, 1.6f, kNavy);
