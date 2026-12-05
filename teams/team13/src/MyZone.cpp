@@ -495,6 +495,13 @@ public:
             addCollider(ctx, {x - 2.2f, 0, -46.75f}, {x + 2.2f, 3.6f, -43.25f});
         }
         addCollider(ctx, {-16.2f, 0, 37.25f}, {-11.8f, 3.6f, 40.75f});
+        // Outer boundary fences
+        addHorizontalFenceCollider(ctx, 0, -48.5f, 76);
+        addVerticalFenceCollider(ctx, -38.5f, 0, 97);
+        addVerticalFenceCollider(ctx, 38.5f, 0, 97);
+
+        addHorizontalFenceCollider(ctx, -22, 48, 32);
+        addHorizontalFenceCollider(ctx, 22, 48, 32);
         ctx.log("Aurora Park: three custom rides, twelve upright cabins, open pedestrian promenades.");
     }
 
@@ -721,6 +728,13 @@ private:
             drawFlowerBed();
             glPopMatrix();
         }
+    }
+    void addHorizontalFenceCollider(citylab::Context& ctx, float x, float z, float length) const {
+        addCollider(ctx, {x - length / 2, 0, z - 0.12f}, {x + length / 2, 1.4f, z + 0.12f});
+    }
+
+    void addVerticalFenceCollider(citylab::Context& ctx, float x, float z, float length) const {
+        addCollider(ctx, {x - 0.12f, 0, z - length / 2}, {x + 0.12f, 1.4f, z + length / 2});
     }
 
     GLuint scenery_ = 0;
