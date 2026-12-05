@@ -483,25 +483,158 @@ public:
             drawFerrisWheel();
             glEndList();
         }
-        addCollider(ctx, {-15 * wheelScale_ / scaleX_, 0, -29 - 6 * wheelScale_ / scaleZ_},
-                    {15 * wheelScale_ / scaleX_, 32, -29 + 6 * wheelScale_ / scaleZ_});
-        addCollider(ctx, {-36.5f, 0, -19.5f}, {-11.5f, 10, 20.5f});
-        addCollider(ctx, {24 - 8.4f * carouselScale_ / scaleX_, 0, -8.4f * carouselScale_ / scaleZ_},
-                    {24 + 8.4f * carouselScale_ / scaleX_, 9.5f, 8.4f * carouselScale_ / scaleZ_});
-        addCollider(ctx, {15.0f, 0, -34.5f}, {33.0f, 5.6f, -19.5f});
+
+        // --------------------------------------------------
+        // Ferris Wheel enclosure
+        // --------------------------------------------------
+        // The wheel is translated to z = -29 and uniformly scaled by wheelScale_.
+        // Keep the four-meter entrance open.
+
+        const float wheelHeight = 1.4f * wheelScale_ * scaleY_;
+        const float wheelThickness = 0.12f * wheelScale_;
+
+        auto addWheelFence = [&](float x, float z, float length, bool vertical) {
+            const float centerX = x * wheelScale_;
+            const float centerZ = -29.0f * scaleZ_ + z * wheelScale_;
+
+            addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * wheelScale_, wheelThickness,
+                                  vertical ? 90.0f : 0.0f, wheelHeight);
+        };
+
+        // Back fence
+        addWheelFence(0, -6, 29, false);
+
+        // Left and right fences
+        addWheelFence(-14.5f, 0, 12, true);
+        addWheelFence(14.5f, 0, 12, true);
+
+        // Front fence: leave the 4 m entrance open
+        addWheelFence(-8.25f, 6, 12.5f, false);
+        addWheelFence(8.25f, 6, 12.5f, false);
+
+        // --------------------------------------------------
+        // Roller Coaster enclosure
+        // --------------------------------------------------
+        // The roller coaster is translated to (-24, 0, 0.5)
+        // inside drawPark().
+
+        const float coasterHeight = 1.4f * scaleY_;
+
+        auto addCoasterFence = [&](float x, float z, float length, bool vertical) {
+            const float centerX = (-24.0f + x) * scaleX_;
+            const float centerZ = (0.5f + z) * scaleZ_;
+
+            addWorldFenceCollider(ctx, centerX, centerZ, vertical ? length * 0.5f * scaleZ_ : length * 0.5f * scaleX_,
+                                  vertical ? 0.12f * scaleX_ : 0.12f * scaleZ_, vertical ? 90.0f : 0.0f, coasterHeight);
+        };
+
+        // Back fence
+        addCoasterFence(0, -22.5f, 25, false);
+
+        // Left and right fences
+        addCoasterFence(-12.5f, 0, 45, true);
+        addCoasterFence(12.5f, 0, 45, true);
+
+        // Front fence: leave the 5 m entrance open
+        addCoasterFence(-7.5f, 22.5f, 10, false);
+        addCoasterFence(7.5f, 22.5f, 10, false);
+
+        // --------------------------------------------------
+        // Carousel enclosure
+        // --------------------------------------------------
+        // The carousel is translated to x = 24 and rotated by -12 degrees.
+        // Its horizontal dimensions are uniformly scaled by carouselScale_.
+
+        const float carouselAngle = -12.0f;
+        const float carouselRadians = carouselAngle * kPi / 180.0f;
+        const float carouselCos = std::cos(carouselRadians);
+        const float carouselSin = std::sin(carouselRadians);
+
+        const float carouselHeight = 1.4f * scaleY_;
+        const float carouselThickness = 0.12f * carouselScale_;
+
+        auto addCarouselFence = [&](float x, float z, float length, bool vertical) {
+            // Transform the local fence center by the carousel rotation.
+            const float rotatedX = carouselCos * x + carouselSin * z;
+            const float rotatedZ = -carouselSin * x + carouselCos * z;
+
+            const float centerX = 24.0f * scaleX_ + rotatedX * carouselScale_;
+            const float centerZ = rotatedZ * carouselScale_;
+
+            // A vertical local fence is rotated by an additional 90 degrees.
+            const float fenceAngle = carouselAngle + (vertical ? 90.0f : 0.0f);
+
+            addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * carouselScale_, carouselThickness, fenceAngle,
+                                  carouselHeight);
+        };
+
+        // Back fence
+        addCarouselFence(0, -9, 18, false);
+
+        // Left and right fences
+        addCarouselFence(-9, 0, 18, true);
+        addCarouselFence(9, 0, 18, true);
+
+        // Front fence: leave the 4 m entrance open
+        addCarouselFence(-5.5f, 9, 7, false);
+        addCarouselFence(5.5f, 9, 7, false);
+
+        // --------------------------------------------------
+        // Bumper Cars enclosure
+        // --------------------------------------------------
+        // The pavilion is translated to (24, 0, -27).
+
+        const float bumperHeight = 1.4f * scaleY_;
+
+        auto addBumperFence = [&](float x, float z, float length, bool vertical) {
+            const float centerX = (24.0f + x) * scaleX_;
+            const float centerZ = (-27.0f + z) * scaleZ_;
+
+            addWorldFenceCollider(ctx, centerX, centerZ, vertical ? length * 0.5f * scaleZ_ : length * 0.5f * scaleX_,
+                                  vertical ? 0.12f * scaleX_ : 0.12f * scaleZ_, vertical ? 90.0f : 0.0f, bumperHeight);
+        };
+
+        // Back fence
+        addBumperFence(0, -6, 15.2f, false);
+
+        // Left and right fences
+        addBumperFence(-7.6f, 0, 12, true);
+        addBumperFence(7.6f, 0, 12, true);
+
+        // Front fence: leave the 4 m entrance open
+        addBumperFence(-4.8f, 6, 5.6f, false);
+        addBumperFence(4.8f, 6, 5.6f, false);
+
+        // --------------------------------------------------
+        // Outer boundary fences
+        // --------------------------------------------------
+        // Keep the central 12 m entrance open.
+
+        const float outerFenceHeight = 1.4f * scaleY_;
+
+        // Back boundary
+        addWorldFenceCollider(ctx, 0, -48.5f * scaleZ_, 38.0f * scaleX_, 0.12f * scaleZ_, 0, outerFenceHeight);
+
+        // Left and right boundaries
+        for (float x : {-38.5f, 38.5f}) {
+            addWorldFenceCollider(ctx, x * scaleX_, 0, 48.5f * scaleZ_, 0.12f * scaleX_, 90, outerFenceHeight);
+        }
+
+        // Front boundary: two separate sections with a 12 m opening
+        for (float x : {-22.0f, 22.0f}) {
+            addWorldFenceCollider(ctx, x * scaleX_, 48.0f * scaleZ_, 16.0f * scaleX_, 0.12f * scaleZ_, 0,
+                                  outerFenceHeight);
+        }
+     
+        // Ticket booth
         addCollider(ctx, {-2.2f, 0, 16.8f}, {2.2f, 3.4f, 21.2f});
+        // Six food stalls
         for (int stall = 0; stall < 6; ++stall) {
             const float x = -30 + stall * 12.0f;
             addCollider(ctx, {x - 2.2f, 0, -46.75f}, {x + 2.2f, 3.6f, -43.25f});
         }
+        // Ticket facility
         addCollider(ctx, {-16.2f, 0, 37.25f}, {-11.8f, 3.6f, 40.75f});
-        // Outer boundary fences
-        addHorizontalFenceCollider(ctx, 0, -48.5f, 76);
-        addVerticalFenceCollider(ctx, -38.5f, 0, 97);
-        addVerticalFenceCollider(ctx, 38.5f, 0, 97);
-
-        addHorizontalFenceCollider(ctx, -22, 48, 32);
-        addHorizontalFenceCollider(ctx, 22, 48, 32);
         ctx.log("Aurora Park: three custom rides, twelve upright cabins, open pedestrian promenades.");
     }
 
@@ -544,6 +677,20 @@ private:
         color(kGold);
         shapes::sphere(0.12f, 8, 5);
         glPopMatrix();
+    }
+    // Adds a fence collider using its actual world-space position and orientation.
+    // The fence is represented by a thin box, not by a solid area around the attraction.
+    void addWorldFenceCollider(citylab::Context& ctx, float centerX, float centerZ, float halfLength,
+                               float halfThickness, float angleDegrees, float height) const {
+        const float angle = angleDegrees * kPi / 180.0f;
+        const float c = std::abs(std::cos(angle));
+        const float s = std::abs(std::sin(angle));
+
+        // Axis-aligned bounding box of the rotated fence segment.
+        const float halfX = c * halfLength + s * halfThickness;
+        const float halfZ = s * halfLength + c * halfThickness;
+
+        ctx.addCollider({centerX - halfX, 0.0f, centerZ - halfZ}, {centerX + halfX, height, centerZ + halfZ});
     }
 
     void addCollider(citylab::Context& ctx, glm::vec3 minimum, glm::vec3 maximum) const {
@@ -728,13 +875,6 @@ private:
             drawFlowerBed();
             glPopMatrix();
         }
-    }
-    void addHorizontalFenceCollider(citylab::Context& ctx, float x, float z, float length) const {
-        addCollider(ctx, {x - length / 2, 0, z - 0.12f}, {x + length / 2, 1.4f, z + 0.12f});
-    }
-
-    void addVerticalFenceCollider(citylab::Context& ctx, float x, float z, float length) const {
-        addCollider(ctx, {x - 0.12f, 0, z - length / 2}, {x + 0.12f, 1.4f, z + length / 2});
     }
 
     GLuint scenery_ = 0;
