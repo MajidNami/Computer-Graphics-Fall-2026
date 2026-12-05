@@ -488,7 +488,7 @@ public:
         addCollider(ctx, {-36.5f, 0, -19.5f}, {-11.5f, 10, 20.5f});
         addCollider(ctx, {24 - 8.4f * carouselScale_ / scaleX_, 0, -8.4f * carouselScale_ / scaleZ_},
                     {24 + 8.4f * carouselScale_ / scaleX_, 9.5f, 8.4f * carouselScale_ / scaleZ_});
-        addCollider(ctx, {16, 0, -33.5f}, {32, 5.4f, -20.5f});
+        addCollider(ctx, {15.0f, 0, -34.5f}, {33.0f, 5.6f, -19.5f});
         addCollider(ctx, {-2.2f, 0, 16.8f}, {2.2f, 3.4f, 21.2f});
         for (int stall = 0; stall < 6; ++stall) {
             const float x = -30 + stall * 12.0f;
