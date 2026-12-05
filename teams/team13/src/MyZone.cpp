@@ -11,6 +11,7 @@ using namespace citylab;
 constexpr float kPi = 3.141592654f;
 constexpr int kCabins = 12;
 constexpr int kTrackSegments = 48;
+constexpr int kTreeDepth = 3;  // recursion depth of the fractal tree
 constexpr float kWheelRadius = 11.5f;
 constexpr float kWheelHeight = 15.5f;
 const glm::vec3 kNavy{0.07f, 0.17f, 0.25f};
@@ -28,6 +29,15 @@ constexpr float kCarouselX = 24.0f;
 constexpr float kCarouselZ = 0.0f;
 constexpr float kBumperX = 24.0f;
 constexpr float kBumperZ = -27.0f;
+// One record per fenced ride: drawing and colliders both read it.
+struct Enclosure {
+    float halfWidth, halfDepth, opening;
+};
+constexpr Enclosure kWheelPen{14.5f, 6.0f, 4.0f};
+constexpr Enclosure kCoasterPen{12.5f, 22.5f, 5.0f};
+constexpr Enclosure kCarouselPen{9.0f, 9.0f, 4.0f};
+constexpr Enclosure kBumperPen{7.6f, 6.0f, 4.0f};
+constexpr float kFenceHeight = 1.4f;
 
 void color(const glm::vec3& value) { glColor3f(value.x, value.y, value.z); }
 
@@ -170,6 +180,9 @@ void enclosure(float halfWidth, float halfDepth, float opening) {
     drawBarrier(70.0f);
     glPopMatrix();
 }
+void enclosure(const Enclosure& pen) {
+    enclosure(pen.halfWidth, pen.halfDepth, pen.opening);
+}
 
 void drawTree() {
     cylinder(0, 0, 0, 0.24f, 2.7f, {0.38f, 0.24f, 0.14f}, 8);
@@ -190,6 +203,36 @@ void drawParkLamp() {
     box(0, 3.7f, 0, 0.8f, 0.12f, 0.8f, kGold);
     box(0, 3.95f, 0, 0.46f, 0.4f, 0.46f, kCream);
     box(0, 4.18f, 0, 0.7f, 0.12f, 0.7f, kNavy);
+}
+
+void drawPicnicSet() {  // umbrella, table, two benches
+    cylinder(0, 0, 0, 0.1f, 3, kNavy, 8);
+    glPushMatrix();
+    glTranslatef(0, 3, 0);
+    drawCanopy(3.5f, 1.1f, kTeal);
+    glPopMatrix();
+    cylinder(0, 0, 0, 0.2f, 1.1f, kNavy, 8);
+    cylinder(0, 1.1f, 0, 1.25f, 0.12f, kCream);
+    for (float side : {-2.2f, 2.2f}) {
+        glPushMatrix();
+        glTranslatef(side, 0, 0);
+        glRotatef(side > 0 ? -90.0f : 90.0f, 0, 1, 0);
+        props::bench();
+        glPopMatrix();
+    }
+}
+
+void drawFountain() {
+    cylinder(0, 0.06f, 0, 2.2f, 0.32f, kTeal, 24);
+    cylinder(0, 0.38f, 0, 1.9f, 0.10f, {0.18f, 0.64f, 0.77f}, 24);
+    cylinder(0, 0.48f, 0, 0.28f, 1.2f, kGold);
+    glPushMatrix();
+    glTranslatef(0, 2.4f, 0);
+    glRotatef(25, 0, 0, 1);
+    glScalef(0.7f, 1.2f, 0.7f);
+    color(kCoral);
+    shapes::sphere(0.8f, 10, 6);
+    glPopMatrix();
 }
 
 // A geometric alphabet keeps signage independent of fonts and textures.
@@ -235,13 +278,20 @@ void sign(const std::string& text, float x, float y, float z, float width) {
                     const float left = x - width / 2 + pixel * (1 + index * 6 + column);
                     const float bottom = y + pixel * (2.5f - row);
                     const float size = pixel * 0.88f;
-                    glVertex3f(left, bottom, z + 0.13f);
-                    glVertex3f(left + size, bottom, z + 0.13f);
-                    glVertex3f(left + size, bottom + size, z + 0.13f);
-                    glVertex3f(left, bottom + size, z + 0.13f);
+                    glVertex3f(left, bottom, z + 0.15f);
+                    glVertex3f(left + size, bottom, z + 0.15f);
+                    glVertex3f(left + size, bottom + size, z + 0.15f);
+                    glVertex3f(left, bottom + size, z + 0.15f);
                 }
     }
     glEnd();
+}
+
+void drawDirectionPost() {
+    cylinder(0, 0, 0, 0.14f, 3.4f, kNavy, 8);
+    sign("SKY WHEEL", 0, 3.2f, 0, 5);
+    sign("CORAL RUN", 0, 2.35f, 0, 5);
+    sign("CAROUSEL", 0, 1.5f, 0, 5);
 }
 
 void drawFlowerBed() {
@@ -252,6 +302,96 @@ void drawFlowerBed() {
         const float z = flower < 3 ? -0.28f : 0.28f;
         box(x, 0.41f, z, 0.26f, 0.08f, 0.26f, flower % 2 ? kCoral : kGold);
     }
+}
+
+// Bonus: leaning funhouse tower. A custom shear matrix is applied with glMultMatrixf.
+void drawLeaningTower() {
+    constexpr float kLean = 0.18f;  // sideways shift in metres per metre of height
+    constexpr int kFloors = 8;
+    // Column-major 4x4 shear: x' = x + kLean * y  (row 0, column 1 -> m[4]).
+    const float shear[16] = {1.0f,  0.0f, 0.0f, 0.0f,   // column 0
+                             kLean, 1.0f, 0.0f, 0.0f,   // column 1
+                             0.0f,  0.0f, 1.0f, 0.0f,   // column 2
+                             0.0f,  0.0f, 0.0f, 1.0f};  // column 3
+    box(0, 0.25f, 0, 4.2f, 0.5f, 4.2f, kNavy);          // upright base
+    glPushMatrix();
+    glTranslatef(0, 0.5f, 0);
+    glMultMatrixf(shear);  // everything below leans
+    for (int floor = 0; floor < kFloors; ++floor) {
+        const float y = 1.0f + floor * 2.0f;
+        box(0, y, 0, 3.0f, 2.0f, 3.0f, floor % 2 ? kCoral : kCream);
+        box(0, y, 1.55f, 1.2f, 0.9f, 0.12f, kNavy);  // window facing +z
+    }
+    glPushMatrix();
+    glTranslatef(0, 2.0f * kFloors, 0);
+    drawCanopy(2.4f, 2.2f, kTeal);  // pyramid cap
+    glPopMatrix();
+    glPopMatrix();
+}
+
+// Bonus: recursive tree. Each branch draws itself, then three children in its own frame.
+void drawBranch(int depth, float length, float radius) {
+    const glm::vec3 bark{0.38f, 0.24f, 0.14f};
+    cylinder(0, 0, 0, radius, length, bark, 6);
+    if (depth == 0) {  // leaf blob at the tip
+        glPushMatrix();
+        glTranslatef(0, length, 0);
+        glScalef(1.0f, 0.8f, 1.0f);
+        color({0.16f, 0.50f, 0.30f});
+        shapes::sphere(0.55f, 6, 4);
+        glPopMatrix();
+        return;
+    }
+    for (int child = 0; child < 3; ++child) {
+        glPushMatrix();
+        glTranslatef(0, length * 0.9f, 0);                   // move to the branch tip
+        glRotatef(child * 120.0f + depth * 40.0f, 0, 1, 0);  // spread around the parent axis
+        glRotatef(35.0f, 0, 0, 1);                           // tilt away from the parent
+        drawBranch(depth - 1, length * 0.72f, radius * 0.65f);
+        glPopMatrix();
+    }
+}
+
+void drawFractalTree() {
+    drawBranch(kTreeDepth, 3.4f, 0.22f);
+}
+
+// Bonus: surface of revolution. The 2D profile (radius, height) is rotated about the y axis.
+void drawTurnedColumn() {
+    constexpr int kSlices = 16;
+    const std::array<glm::vec2, 11> profile{{{0.0f, 0.0f},
+                                             {1.0f, 0.0f},
+                                             {1.0f, 0.3f},
+                                             {0.55f, 0.6f},
+                                             {0.3f, 1.0f},
+                                             {0.3f, 3.0f},
+                                             {0.7f, 3.3f},
+                                             {0.9f, 3.9f},
+                                             {0.6f, 4.5f},
+                                             {0.15f, 5.0f},
+                                             {0.0f, 5.5f}}};
+    // Ry(theta) applied to the profile point (r, y, 0).
+    auto vertex = [](const glm::vec2& p, float angle) {
+        glVertex3f(p.x * std::cos(angle), p.y, -p.x * std::sin(angle));
+    };
+    color(kGold);
+    glBegin(GL_QUADS);
+    for (std::size_t i = 0; i + 1 < profile.size(); ++i) {
+        const glm::vec2 lower = profile[i], upper = profile[i + 1];
+        // Outward normal of the profile segment, in the (radius, height) plane.
+        const glm::vec2 n = glm::normalize(glm::vec2(upper.y - lower.y, lower.x - upper.x));
+        for (int slice = 0; slice < kSlices; ++slice) {
+            const float a0 = 2 * kPi * slice / kSlices;
+            const float a1 = 2 * kPi * (slice + 1) / kSlices;
+            const float mid = (a0 + a1) * 0.5f;
+            glNormal3f(n.x * std::cos(mid), n.y, -n.x * std::sin(mid));
+            vertex(lower, a0);  // counter-clockwise seen from outside
+            vertex(lower, a1);
+            vertex(upper, a1);
+            vertex(upper, a0);
+        }
+    }
+    glEnd();
 }
 
 void drawCabin(const glm::vec3& tint) {
@@ -270,7 +410,7 @@ void drawCabin(const glm::vec3& tint) {
 
 void drawFerrisWheel() {
     box(0, 0.18f, 0, 29, 0.36f, 12, kCream);
-    enclosure(14.5f, 6, 4);
+    enclosure(kWheelPen);
     for (float depth : {-2.0f, 2.0f}) {
         for (float side : {-1.0f, 1.0f}) {
             box(side * 7, 0.65f, depth, 2.4f, 0.9f, 2.2f, kNavy);
@@ -331,7 +471,7 @@ glm::vec3 trackSide(float phase) {
 
 void drawRollerCoaster() {
     box(0, 0.04f, 0, 25, 0.08f, 45, {0.30f, 0.48f, 0.39f});
-    enclosure(12.5f, 22.5f, 5);
+    enclosure(kCoasterPen);
     for (int segment = 0; segment < kTrackSegments; ++segment) {
         const float phase = 2 * kPi * segment / kTrackSegments;
         const float next = 2 * kPi * (segment + 1) / kTrackSegments;
@@ -419,7 +559,7 @@ void drawCarousel() {
         const float phase = trim * kPi / 6;
         box(7.2f * std::cos(phase), 5.4f, 7.2f * std::sin(phase), 0.4f, 0.5f, 0.4f, kGold);
     }
-    enclosure(9, 9, 4);
+    enclosure(kCarouselPen);
     sign("CAROUSEL", 0, 2.9f, 8.8f, 6);
 }
 
@@ -472,7 +612,7 @@ void drawBumperPavilion() {
     box(0, 5.22f, 0, 17.3f, 0.12f, 14.3f, kCoral);
     for (int stripe = 0; stripe < 6; ++stripe)
         box(-6.5f + stripe * 2.6f, 5.31f, 0, 0.22f, 0.06f, 14, kGold);
-    enclosure(7.6f, 6, 4);
+    enclosure(kBumperPen);
     for (int car = 0; car < 6; ++car) {
         glPushMatrix();
         glTranslatef(-4.8f + (car % 3) * 4.8f, 0.4f, car < 3 ? -2.7f : 2.5f);
@@ -511,107 +651,10 @@ public:
             glEndList();
         }
 
-        // --------------------------------------------------
-        // Ferris Wheel enclosure
-        // --------------------------------------------------
-
-        const float wheelHeight = 1.4f * wheelScale_ * scaleY_;
-        const float wheelThickness = 0.12f * wheelScale_;
-
-        auto addWheelFence = [&](float x, float z, float length, bool vertical) {
-            const float centerX = x * wheelScale_;
-            const float centerZ = kWheelZ * scaleZ_ + z * wheelScale_;
-
-            addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * wheelScale_, wheelThickness,
-                                  vertical ? 90.0f : 0.0f, wheelHeight);
-        };
-
-        // Back fence
-        addWheelFence(0, -6, 29, false);
-
-        // Left and right fences
-        addWheelFence(-14.5f, 0, 12, true);
-        addWheelFence(14.5f, 0, 12, true);
-
-        // Front fence: leave the 4 m entrance open
-        addWheelFence(-8.25f, 6, 12.5f, false);
-        addWheelFence(8.25f, 6, 12.5f, false);
-
-        // --------------------------------------------------
-        // Roller Coaster enclosure
-        // --------------------------------------------------
-
-        const float coasterHeight = 1.4f * scaleY_;
-
-        auto addCoasterFence = [&](float x, float z, float length, bool vertical) {
-            const float centerX = (kCoasterX + x) * scaleX_;
-            const float centerZ = (kCoasterZ + z) * scaleZ_;
-
-            addWorldFenceCollider(ctx, centerX, centerZ, vertical ? length * 0.5f * scaleZ_ : length * 0.5f * scaleX_,
-                                  vertical ? 0.12f * scaleX_ : 0.12f * scaleZ_, vertical ? 90.0f : 0.0f, coasterHeight);
-        };
-
-        // Back fence
-        addCoasterFence(0, -22.5f, 25, false);
-
-        // Left and right fences
-        addCoasterFence(-12.5f, 0, 45, true);
-        addCoasterFence(12.5f, 0, 45, true);
-
-        // Front fence: leave the 5 m entrance open
-        addCoasterFence(-7.5f, 22.5f, 10, false);
-        addCoasterFence(7.5f, 22.5f, 10, false);
-
-        // --------------------------------------------------
-        // Carousel enclosure
-        // --------------------------------------------------
-
-        const float carouselHeight = 1.4f * scaleY_;
-        const float carouselThickness = 0.12f * carouselScale_;
-
-        auto addCarouselFence = [&](float x, float z, float length, bool vertical) {
-            const float centerX = (kCarouselX * scaleX_) + x * carouselScale_;
-            const float centerZ = (kCarouselZ * scaleZ_) + z * carouselScale_;
-
-            addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * carouselScale_, carouselThickness,
-                                  vertical ? 90.0f : 0.0f, carouselHeight);
-        };
-
-        // Back fence
-        addCarouselFence(0, -9, 18, false);
-
-        // Left and right fences
-        addCarouselFence(-9, 0, 18, true);
-        addCarouselFence(9, 0, 18, true);
-
-        // Front fence: leave the 4 m entrance open
-        addCarouselFence(-5.5f, 9, 7, false);
-        addCarouselFence(5.5f, 9, 7, false);
-
-        // --------------------------------------------------
-        // Bumper Cars enclosure
-        // --------------------------------------------------
-
-        const float bumperHeight = 1.4f * scaleY_;
-
-        auto addBumperFence = [&](float x, float z, float length, bool vertical) {
-            const float centerX = (kBumperX + x) * scaleX_;
-            const float centerZ = (kBumperZ + z) * scaleZ_;
-
-            addWorldFenceCollider(ctx, centerX, centerZ, vertical ? length * 0.5f * scaleZ_ : length * 0.5f * scaleX_,
-                                  vertical ? 0.12f * scaleX_ : 0.12f * scaleZ_, vertical ? 90.0f : 0.0f, bumperHeight);
-        };
-
-        // Back fence
-        addBumperFence(0, -6, 15.2f, false);
-
-        // Left and right fences
-        addBumperFence(-7.6f, 0, 12, true);
-        addBumperFence(7.6f, 0, 12, true);
-
-        // Front fence: leave the 4 m entrance open
-        addBumperFence(-4.8f, 6, 5.6f, false);
-        addBumperFence(4.8f, 6, 5.6f, false);
+        addEnclosureColliders(ctx, kWheelX, kWheelZ, kWheelPen);
+        addEnclosureColliders(ctx, kCoasterX, kCoasterZ, kCoasterPen);
+        addEnclosureColliders(ctx, kCarouselX, kCarouselZ, kCarouselPen);
+        addEnclosureColliders(ctx, kBumperX, kBumperZ, kBumperPen);
 
         // --------------------------------------------------
         // Outer boundary fences
@@ -633,28 +676,27 @@ public:
                                   outerFenceHeight);
         }
      
-        // Fountain
-        addCollider(ctx, {-2.2f, 0, 16.8f}, {2.2f, 3.4f, 21.2f});
-
-        // Roller coaster ticket booth
-        addCollider(ctx, {-27.5f, 0, 16.0f}, {-20.5f, 3.6f, 22.0f});
-        // Six food stalls
-        for (int stall = 0; stall < 6; ++stall) {
-            const float x = -30 + stall * 12.0f;
-            addCollider(ctx, {x - 2.2f, 0, -46.75f}, {x + 2.2f, 3.6f, -43.25f});
-        }
-        // Ticket facility
-        addCollider(ctx, {-16.3f, 0, 37.1f}, {-11.7f, 3.6f, 41.4f});
+        addBox(ctx, 0, 19 * scaleZ_, 2.2f, 2.2f, 3.4f);                                   // fountain
+        addBox(ctx, kCoasterX * scaleX_, kCoasterZ * scaleZ_ + 18.5f, 3.5f, 3.0f, 3.6f);  // coaster station
+        for (int stall = 0; stall < 6; ++stall)                                           // food stalls
+            addBox(ctx, (-30 + stall * 12.0f) * scaleX_, -45 * scaleZ_, 2.2f, 1.75f, 3.6f);
+        addBox(ctx, -14 * scaleX_, 39.25f * scaleZ_, 2.3f, 2.15f, 3.6f);  // ticket stall
+        addBox(ctx, 30 * scaleX_, 20 * scaleZ_, 2.1f, 2.1f, 3.6f);        // leaning tower base
+        addBox(ctx, -9 * scaleX_, 41 * scaleZ_, 1.0f, 1.0f, 3.6f);        // turned column
+        addBox(ctx, 9 * scaleX_, 41 * scaleZ_, 1.0f, 1.0f, 3.6f);         // turned column
+        addBox(ctx, -12 * scaleX_, 18 * scaleZ_, 0.35f, 0.35f, 3.6f);     // fractal tree trunk
         ctx.log("Aurora Park: three custom rides, twelve upright cabins, open pedestrian promenades.");
     }
 
     void draw(const citylab::Context& ctx) const override {
-        if (scenery_ != 0) glCallList(scenery_);
+        if (useLists_ && scenery_ != 0)
+            glCallList(scenery_);
         else drawPark(ctx.plot());
         glPushMatrix();
         glTranslatef(kWheelX * scaleX_ + (shiftParent_ ? 3.0f : 0.0f), 0, kWheelZ * scaleZ_);
         glScalef(wheelScale_, wheelScale_ * scaleY_, wheelScale_);
-        if (wheel_ != 0) glCallList(wheel_);
+        if (useLists_ && wheel_ != 0)
+            glCallList(wheel_);
         else drawFerrisWheel();
         glPopMatrix();
         if (showMath_) drawMathExample();
@@ -664,26 +706,28 @@ public:
         if (key == 'm') showMath_ = !showMath_;
         if (key == 't') { showMath_ = true; swapOrder_ = !swapOrder_; }
         if (key == 'h') shiftParent_ = !shiftParent_;
+        if (key == 'l') useLists_ = !useLists_;
     }
 
-    void reset() override { showMath_ = swapOrder_ = shiftParent_ = false; }
+    void reset() override {
+        showMath_ = swapOrder_ = shiftParent_ = false;
+        useLists_ = true;
+    }
 
 private:
     void drawMathExample() const {
         glPushMatrix();
-        glScalef(scaleX_, scaleY_, scaleZ_);
-        glTranslatef(-25, 0.8f, 38);
+        glTranslatef(-25, 0.8f, 38);  // T(p0)
         if (swapOrder_) glScalef(2, 1, 1.5f);
-        glTranslatef(-1, 0, 0);                    // T(p)
-        glRotatef(20, 0, 0, 1);                   // R
-        glTranslatef(1, 0, 0);                    // T(-p)
+        glTranslatef(-1, 0, 0);  // T(p)
+        glRotatef(20, 0, 0, 1);  // R
+        glTranslatef(1, 0, 0);   // T(-p)
         if (!swapOrder_) glScalef(2, 1, 1.5f);
         drawPrismRoof();
         glPopMatrix();
-        // Independently hand-calculated image of the raw vertex (1, 0, 1).
+        // Hand-calculated image of the raw vertex (1, 0, 1).
         glPushMatrix();
-        glTranslatef((swapOrder_ ? -23.241230f : -23.180922f) * scaleX_,
-                     (swapOrder_ ? 1.484040f : 1.826060f) * scaleY_, 39.5f * scaleZ_);
+        glTranslatef(swapOrder_ ? -23.241230f : -23.180922f, swapOrder_ ? 1.484040f : 1.826060f, 39.5f);
         color(kGold);
         shapes::sphere(0.12f, 8, 5);
         glPopMatrix();
@@ -703,33 +747,43 @@ private:
         ctx.addCollider({centerX - halfX, 0.0f, centerZ - halfZ}, {centerX + halfX, height, centerZ + halfZ});
     }
 
-    void addCollider(citylab::Context& ctx, glm::vec3 minimum, glm::vec3 maximum) const {
-        const glm::vec3 scale(scaleX_, scaleY_, scaleZ_);
-        ctx.addCollider(minimum * scale, maximum * scale);
+    // Draws an object at design position (x, z) and cancels the park's stretch:
+    // the position follows the plot size, the shape keeps its real proportions.
+    template <typename Draw>
+    void at(float x, float z, Draw&& draw) const {
+        glPushMatrix();
+        glTranslatef(x, 0.0f, z);
+        glScalef(1.0f / scaleX_, 1.0f / scaleY_, 1.0f / scaleZ_);
+        draw();
+        glPopMatrix();
+    }
+
+    void addBox(citylab::Context& ctx, float cx, float cz, float halfX, float halfZ, float height) const {
+        ctx.addCollider({cx - halfX, 0.0f, cz - halfZ}, {cx + halfX, height, cz + halfZ});
+    }
+
+    // The same five fence pieces that enclosure() draws; (x, z) is the design centre of the ride.
+    void addEnclosureColliders(citylab::Context& ctx, float x, float z, const Enclosure& pen) const {
+        constexpr float kThickness = 0.12f;
+        const float cx = x * scaleX_, cz = z * scaleZ_;
+        const float gap = pen.opening / 2;
+        const float frontHalf = (pen.halfWidth - gap) / 2;
+        const float frontCentre = (pen.halfWidth + gap) / 2;
+        addBox(ctx, cx, cz - pen.halfDepth, pen.halfWidth, kThickness, kFenceHeight);            // back
+        addBox(ctx, cx - pen.halfWidth, cz, kThickness, pen.halfDepth, kFenceHeight);            // left
+        addBox(ctx, cx + pen.halfWidth, cz, kThickness, pen.halfDepth, kFenceHeight);            // right
+        addBox(ctx, cx - frontCentre, cz + pen.halfDepth, frontHalf, kThickness, kFenceHeight);  // front left
+        addBox(ctx, cx + frontCentre, cz + pen.halfDepth, frontHalf, kThickness, kFenceHeight);  // front right
     }
 
     void drawPark(const citylab::PlotInfo& plot) const {
         glPushMatrix();
-        // Design coordinates map dynamically to the assigned plot dimensions.
-        glScalef(scaleX_, scaleY_, scaleZ_);
+        glScalef(scaleX_, scaleY_, scaleZ_);  // only flat ground, paths and thin fences follow the plot size
         drawGround();
-        glPushMatrix();
-        glTranslatef(kCoasterX, 0, kCoasterZ);
-        drawRollerCoaster();
-        glPopMatrix();
-        glPushMatrix();
-        glTranslatef(kCarouselX, 0, kCarouselZ);
-        glScalef(carouselScale_ / scaleX_, 1, carouselScale_ / scaleZ_);
-        drawCarousel();
-        glPopMatrix();
-        glPushMatrix();
-        glTranslatef(kBumperX, 0, kBumperZ);
-        drawBumperPavilion();
-        glPopMatrix();
-        glPushMatrix();
-        glTranslatef(0, 0, 45);
-        drawEntrance(plot.gateWidth / scaleX_);
-        glPopMatrix();
+        at(kCoasterX, kCoasterZ, [] { drawRollerCoaster(); });
+        at(kCarouselX, kCarouselZ, [] { drawCarousel(); });
+        at(kBumperX, kBumperZ, [] { drawBumperPavilion(); });
+        at(0, 45, [&] { drawEntrance(plot.gateWidth); });
         drawFacilities();
         drawLandscape();
         glPopMatrix();
@@ -749,143 +803,81 @@ private:
         box(14, 0.025f, 16, 18, 0.05f, 3, kCream);
         box(-25, 0.025f, 38, 16, 0.05f, 11, kCream);
         box(-24, 0.03f, 25, 5, 0.06f, 6, kCream);
-        glPushMatrix();
-        glTranslatef(0, 0.06f, 19);
-        color({0.77f, 0.69f, 0.55f});
-        shapes::disk(11, 40);
-        color(kCream);
-        glTranslatef(0, 0.015f, 0);
-        shapes::disk(9.7f, 40);
-        glPopMatrix();
+        at(0, 19, [] {  // fountain plaza: round disks and golden rays
+            glPushMatrix();
+            glTranslatef(0, 0.06f, 0);
+            color({0.77f, 0.69f, 0.55f});
+            shapes::disk(11, 40);
+            color(kCream);
+            glTranslatef(0, 0.015f, 0);
+            shapes::disk(9.7f, 40);
+            glPopMatrix();
+            for (int ray = 0; ray < 12; ++ray) {
+                glPushMatrix();
+                glTranslatef(0, 0.09f, 0);
+                glRotatef(ray * 30.0f, 0, 1, 0);
+                box(0, 0, 7.8f, 0.2f, 0.02f, 2.6f, kGold);
+                glPopMatrix();
+            }
+        });
         for (int stripe = 0; stripe < 16; ++stripe)
             box(0, 0.09f, 46 - stripe * 5.5f, 1.2f, 0.025f, 0.22f, kTeal);
-        for (int ray = 0; ray < 12; ++ray) {
-            glPushMatrix();
-            glTranslatef(0, 0.09f, 19);
-            glRotatef(ray * 30.0f, 0, 1, 0);
-            box(0, 0, 7.8f, 0.2f, 0.02f, 2.6f, kGold);
-            glPopMatrix();
-        }
+
     }
 
     void drawFacilities() const {
         const std::string labels[] = {"ICE", "GAMES", "CAFE", "FOOD", "GIFTS", "GAMES"};
-        for (int stall = 0; stall < 6; ++stall) {
-            glPushMatrix();
-            glTranslatef(-30 + stall * 12.0f, 0, -45);
-            drawFoodStall(stall % 2 ? kTeal : kCoral, labels[stall]);
-            glPopMatrix();
-        }
-        glPushMatrix();
-        glTranslatef(-14, 0, 39);
-        drawFoodStall(kTeal, "TICKETS");
-        glPopMatrix();
-        for (float x : {17.0f, 27.0f}) {
-            glPushMatrix();
-            glTranslatef(x, 0, 37);
-            cylinder(0, 0, 0, 0.1f, 3, kNavy, 8);
-            glTranslatef(0, 3, 0);
-            drawCanopy(3.5f, 1.1f, kTeal);
-            glPopMatrix();
-            cylinder(x, 0, 37, 0.2f, 1.1f, kNavy, 8);
-            cylinder(x, 1.1f, 37, 1.25f, 0.12f, kCream);
-            for (float side : {-2.2f, 2.2f}) {
-                glPushMatrix();
-                glTranslatef(x + side, 0, 37);
-                glRotatef(side > 0 ? -90.0f : 90.0f, 0, 1, 0);
-                props::bench();
-                glPopMatrix();
-            }
-        }
-        cylinder(0, 0.06f, 19, 2.2f, 0.32f, kTeal, 24);
-        cylinder(0, 0.38f, 19, 1.9f, 0.10f, {0.18f, 0.64f, 0.77f}, 24);
-        cylinder(0, 0.48f, 19, 0.28f, 1.2f, kGold);
-        glPushMatrix();
-        glTranslatef(0, 2.4f, 19);
-        glRotatef(25, 0, 0, 1);
-        glScalef(0.7f, 1.2f, 0.7f);
-        color(kCoral);
-        shapes::sphere(0.8f, 10, 6);
-        glPopMatrix();
-        cylinder(7, 0, 33, 0.14f, 3.4f, kNavy, 8);
-        sign("SKY WHEEL", 7, 3.2f, 33, 5);
-        sign("CORAL RUN", 7, 2.35f, 33, 5);
-        sign("CAROUSEL", 7, 1.5f, 33, 5);
-        for (int planter = 0; planter < 5; ++planter) {
-            glPushMatrix();
-            glTranslatef(-30 + planter * 2.6f, 0, 42);
-            drawFlowerBed();
-            glPopMatrix();
-        }
-        for (float x : {-30.0f, -24.0f, -18.0f}) {
-            glPushMatrix();
-            glTranslatef(x, 0, 35);
-            props::bench();
-            glPopMatrix();
-        }
+        for (int stall = 0; stall < 6; ++stall)
+            at(-30 + stall * 12.0f, -45, [&] { drawFoodStall(stall % 2 ? kTeal : kCoral, labels[stall]); });
+        at(-14, 39, [] { drawFoodStall(kTeal, "TICKETS"); });
+        for (float x : {17.0f, 27.0f}) at(x, 37, [] { drawPicnicSet(); });
+        at(0, 19, [] { drawFountain(); });
+        at(7, 33, [] { drawDirectionPost(); });
+        for (int planter = 0; planter < 5; ++planter)
+            at(-30 + planter * 2.6f, 42, [] { drawFlowerBed(); });
+        for (float x : {-30.0f, -24.0f, -18.0f})
+            at(x, 35, [] { props::bench(); });
+        at(30, 20, [] { drawLeaningTower(); });  // bonus: glMultMatrixf shear
+        for (float side : {-1.0f, 1.0f})         // bonus: surface of revolution
+            at(side * 9, 41, [] { drawTurnedColumn(); });
     }
 
-    void drawLandscape() const {
-        const std::array<glm::vec2, 3> gardenTrees{{{14, 5}, {14, -7}, {17, 22}}};
-        for (const auto& position : gardenTrees) {
-            glPushMatrix();
-            glTranslatef(position.x, 0, position.y);
-            glRotatef(position.y * 5, 0, 1, 0);
-            drawTree();
-            glPopMatrix();
-        }
-        const std::array<glm::vec2, 4> gardenBeds{{{18, 18}, {12, 8}, {12, -8}, {20, 22}}};
-        for (const auto& position : gardenBeds) {
-            glPushMatrix();
-            glTranslatef(position.x, 0, position.y);
-            glRotatef(30, 0, 1, 0);
-            drawFlowerBed();
-            glPopMatrix();
-        }
-        fence(0, -48.5f, 76);
-        fence(-38.5f, 0, 97, 90);
-        fence(38.5f, 0, 97, 90);
-        fence(-22, 48, 32);
-        fence(22, 48, 32);
-        for (float side : {-1.0f, 1.0f}) {
-            for (float depth : {-32.0f, -10.0f, 10.0f, 35.0f, 44.0f}) {
-                glPushMatrix();
-                glTranslatef(side * 36.7f, 0, depth);
+void drawLandscape() const {
+    const std::array<glm::vec2, 3> gardenTrees{{{14, 5}, {14, -7}, {17, 22}}};
+    for (const auto& position : gardenTrees)
+        at(position.x, position.y, [&] { glRotatef(position.y * 5, 0, 1, 0); drawTree(); });
+    const std::array<glm::vec2, 4> gardenBeds{{{18, 18}, {12, 8}, {12, -8}, {20, 22}}};
+    for (const auto& position : gardenBeds)
+        at(position.x, position.y, [] { glRotatef(30, 0, 1, 0); drawFlowerBed(); });
+    // Thin boundary fences may follow the plot size.
+    fence(0, -48.5f, 76);
+    fence(-38.5f, 0, 97, 90);
+    fence(38.5f, 0, 97, 90);
+    fence(-22, 48, 32);
+    fence(22, 48, 32);
+    for (float side : {-1.0f, 1.0f}) {
+        for (float depth : {-32.0f, -10.0f, 10.0f, 35.0f, 44.0f})
+            at(side * 36.7f, depth, [&] {
                 glRotatef(depth * 3, 0, 1, 0);
                 glScalef(1, depth > 30 ? 1.12f : 0.95f, 1);
                 drawTree();
-                glPopMatrix();
-            }
-            for (float depth : {-38.0f, -17.0f, 4.0f, 30.0f, 42.0f}) {
-                glPushMatrix();
-                glTranslatef(side * 6.3f, 0, depth);
-                drawParkLamp();
-                glPopMatrix();
-            }
-            for (float depth : {-9.0f, 3.0f, 29.0f}) {
-                glPushMatrix();
-                glTranslatef(side * 8, 0, depth);
+            });
+        for (float depth : {-38.0f, -17.0f, 4.0f, 30.0f, 42.0f})
+            at(side * 6.3f, depth, [] { drawParkLamp(); });
+        for (float depth : {-9.0f, 3.0f, 29.0f})
+            at(side * 8, depth, [&] {
                 glRotatef(side * -90, 0, 1, 0);
                 props::bench();
                 glTranslatef(0, 0, -1.3f);
                 drawFlowerBed();
-                glPopMatrix();
-            }
-            for (float x : {14.0f, 22.0f, 30.0f}) {
-                glPushMatrix();
-                glTranslatef(side * x, 0, -35.2f);
-                drawFlowerBed();
-                glPopMatrix();
-            }
-        }
-        for (int bed = 0; bed < 6; ++bed) {
-            glPushMatrix();
-            glTranslatef(-29 + bed * 11.5f, 0, 32.7f);
-            drawFlowerBed();
-            glPopMatrix();
-        }
+            });
+        for (float x : {14.0f, 22.0f, 30.0f})
+            at(side * x, -35.2f, [] { drawFlowerBed(); });
     }
-
+    for (int bed = 0; bed < 6; ++bed)
+        at(-29 + bed * 11.5f, 32.7f, [] { drawFlowerBed(); });
+    at(-12, 18, [] { drawFractalTree(); });  // bonus: recursive tree
+}
     GLuint scenery_ = 0;
     GLuint wheel_ = 0;
     float scaleX_ = 1;
@@ -896,6 +888,7 @@ private:
     bool showMath_ = false;
     bool swapOrder_ = false;
     bool shiftParent_ = false;
+    bool useLists_ = true;
 };
 
 } // namespace team13
