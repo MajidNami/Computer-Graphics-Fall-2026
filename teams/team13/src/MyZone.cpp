@@ -169,6 +169,7 @@ void drawParkLamp() {
 std::array<unsigned, 7> glyph(char letter) {
     switch (letter) {
     case 'A': return {14,17,17,31,17,17,17};
+    case 'B': return {30, 17, 17, 30, 17, 17, 30};
     case 'C': return {15,16,16,16,16,16,15};
     case 'D': return {30,17,17,17,17,17,30};
     case 'E': return {31,16,16,30,16,16,31};
