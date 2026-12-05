@@ -19,6 +19,15 @@ const glm::vec3 kCoral{0.94f, 0.29f, 0.22f};
 const glm::vec3 kGold{1.0f, 0.72f, 0.23f};
 const glm::vec3 kCream{0.96f, 0.91f, 0.77f};
 const glm::vec3 kSteel{0.60f, 0.73f, 0.75f};
+// Attraction positions in the park's design coordinate system.
+constexpr float kWheelX = 0.0f;
+constexpr float kWheelZ = -29.0f;
+constexpr float kCoasterX = -24.0f;
+constexpr float kCoasterZ = 0.5f;
+constexpr float kCarouselX = 24.0f;
+constexpr float kCarouselZ = 0.0f;
+constexpr float kBumperX = 24.0f;
+constexpr float kBumperZ = -27.0f;
 
 void color(const glm::vec3& value) { glColor3f(value.x, value.y, value.z); }
 
@@ -487,15 +496,13 @@ public:
         // --------------------------------------------------
         // Ferris Wheel enclosure
         // --------------------------------------------------
-        // The wheel is translated to z = -29 and uniformly scaled by wheelScale_.
-        // Keep the four-meter entrance open.
 
         const float wheelHeight = 1.4f * wheelScale_ * scaleY_;
         const float wheelThickness = 0.12f * wheelScale_;
 
         auto addWheelFence = [&](float x, float z, float length, bool vertical) {
             const float centerX = x * wheelScale_;
-            const float centerZ = -29.0f * scaleZ_ + z * wheelScale_;
+            const float centerZ = kWheelZ * scaleZ_ + z * wheelScale_;
 
             addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * wheelScale_, wheelThickness,
                                   vertical ? 90.0f : 0.0f, wheelHeight);
@@ -515,14 +522,12 @@ public:
         // --------------------------------------------------
         // Roller Coaster enclosure
         // --------------------------------------------------
-        // The roller coaster is translated to (-24, 0, 0.5)
-        // inside drawPark().
 
         const float coasterHeight = 1.4f * scaleY_;
 
         auto addCoasterFence = [&](float x, float z, float length, bool vertical) {
-            const float centerX = (-24.0f + x) * scaleX_;
-            const float centerZ = (0.5f + z) * scaleZ_;
+            const float centerX = (kCoasterX + x) * scaleX_;
+            const float centerZ = (kCoasterZ + z) * scaleZ_;
 
             addWorldFenceCollider(ctx, centerX, centerZ, vertical ? length * 0.5f * scaleZ_ : length * 0.5f * scaleX_,
                                   vertical ? 0.12f * scaleX_ : 0.12f * scaleZ_, vertical ? 90.0f : 0.0f, coasterHeight);
@@ -542,30 +547,16 @@ public:
         // --------------------------------------------------
         // Carousel enclosure
         // --------------------------------------------------
-        // The carousel is translated to x = 24 and rotated by -12 degrees.
-        // Its horizontal dimensions are uniformly scaled by carouselScale_.
-
-        const float carouselAngle = -12.0f;
-        const float carouselRadians = carouselAngle * kPi / 180.0f;
-        const float carouselCos = std::cos(carouselRadians);
-        const float carouselSin = std::sin(carouselRadians);
 
         const float carouselHeight = 1.4f * scaleY_;
         const float carouselThickness = 0.12f * carouselScale_;
 
         auto addCarouselFence = [&](float x, float z, float length, bool vertical) {
-            // Transform the local fence center by the carousel rotation.
-            const float rotatedX = carouselCos * x + carouselSin * z;
-            const float rotatedZ = -carouselSin * x + carouselCos * z;
+            const float centerX = (kCarouselX * scaleX_) + x * carouselScale_;
+            const float centerZ = (kCarouselZ * scaleZ_) + z * carouselScale_;
 
-            const float centerX = 24.0f * scaleX_ + rotatedX * carouselScale_;
-            const float centerZ = rotatedZ * carouselScale_;
-
-            // A vertical local fence is rotated by an additional 90 degrees.
-            const float fenceAngle = carouselAngle + (vertical ? 90.0f : 0.0f);
-
-            addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * carouselScale_, carouselThickness, fenceAngle,
-                                  carouselHeight);
+            addWorldFenceCollider(ctx, centerX, centerZ, length * 0.5f * carouselScale_, carouselThickness,
+                                  vertical ? 90.0f : 0.0f, carouselHeight);
         };
 
         // Back fence
@@ -582,13 +573,12 @@ public:
         // --------------------------------------------------
         // Bumper Cars enclosure
         // --------------------------------------------------
-        // The pavilion is translated to (24, 0, -27).
 
         const float bumperHeight = 1.4f * scaleY_;
 
         auto addBumperFence = [&](float x, float z, float length, bool vertical) {
-            const float centerX = (24.0f + x) * scaleX_;
-            const float centerZ = (-27.0f + z) * scaleZ_;
+            const float centerX = (kBumperX + x) * scaleX_;
+            const float centerZ = (kBumperZ + z) * scaleZ_;
 
             addWorldFenceCollider(ctx, centerX, centerZ, vertical ? length * 0.5f * scaleZ_ : length * 0.5f * scaleX_,
                                   vertical ? 0.12f * scaleX_ : 0.12f * scaleZ_, vertical ? 90.0f : 0.0f, bumperHeight);
@@ -608,7 +598,6 @@ public:
         // --------------------------------------------------
         // Outer boundary fences
         // --------------------------------------------------
-        // Keep the central 12 m entrance open.
 
         const float outerFenceHeight = 1.4f * scaleY_;
 
@@ -626,15 +615,18 @@ public:
                                   outerFenceHeight);
         }
      
-        // Ticket booth
+        // Fountain
         addCollider(ctx, {-2.2f, 0, 16.8f}, {2.2f, 3.4f, 21.2f});
+
+        // Roller coaster ticket booth
+        addCollider(ctx, {-27.5f, 0, 16.0f}, {-20.5f, 3.6f, 22.0f});
         // Six food stalls
         for (int stall = 0; stall < 6; ++stall) {
             const float x = -30 + stall * 12.0f;
             addCollider(ctx, {x - 2.2f, 0, -46.75f}, {x + 2.2f, 3.6f, -43.25f});
         }
         // Ticket facility
-        addCollider(ctx, {-16.2f, 0, 37.25f}, {-11.8f, 3.6f, 40.75f});
+        addCollider(ctx, {-16.3f, 0, 37.1f}, {-11.7f, 3.6f, 41.4f});
         ctx.log("Aurora Park: three custom rides, twelve upright cabins, open pedestrian promenades.");
     }
 
@@ -642,7 +634,7 @@ public:
         if (scenery_ != 0) glCallList(scenery_);
         else drawPark(ctx.plot());
         glPushMatrix();
-        glTranslatef(shiftParent_ ? 3.0f : 0.0f, 0, -29 * scaleZ_);
+        glTranslatef(kWheelX * scaleX_ + (shiftParent_ ? 3.0f : 0.0f), 0, kWheelZ * scaleZ_);
         glScalef(wheelScale_, wheelScale_ * scaleY_, wheelScale_);
         if (wheel_ != 0) glCallList(wheel_);
         else drawFerrisWheel();
@@ -704,17 +696,16 @@ private:
         glScalef(scaleX_, scaleY_, scaleZ_);
         drawGround();
         glPushMatrix();
-        glTranslatef(-24, 0, 0.5f);
+        glTranslatef(kCoasterX, 0, kCoasterZ);
         drawRollerCoaster();
         glPopMatrix();
         glPushMatrix();
-        glTranslatef(24, 0, 0);
+        glTranslatef(kCarouselX, 0, kCarouselZ);
         glScalef(carouselScale_ / scaleX_, 1, carouselScale_ / scaleZ_);
-        glRotatef(-12, 0, 1, 0);
         drawCarousel();
         glPopMatrix();
         glPushMatrix();
-        glTranslatef(24, 0, -27);
+        glTranslatef(kBumperX, 0, kBumperZ);
         drawBumperPavilion();
         glPopMatrix();
         glPushMatrix();
