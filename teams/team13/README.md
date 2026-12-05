@@ -5,236 +5,167 @@
 | Mahya Beheshti | 40131060 | mahya-beheshti |
 | Mahsa Kashani | 40131034 | mahsa-kashani |
 
-**Topic:** Amusement Park. **Plot:** SP-4, including SP-5, 160 × 100 m.
-**Phase 1:** implemented in `src/MyZone.cpp`, C++17 and classic OpenGL.
+**Topic:** Amusement Park · **Plot:** SP-4 + SP-5 (double plot, 160 × 100 m) · **Code:** `src/MyZone.cpp`
 
-Aurora Park uses coral, teal, warm cream, gold and dark navy as a consistent
-visual identity. A tall entrance frames the Sky Wheel at the back. Visitors
-follow the central promenade through a compass-pattern plaza, with Coral Run
-on the left and the carousel and bumper-car pavilion on the right. A rear
-food-and-games avenue, a ticket kiosk, shaded seating, gardens and perimeter
-walks complete the site. All four attractions are custom models. Trees,
-flowers, lamps and fences are also custom; only benches use SDK props.
+**Idea.** Aurora Park is a bright amusement park in coral, teal, cream, gold and navy. A tall
+entrance arch frames the Sky Wheel at the back of the main promenade. Visitors cross a
+compass-pattern fountain plaza; Coral Run (roller coaster) is on the left, the carousel and the
+bumper-car pavilion on the right. A rear food-and-games avenue, a ticket plaza, picnic area,
+gardens and perimeter walks complete the park. All four attractions, trees, flower beds, lamps
+and fences are modelled by us; only benches come from `props::bench`.
 
-## Layout and circulation
+## Plan
 
 ```text
-                         -Z / rear
-  +------------------------------------------------------+
-  | ICE   GAMES    CAFE    FOOD    GIFTS    GAMES           |
-  |================ rear food avenue ====================|
-  |              SKY WHEEL              BUMPER CARS      |
-  |                     |                     |          |
-  |=============== cross promenade ======================|
-  | CORAL RUN           |       garden        |          |
-  | coaster             |------ link ----- CAROUSEL      |
-  | station             |       garden        |          |
-  |                  CENTRAL PLAZA ----- link |          |
-  |================ front promenade =====================|
-  | garden seats  TICKETS |           shaded cafe seats   |
-  |                      |                               |
-  |                   MAIN GATE                          |
-  +----------------------   -----------------------------+
-                         +Z / street
+                            -Z (back)
+  +--------------------------------------------------------+
+  |  ICE   GAMES   CAFE    FOOD    GIFTS   TOYS            |  <- food stalls
+  |================ rear food avenue =====================|
+  |                 SKY WHEEL            BUMPER CARS       |
+  |=================== cross promenade ====================|
+  |  CORAL RUN         |                                   |
+  |  (roller coaster)  |  gardens (fractal    CAROUSEL     |
+  |                    |  tree on the right)               |
+  |                    |  FOUNTAIN PLAZA   LEANING TOWER   |
+  |=================== front promenade ====================|
+  |  TICKETS + benches |   picnic area                     |
+  |              turned column  MAIN GATE  turned column    |
+  +--------------------------   ---------------------------+
+                            +Z (street)
 ```
-
-The layout maps design coordinates through `plot.width / 80` and
-`plot.depth / 100`. Those divisors describe the design canvas, not assumed
-plot bounds. `init()` obtains the actual dimensions and height from
-`ctx.plot()`. Circular rides cancel the layout's horizontal stretch before
-applying their own size; they remain circular on a double-width plot.
-Their footprint scales are capped by the available width and depth.
-The same transforms are applied to colliders. The framework's central
-10 m street gate remains unobstructed. Fenced attractions have deliberate
-front openings connected to the pedestrian network.
 
 ![Park overview](report/overview.png)
 
-## Academic requirement checklist
+All positions are design coordinates mapped to the plot with `plot.width / 80` and
+`plot.depth / 100` (read from `ctx.plot()` in `init()`); circular rides cancel the horizontal
+stretch (`at()`), so they stay round on the double plot.
 
-Every function below is in `src/MyZone.cpp`.
+## Minimum requirements (Table 1)
 
-| Requirement | Implementation and evidence |
-|---|---|
-| At least 3 structures; 4 for a double plot | `drawFerrisWheel`, `drawRollerCoaster`, `drawCarousel`, `drawBumperPavilion` |
-| At least 8 separately modelled components per structure | Component inventories below; SDK props are excluded |
-| Structure taller than 8 m | Sky Wheel reaches about 31.2 m on SP-4; carousel reaches 9.1 m |
-| Landmark at least 4 m, at least 5 components | Sky Wheel: plinth, feet, legs, braces, axle, rims, spokes, cabins and details |
-| Translation, rotation and scaling in multiple places | `box`, `beam`, `drawCabin`, `drawCarousel`, `drawPark`, `drawLandscape` |
-| Nonuniform scaling in at least 3 components | Unit-box dimensions in `box`; ellipsoid foliage in `drawTree`; canopy in `drawCabin`; bevelled stall roofs in `drawFoodStall` |
-| Rotation about an axis other than Y | Wheel and spokes rotate about Z; rim rotates about X; `beam` aligns to arbitrary structural directions |
-| Two fixed, off-centre pivots | Left and right entrance leaves in `drawEntrance`; explicit `T(p)`, `R`, `T(-p)` comments |
-| Three custom geometries, each reused at least five times | `drawTree`: 13; `drawParkLamp`: 10; `drawCabin`: 12; also `drawFoodStall`: 7, `drawHorse`: 12, `drawFlowerBed`: 27 |
-| Reuse through varied transforms | Radial horse frames; tree rotation and height variation; rotated fences of varying length; cabin roof scales |
-| Two handmade closed geometries | `drawCanopy`: scalloped polygonal roof; `drawPrismRoof`: bevelled six-sided roof profile, neither loaded from a model |
-| At least one handmade geometry has 10+ faces | Canopy: 12 upper triangular faces plus 12 underside triangles; prism: 6 side quads plus 12 end-cap triangles |
-| Correct raw primitives and normals | Both roof functions use `glBegin`/`glEnd`, upward initial normal, outward face normals and closed undersides/end caps |
-| 3+ hierarchy levels and 12 terminal components | `drawFerrisWheel` → wheel frame → 12 radial spoke frames → suspended cabin frames → cabin details |
-| Parent moves all children | H changes only the attraction's parent translation in `draw`; compare `report/parent-before.png` and `report/parent-after.png` |
-| Whole-plot ground and circulation | `drawGround`: central spine, front/rear cross paths, perimeter walks, garden links and patterned plaza |
-| Landscaping and facilities | `drawLandscape`, `drawFacilities`, custom lamps/trees/flowers, ticket booth, six rear stalls, umbrellas and SDK benches |
-| Namespace and SDK compatibility | `namespace team13`, `citylab::Zone`, `CITYLAB_REGISTER_ZONE(team13::MyZone)` |
-| Const drawing and one-time setup | `init` creates two sequential display lists and registers colliders; `draw` only renders; no time-dependent animation |
-| Reset and reproducibility | Static default scene; F8 resets all optional demonstration toggles |
-| Under 100,000 vertices | Actual checker count and full output are in `report/validation.txt` |
-| Bounds, gate, stack balance, classic API | Actual `check` and `lint` results in `report/validation.txt` |
-| Team-only implementation | Code, report and captures are confined to `teams/team13/`; framework/configuration unchanged |
+| Requirement | Value in our plot | Where (`src/MyZone.cpp`) |
+|---|---|---|
+| Ground and paths | Whole plot covered by one ground slab; central spine, 3 cross promenades, 2 perimeter walks, 4 branch paths to the rides, round fountain plaza; no bare area larger than 20 × 20 m; paths reach all four rides | `drawGround`, `drawLandscape` |
+| Main structures (≥ 4 on a double plot, ≥ 8 parts, one > 8 m) | 4: Sky Wheel (140+ parts, 31.2 m), Coral Run (250+, 9.6 m), Carousel (150+, 9.1 m), Bumper Cars (50+) | `drawFerrisWheel`, `drawRollerCoaster`, `drawCarousel`, `drawBumperPavilion` |
+| Landmark (≥ 5 parts, ≥ 4 m, visible from street) | Sky Wheel: 140+ parts, 31.2 m, at the end of the main promenade | `drawFerrisWheel` |
+| Basic transforms | All three used throughout. Non-uniform scale: every `box()` (unit cube scaled by w × h × d), tree foliage, cabin roof, stall roof. Rotation about a non-Y axis: wheel and spokes about Z, rims about X, `beam()` about an arbitrary axis | `box`, `beam`, `drawTree`, `drawCabin`, `drawFoodStall`, `drawFerrisWheel` |
+| Rotation about a point (≥ 2 parts) | Boom barrier (4 instances) hinged on top of its post; two gate leaves hinged at the gate posts; each marked `T(p)`, `R`, `T(-p)` | `drawBarrier`, `drawEntrance` |
+| Reuse (≥ 3 geometries, ≥ 5 instances each) | `drawTree` ×17, `drawFlowerBed` ×21, `drawParkLamp` ×10, `drawCabin` ×12, `drawHorse` ×12, `drawFoodStall` ×7. Placed by loops and rules (rows, radial, grid); instances differ in rotation, scale and colour (e.g. edge trees get a different heading and crown size per slot) | `drawLandscape`, `drawFacilities`, `drawFerrisWheel`, `drawCarousel` |
+| Handmade shapes (≥ 2, one ≥ 10 faces) | `drawCanopy`: 24 triangles (12 sloping + 12 underside), used 16×. `drawPrismRoof`: 18 faces (6 side quads + 12 cap triangles), used 9×. Both closed, counter-clockwise | `drawCanopy`, `drawPrismRoof` |
+| Hierarchy (3 levels, ≥ 12 parts at last level) | Sky Wheel: 5 levels; 12 cabins, 96+ parts at the last level | `drawFerrisWheel`, `MyZone::draw` |
 
-### Individually modelled structure components
+## Math in code
 
-- **Sky Wheel:** base platform, four foundation blocks, four support legs,
-  diagonal gold braces, two cross braces, central axle, four concentric rim
-  rings, two spoke layers, twelve transverse rim links, suspension arms,
-  twelve cabins, cabin bodies, window posts, seats, roof panels, hub, sign
-  and safety enclosure. Each cabin has its own local coordinate system.
-- **Coral Run:** ground pad, continuous inner and outer rails, cross ties,
-  lower spine, paired vertical pillars, diagonal braces, concrete footings,
-  station platform, two steps, station posts, handmade roof, sign, safety
-  enclosure and four train cars with bodies, seats, restraint bars,
-  couplers and wheel blocks. The periodic track has a flat station section
-  and a rising/falling rear hill. Adjacent rail segments share endpoints,
-  including the seam at 2π.
-- **Carousel:** outer plinth, rotating deck, central column, six outer roof
-  posts, twelve ride poles, twelve horses (body, neck, head, saddle, four
-  legs, tail and ears), alternating roof panels, twelve eave ornaments,
-  finial, entrance sign and fence.
-- **Bumper Cars:** base, inset driving floor, six support columns, column
-  caps, two roof slabs, six roof trim strips, enclosure and sign. Six cars
-  each have a bumper, body, seat, steering stalk and overhead pickup pole.
+`MyZone::drawMathExample` (key **M**) draws the handmade prism roof with
 
-## Transformations and mathematical evidence
+`M = T(−25, 0.8, 38) · T(p) · Rz(20°) · T(−p) · S(2, 1, 1.5)`, with `p = (−1, 0, 0)`.
 
-### Two gate hinges
+The rightmost factor acts first. `S` stretches the roof non-uniformly. `T(p) · Rz · T(−p)` turns
+it 20° about the off-centre hinge `p` (a lower corner, not the roof's centre). `T(−25, 0.8, 38)`
+places it in the front lawn. This diagnostic is off in the default scene.
 
-`drawEntrance` models a leaf in entrance coordinates. The left hinge is
-`p = (-post, 0, 0)`, and the right hinge is `(post, 0, 0)`. The corresponding
-rotations are +82° and −82° about Y. Each leaf's centre is 1.1 m inward
-from its hinge before rotation. The matrix is:
+### Hand calculation of one vertex
 
-`Mleaf = T(p) · Ry(angle) · T(-p)`.
+Take the raw vertex `v = (1, 0, 1)` (front cap of `drawPrismRoof`). With `cos 20° = 0.939693`,
+`sin 20° = 0.342020`:
 
-Applying it to the hinge gives `T(p) · Ry(angle) · 0 = p`, so the hinge
-stays fixed. The entrance parent then places the whole assembly at
-`z = 45` in design coordinates. The leaves are stopped in their open pose.
+1. `S v = (2, 0, 1.5)`
+2. `T(−p)`: `(3, 0, 1.5)`
+3. `Rz(20°)`: `(3·cos20°, 3·sin20°, 1.5) = (2.819078, 1.026060, 1.5)`
+4. `T(p)`: `(1.819078, 1.026060, 1.5)`
+5. `T(−25, 0.8, 38)`: **`(−23.180922, 1.826060, 39.5)`**
 
-### Math in code and hand-calculated vertex
+A small gold sphere is drawn at this point with these constants, independent of the matrix stack.
+It coincides with the roof vertex in the render:
 
-Press **M** near the plot to show an optional roof proof in the front garden.
-`drawMathExample` applies the following matrix to the handmade roof:
+![Original order](report/math-before.png)
 
-`M = D · T(-25, 0.8, 38) · T(p) · Rz(20°) · T(-p) · S(2, 1, 1.5)`
+### Order experiment (key **T**)
 
-Here `p = (-1, 0, 0)` and `D = S(scaleX, scaleY, scaleZ)` is the layout-to-plot
-mapping. The rightmost factor acts first. S changes the roof proportions;
-the three middle factors turn it about the off-centre hinge; the outer
-translation places it in the garden. D converts design metres to plot
-coordinates. This diagnostic is off in the default scene.
-
-Choose the raw front-cap vertex `v = (1, 0, 1, 1)` in `drawPrismRoof`.
-With `cos(20°) = 0.93969262` and `sin(20°) = 0.34202014`:
-
-1. `S v = (2, 0, 1.5)`.
-2. `T(-p) S v = (3, 0, 1.5)`.
-3. `Rz(20°) ... = (2.81907786, 1.02606043, 1.5)`.
-4. `T(p) ... = (1.81907786, 1.02606043, 1.5)`.
-5. Garden placement gives `(-23.18092214, 1.82606043, 39.5)`.
-6. On SP-4, `D = S(2,1,1)`, giving plot coordinate
-   **`(-46.36184428, 1.82606043, 39.5)`**.
-
-The gold marker uses these independently calculated constants, rather than
-the roof's matrix stack. Its centre coincides with that raw vertex.
-City coordinates add `(230, 0, -220)` to the plot coordinate on SP-4.
-
-### Transformation-order experiment
-
-Press **T** to exchange the nonuniform scale and the pivot operation:
-
-`M' = D · T(-25, 0.8, 38) · S(2,1,1.5) · T(p) · Rz(20°) · T(-p)`.
-
-The same vertex passes through `(2,0,1)`, `(1.87938524,0.68404029,1)`,
-`(0.87938524,0.68404029,1)`, then `(1.75877048,0.68404029,1.5)`.
-After garden placement and D its plot coordinate is
-**`(-46.48245904, 1.48404029, 39.5)`**. The position differs because a
-nonuniform scale and a rotation do not commute. The marker switches to
-this second independent result. Compare the two captures:
+Swapping `S` with the pivot rotation gives `M' = T(−25, 0.8, 38) · S · T(p) · Rz(20°) · T(−p)`.
+The same vertex becomes `(2,0,1) → (1.879385, 0.684040, 1) → (0.879385, 0.684040, 1) →
+(1.758770, 0.684040, 1.5)` → **`(−23.241230, 1.484040, 39.5)`**. The result differs because a
+non-uniform scale and a rotation do not commute: scaling after the rotation stretches the already
+rotated (tilted) roof along the world axes, instead of along its own axes.
 
 | Original order | Exchanged order |
 |---|---|
-| ![Original matrix](report/math-before.png) | ![Exchanged matrix](report/math-after.png) |
+| ![before](report/math-before.png) | ![after](report/math-after.png) |
 
-### Hierarchy
+## Hierarchy of the Sky Wheel (`drawFerrisWheel`, `MyZone::draw`)
 
 ```text
 Plot
-└─ Ferris attraction: T(0,0,-29*scaleZ), uniform footprint scale
-   ├─ platform / foundation / support legs / braces / fence
-   └─ Wheel assembly: T(0,15.5,0) · Rz(8°)
-      ├─ front and rear rims / hub
-      └─ Radial spoke frame [12]: Rz(index*30°)
-         ├─ front spoke / rear spoke / rim axle
-         └─ Cabin frame: T(0,11.5,0) · Rz(-8°-index*30°)
+└─ Attraction (parent): T(kWheelX·sx + shift, 0, kWheelZ·sz) · S(w, w·sy, w)     [MyZone::draw]
+   ├─ platform, feet, legs, braces, fence
+   └─ Wheel assembly: T(0, 15.5, 0) · Rz(8°)
+      ├─ two rims, hub
+      └─ Spoke frame ×12: Rz(i · 30°)
+         ├─ two spokes, rim link
+         └─ Cabin pivot: T(0, 11.5, 0) · Rz(−8° − i · 30°)     (counter-rotation keeps the floor level)
             ├─ suspension arm
-            └─ Cabin geometry: T(0,-1.8,0)
-               ├─ body / belt / four window posts / seat
-               └─ roof frame: T(0,0.9,0) · S(1,0.45,0.8)
-                  └─ handmade panelled canopy
+            └─ Cabin: T(0, −1.8, 0)
+               ├─ body, belt, 4 posts, seat
+               └─ roof: T(0, 0.9, 0) · S(1, 0.45, 0.8) → drawCanopy
 ```
 
-Counterrotation cancels the accumulated spoke rotation so cabin floors
-remain horizontal. **H** adds `(3,0,0)` in plot metres at the attraction
-parent only. Supports, rims, spokes and all twelve detailed cabins move
-together. Its collider is intentionally left at the normal position for
-this optional visual demonstration; use F8 to restore the normal scene.
+Parent test (key **H**): the translation in the first line of `MyZone::draw` changes by +3 m and the
+whole wheel moves with it, with no other change.
 
-## Running and validation
+| Before | After |
+|---|---|
+| ![before](report/parent-before.png) | ![after](report/parent-after.png) |
 
-```powershell
-py tools\citylab.py run team13
-py tools\citylab.py check team13
-py tools\citylab.py lint team13
+## Screenshots (F12)
+
+![From the gate at eye height](report/entrance.png)
+![Landmark close-up](report/wheel.png)
+![From above](report/overview.png)
+
+## Bonus
+
+| # | Item | Where | Details |
+|---|---|---|---|
+| 1 | Display lists (3) | `MyZone::init`, `MyZone::draw`, key **L** | Static scenery (`drawPark`) and the Sky Wheel are each compiled once into a non-nested list; `draw()` only calls them. See the measurement below |
+| 2 | `glMultMatrixf` shear (2) | `drawLeaningTower` | See the matrix below |
+| 3 | Recursive tree (3) | `drawBranch`, `drawFractalTree` | Each branch draws itself, then 3 children in its own frame (`T(0, 0.9·length, 0) · Ry · Rz(35°)`, 0.72× length). Depth `kTreeDepth = 3`: 1 + 3 + 9 + 27 = 40 branches and 27 leaf spheres, **`<TREE_VERTS>` vertices**. Whole plot: **`<TOTAL_VERTS>`** vertices, under 100 000 |
+| 4 | Surface of revolution (2) | `drawTurnedColumn` | 11-point (radius, height) profile rotated about Y in 16 slices; every vertex is computed as `Ry(θ)·(r, y, 0) = (r·cosθ, y, −r·sinθ)`. 160 quads = 960 vertices per column, 2 columns at the gate |
+
+**Display-list measurement** (average `draw()` time, two samples each, key **L** switches):
+
+| Lists | draw() |
+|---|---|
+| OFF | 3.268 ms, 3.224 ms (mean 3.246 ms) |
+| ON | 3.140 ms, 3.118 ms (mean 3.129 ms) |
+
+The lists save about 0.12 ms (≈ 3.6 %). The gain is small because a display list does not reduce
+the number of vertices; only the cost of issuing the `glBegin`/`glVertex` calls disappears. Both
+results are far below the 6 ms budget.
+
+**Shear matrix** (column-major array passed to `glMultMatrixf`, `kLean = 0.18`):
+
+```text
+| 1  0.18  0  0 |     m[0]=1    m[4]=0.18  m[8]=0   m[12]=0
+| 0  1     0  0 |     m[1]=0    m[5]=1     m[9]=0   m[13]=0
+| 0  0     1  0 |     m[2]=0    m[6]=0     m[10]=1  m[14]=0
+| 0  0     0  1 |     m[3]=0    m[7]=0     m[11]=0  m[15]=1
 ```
 
-On the implementation machine `py` reports `Requested Python version (3)
-is not installed`, although `python` is available. The actual successful
-commands use that installed interpreter:
+It maps `x' = x + 0.18·y`, so the eight floors above lean further with height.
 
-```powershell
-python tools/citylab.py run team13 -- --frames 3
-python tools/citylab.py check team13
-python tools/citylab.py lint team13
-```
-
-`--frames 3` closes the interactive smoke test automatically. Omit it to
-walk around normally. The checker runs its own 90-frame test and captures
-day, aerial, street and night views. Full final output is preserved in
-`report/validation.txt`; the framework also generates
-`build/check/team13.json` and `build/check/team13/*.png`.
+## Keys
 
 | Key | Action |
 |---|---|
-| M | Show/hide the handmade-roof vertex proof |
-| T | Show the proof and swap the scale/pivot order |
-| H | Move the wheel parent three metres for the hierarchy test |
-| F8 | Restore the default static park |
-| F9 | Framework camera mode switch |
-| F12 | Framework screenshot |
+| M | show the math example (vertex proof) |
+| T | swap the scale and the pivot order |
+| H | move the Sky Wheel parent by 3 m |
+| L | switch display lists on/off |
+| F8 | restore the default scene |
 
-![Inside the entrance](report/entrance.png)
-![Wheel detail](report/wheel.png)
+## Contributions, sources and AI tools
 
-## Scope, limitations and attribution
-
-Rides are deliberately static for Phase 1. Lamps are modelled fixtures;
-they do not add OpenGL lights or change the city's lighting. No textures,
-downloaded models, shaders or third-party graphics dependencies are used.
-Safety colliders conservatively block ride footprints; visitors explore
-the paths and approach attraction entrances rather than boarding rides.
-The proof and parent-offset controls are presentation aids, not animation.
-
-All custom geometry and signage are procedural. SDK `props::bench` is
-provided by this repository. The project PDF and SDK headers informed the
-implementation. OpenAI Codex assisted with design, code, report drafting,
-build/check/lint execution and screenshot capture. Images are unedited
-CityLab renders. Team members should add their actual individual work
-contributions before academic submission; this report does not invent
-contributions on their behalf.
+- **Mahya Beheshti:** `<fill in>`
+- **Mahsa Kashani:** `<fill in>`
+- **External sources:** none except the SDK prop `props::bench`. No external models, textures or images.
+- **AI tools:** OpenAI Codex (design, code, report draft, running build/check/lint, screenshots) and
+  Claude (review of the code against the phase specification and editing of this report).

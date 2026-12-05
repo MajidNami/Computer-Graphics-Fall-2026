@@ -36,7 +36,7 @@ struct Enclosure {
 constexpr Enclosure kWheelPen{14.5f, 6.0f, 4.0f};
 constexpr Enclosure kCoasterPen{12.5f, 22.5f, 5.0f};
 constexpr Enclosure kCarouselPen{9.0f, 9.0f, 4.0f};
-constexpr Enclosure kBumperPen{7.6f, 6.0f, 4.0f};
+constexpr Enclosure kBumperPen{8.8f, 7.6f, 4.0f};
 constexpr float kFenceHeight = 1.4f;
 // Layout grid for the park furniture
 constexpr float kLampX = 6.3f;         // lamp rows beside the main promenade
@@ -49,6 +49,14 @@ constexpr float kTicketX = -25.0f;  // ticket plaza, left of the entrance
 constexpr float kTicketZ = 38.0f;
 constexpr float kColumnX = 9.0f;  // turned columns flanking the gate
 constexpr float kColumnZ = 42.0f;
+constexpr int kStalls = 6;  // rear food avenue
+constexpr float kStallX0 = -30.0f, kStallSpacing = 12.0f, kStallZ = -45.0f;
+constexpr float kFountainZ = 19.0f;
+constexpr float kTowerX = 29.0f, kTowerZ = 20.0f;  // leaning tower
+constexpr float kGateZ = 45.0f;                    // entrance arch
+constexpr float kOuterHalfWidth = 38.5f, kOuterHalfDepth = 48.5f;
+constexpr float kBackFenceLength = 76.0f;
+constexpr float kFrontFenceX = 22.0f, kFrontFenceZ = 48.0f, kFrontFenceLength = 32.0f;
 
 void color(const glm::vec3& value) { glColor3f(value.x, value.y, value.z); }
 
@@ -648,7 +656,6 @@ public:
         scaleZ_ = plot.depth / 100.0f;
         scaleY_ = std::min(1.0f, plot.height / 32.0f);
         wheelScale_ = std::min({1.15f, scaleX_, scaleZ_});
-        carouselScale_ = std::min({1.4f, scaleX_, scaleZ_});
         scenery_ = glGenLists(1);
         if (scenery_ != 0) {
             glNewList(scenery_, GL_COMPILE);
@@ -662,7 +669,7 @@ public:
             glEndList();
         }
 
-        addEnclosureColliders(ctx, kWheelX, kWheelZ, kWheelPen);
+        addEnclosureColliders(ctx, kWheelX, kWheelZ, kWheelPen, wheelScale_);
         addEnclosureColliders(ctx, kCoasterX, kCoasterZ, kCoasterPen);
         addEnclosureColliders(ctx, kCarouselX, kCarouselZ, kCarouselPen);
         addEnclosureColliders(ctx, kBumperX, kBumperZ, kBumperPen);
@@ -670,33 +677,27 @@ public:
         // --------------------------------------------------
         // Outer boundary fences
         // --------------------------------------------------
-
         const float outerFenceHeight = 1.4f * scaleY_;
-
-        // Back boundary
-        addWorldFenceCollider(ctx, 0, -48.5f * scaleZ_, 38.0f * scaleX_, 0.12f * scaleZ_, 0, outerFenceHeight);
-
-        // Left and right boundaries
-        for (float x : {-38.5f, 38.5f}) {
-            addWorldFenceCollider(ctx, x * scaleX_, 0, 48.5f * scaleZ_, 0.12f * scaleX_, 90, outerFenceHeight);
-        }
-
-        // Front boundary: two separate sections with a 12 m opening
-        for (float x : {-22.0f, 22.0f}) {
-            addWorldFenceCollider(ctx, x * scaleX_, 48.0f * scaleZ_, 16.0f * scaleX_, 0.12f * scaleZ_, 0,
+        addWorldFenceCollider(ctx, 0, -kOuterHalfDepth * scaleZ_, kBackFenceLength / 2 * scaleX_, 0.12f * scaleZ_, 0,
+                              outerFenceHeight);
+        for (float x : {-kOuterHalfWidth, kOuterHalfWidth})
+            addWorldFenceCollider(ctx, x * scaleX_, 0, kOuterHalfDepth * scaleZ_, 0.12f * scaleX_, 90,
                                   outerFenceHeight);
-        }
-     
-        addBox(ctx, 0, 19 * scaleZ_, 2.2f, 2.2f, 3.4f);                                   // fountain
+        // Front boundary: two sections; the gap between them is the park entrance
+        for (float x : {-kFrontFenceX, kFrontFenceX})
+            addWorldFenceCollider(ctx, x * scaleX_, kFrontFenceZ * scaleZ_, kFrontFenceLength / 2 * scaleX_,
+                                  0.12f * scaleZ_, 0, outerFenceHeight);
+
+        addBox(ctx, 0, kFountainZ * scaleZ_, 2.2f, 2.2f, 3.4f);                           // fountain
         addBox(ctx, kCoasterX * scaleX_, kCoasterZ * scaleZ_ + 18.5f, 3.5f, 3.0f, 3.6f);  // coaster station
-        for (int stall = 0; stall < 6; ++stall)                                           // food stalls
-            addBox(ctx, (-30 + stall * 12.0f) * scaleX_, -45 * scaleZ_, 2.2f, 1.75f, 3.6f);
+        for (int stall = 0; stall < kStalls; ++stall)                                     // food stalls
+            addBox(ctx, (kStallX0 + stall * kStallSpacing) * scaleX_, kStallZ * scaleZ_, 2.2f, 1.75f, 3.6f);
         addBox(ctx, kTicketX * scaleX_, (kTicketZ + 0.3f) * scaleZ_, 2.3f, 2.05f, 3.6f);  // ticket stall
-        addBox(ctx, 29 * scaleX_, 20 * scaleZ_, 2.1f, 2.1f, 3.6f);                        // leaning tower base
+        addBox(ctx, kTowerX * scaleX_, kTowerZ * scaleZ_, 2.1f, 2.1f, 3.6f);              // leaning tower base
         addBox(ctx, -kColumnX * scaleX_, kColumnZ * scaleZ_, 1.0f, 1.0f, 3.6f);           // turned column
         addBox(ctx, kColumnX * scaleX_, kColumnZ * scaleZ_, 1.0f, 1.0f, 3.6f);            // turned column
         addBox(ctx, kGardenX * scaleX_, -6.5f * scaleZ_, 0.35f, 0.35f, 3.6f);             // fractal tree trunk
-        ctx.log("Aurora Park: three custom rides, twelve upright cabins, open pedestrian promenades.");
+        ctx.log("Aurora Park: four custom attractions, twelve upright cabins, open pedestrian promenades.");
     }
 
     void draw(const citylab::Context& ctx) const override {
@@ -774,17 +775,20 @@ private:
     }
 
     // The same five fence pieces that enclosure() draws; (x, z) is the design centre of the ride.
-    void addEnclosureColliders(citylab::Context& ctx, float x, float z, const Enclosure& pen) const {
-        constexpr float kThickness = 0.12f;
+    void addEnclosureColliders(citylab::Context& ctx, float x, float z, const Enclosure& pen,
+                               float scale = 1.0f) const {
+        const float thickness = 0.12f * scale;
+        const float height = kFenceHeight * scale;
         const float cx = x * scaleX_, cz = z * scaleZ_;
-        const float gap = pen.opening / 2;
-        const float frontHalf = (pen.halfWidth - gap) / 2;
-        const float frontCentre = (pen.halfWidth + gap) / 2;
-        addBox(ctx, cx, cz - pen.halfDepth, pen.halfWidth, kThickness, kFenceHeight);            // back
-        addBox(ctx, cx - pen.halfWidth, cz, kThickness, pen.halfDepth, kFenceHeight);            // left
-        addBox(ctx, cx + pen.halfWidth, cz, kThickness, pen.halfDepth, kFenceHeight);            // right
-        addBox(ctx, cx - frontCentre, cz + pen.halfDepth, frontHalf, kThickness, kFenceHeight);  // front left
-        addBox(ctx, cx + frontCentre, cz + pen.halfDepth, frontHalf, kThickness, kFenceHeight);  // front right
+        const float halfWidth = pen.halfWidth * scale, halfDepth = pen.halfDepth * scale;
+        const float gap = pen.opening * scale / 2;
+        const float frontHalf = (halfWidth - gap) / 2;
+        const float frontCentre = (halfWidth + gap) / 2;
+        addBox(ctx, cx, cz - halfDepth, halfWidth, thickness, height);                // back
+        addBox(ctx, cx - halfWidth, cz, thickness, halfDepth, height);                // left
+        addBox(ctx, cx + halfWidth, cz, thickness, halfDepth, height);                // right
+        addBox(ctx, cx - frontCentre, cz + halfDepth, frontHalf, thickness, height);  // front left
+        addBox(ctx, cx + frontCentre, cz + halfDepth, frontHalf, thickness, height);  // front right
     }
 
     void drawPark(const citylab::PlotInfo& plot) const {
@@ -794,7 +798,7 @@ private:
         at(kCoasterX, kCoasterZ, [] { drawRollerCoaster(); });
         at(kCarouselX, kCarouselZ, [] { drawCarousel(); });
         at(kBumperX, kBumperZ, [] { drawBumperPavilion(); });
-        at(0, 45, [&] { drawEntrance(plot.gateWidth); });
+        at(0, kGateZ, [&] { drawEntrance(plot.gateWidth); });
         drawFacilities();
         drawLandscape();
         glPopMatrix();
@@ -814,7 +818,7 @@ private:
         box(14, 0.025f, 16, 18, 0.05f, 3, kCream);
         box(-25, 0.025f, 38, 16, 0.05f, 11, kCream);
         box(-24, 0.03f, 25, 5, 0.06f, 6, kCream);
-        at(0, 19, [] {  // fountain plaza: round disks and golden rays
+        at(0, kFountainZ, [] {  // fountain plaza: round disks and golden rays
             glPushMatrix();
             glTranslatef(0, 0.06f, 0);
             color({0.77f, 0.69f, 0.55f});
@@ -838,9 +842,10 @@ private:
 
     void drawFacilities() const {
         // Back row: six food stalls along the northern path.
-        const std::string labels[] = {"ICE", "GAMES", "CAFE", "FOOD", "GIFTS", "GAMES"};
-        for (int stall = 0; stall < 6; ++stall)
-            at(-30 + stall * 12.0f, -45, [&] { drawFoodStall(stall % 2 ? kTeal : kCoral, labels[stall]); });
+        const std::string labels[] = {"ICE", "GAMES", "CAFE", "FOOD", "GIFTS", "TOYS"};
+        for (int stall = 0; stall < kStalls; ++stall)
+            at(kStallX0 + stall * kStallSpacing, kStallZ,
+               [&] { drawFoodStall(stall % 2 ? kTeal : kCoral, labels[stall]); });
 
         // Ticket plaza (left): benches behind, stall in the middle, planters in front.
         at(kTicketX, kTicketZ, [] { drawFoodStall(kTeal, "TICKETS"); });
@@ -852,8 +857,8 @@ private:
         at(11, 33, [] { drawDirectionPost(); });
 
         // Centre of the park.
-        at(0, 19, [] { drawFountain(); });
-        at(29, 20, [] { drawLeaningTower(); });  // bonus: glMultMatrixf shear
+        at(0, kFountainZ, [] { drawFountain(); });
+        at(kTowerX, kTowerZ, [] { drawLeaningTower(); });  // bonus: glMultMatrixf shear
 
         // Gate: one turned column and one flower bed on each side.
         for (float side : {-1.0f, 1.0f}) {
@@ -874,11 +879,11 @@ private:
         for (float x : {-26.0f, -18.0f, 18.0f, 26.0f}) at(x, -35.2f, [] { drawFlowerBed(); });
 
         // Thin boundary fences may follow the plot size.
-        fence(0, -48.5f, 76);
-        fence(-38.5f, 0, 97, 90);
-        fence(38.5f, 0, 97, 90);
-        fence(-22, 48, 32);
-        fence(22, 48, 32);
+        fence(0, -kOuterHalfDepth, kBackFenceLength);
+        fence(-kOuterHalfWidth, 0, 2 * kOuterHalfDepth, 90);
+        fence(kOuterHalfWidth, 0, 2 * kOuterHalfDepth, 90);
+        fence(-kFrontFenceX, kFrontFenceZ, kFrontFenceLength);
+        fence(kFrontFenceX, kFrontFenceZ, kFrontFenceLength);
 
         for (float side : {-1.0f, 1.0f}) {
             // Lamps: a regular row at z = -36, -18, 0, 18, 36.
@@ -895,12 +900,19 @@ private:
             for (int slot = -4; slot <= 4; ++slot) {
                 const float z = slot * kEdgeTreeSpacing;
                 if (side < 0 && z > -24.0f && z < 25.0f) continue;
-                at(side * kEdgeTreeX, z, [] {
-                    glScalef(0.8f, 1, 0.8f);  // slimmer crown so it stays inside the outer fence
+                at(side * kEdgeTreeX, z, [slot] {
+                    const int variant = slot + 4;  // 0..8
+                    const float crown = 0.7f + 0.05f * (variant % 4);
+                    glRotatef(variant * 47.0f, 0, 1, 0);                   // different heading per tree
+                    glScalef(crown, 0.9f + 0.08f * (variant % 3), crown);  // slimmer crown stays inside the fence
                     drawTree();
                 });
             }
         }
+        // Left lawn: mirror of the east garden
+        at(-kGardenX, -6.5f, [] { drawTree(); });
+        at(-kGardenX, 6.5f, [] { drawTree(); });
+        for (float z : {-11.5f, 11.5f}) at(-kGardenX, z, [] { drawFlowerBed(); });
     }
     GLuint scenery_ = 0;
     GLuint wheel_ = 0;
@@ -908,7 +920,6 @@ private:
     float scaleY_ = 1;
     float scaleZ_ = 1;
     float wheelScale_ = 1;
-    float carouselScale_ = 1;
     bool showMath_ = false;
     bool swapOrder_ = false;
     bool shiftParent_ = false;
