@@ -38,6 +38,17 @@ constexpr Enclosure kCoasterPen{12.5f, 22.5f, 5.0f};
 constexpr Enclosure kCarouselPen{9.0f, 9.0f, 4.0f};
 constexpr Enclosure kBumperPen{7.6f, 6.0f, 4.0f};
 constexpr float kFenceHeight = 1.4f;
+// Layout grid for the park furniture
+constexpr float kLampX = 6.3f;         // lamp rows beside the main promenade
+constexpr float kLampSpacing = 18.0f;  // one lamp every 18 m, benches halfway between
+constexpr float kBenchX = 8.0f;
+constexpr float kGardenX = 12.5f;  // garden east of the promenade
+constexpr float kEdgeTreeX = 37.0f;
+constexpr float kEdgeTreeSpacing = 11.0f;
+constexpr float kTicketX = -25.0f;  // ticket plaza, left of the entrance
+constexpr float kTicketZ = 38.0f;
+constexpr float kColumnX = 9.0f;  // turned columns flanking the gate
+constexpr float kColumnZ = 42.0f;
 
 void color(const glm::vec3& value) { glColor3f(value.x, value.y, value.z); }
 
@@ -680,11 +691,11 @@ public:
         addBox(ctx, kCoasterX * scaleX_, kCoasterZ * scaleZ_ + 18.5f, 3.5f, 3.0f, 3.6f);  // coaster station
         for (int stall = 0; stall < 6; ++stall)                                           // food stalls
             addBox(ctx, (-30 + stall * 12.0f) * scaleX_, -45 * scaleZ_, 2.2f, 1.75f, 3.6f);
-        addBox(ctx, -14 * scaleX_, 39.25f * scaleZ_, 2.3f, 2.15f, 3.6f);  // ticket stall
-        addBox(ctx, 30 * scaleX_, 20 * scaleZ_, 2.1f, 2.1f, 3.6f);        // leaning tower base
-        addBox(ctx, -9 * scaleX_, 41 * scaleZ_, 1.0f, 1.0f, 3.6f);        // turned column
-        addBox(ctx, 9 * scaleX_, 41 * scaleZ_, 1.0f, 1.0f, 3.6f);         // turned column
-        addBox(ctx, -12 * scaleX_, 18 * scaleZ_, 0.35f, 0.35f, 3.6f);     // fractal tree trunk
+        addBox(ctx, kTicketX * scaleX_, (kTicketZ + 0.3f) * scaleZ_, 2.3f, 2.05f, 3.6f);  // ticket stall
+        addBox(ctx, 29 * scaleX_, 20 * scaleZ_, 2.1f, 2.1f, 3.6f);                        // leaning tower base
+        addBox(ctx, -kColumnX * scaleX_, kColumnZ * scaleZ_, 1.0f, 1.0f, 3.6f);           // turned column
+        addBox(ctx, kColumnX * scaleX_, kColumnZ * scaleZ_, 1.0f, 1.0f, 3.6f);            // turned column
+        addBox(ctx, kGardenX * scaleX_, -6.5f * scaleZ_, 0.35f, 0.35f, 3.6f);             // fractal tree trunk
         ctx.log("Aurora Park: three custom rides, twelve upright cabins, open pedestrian promenades.");
     }
 
@@ -826,58 +837,71 @@ private:
     }
 
     void drawFacilities() const {
+        // Back row: six food stalls along the northern path.
         const std::string labels[] = {"ICE", "GAMES", "CAFE", "FOOD", "GIFTS", "GAMES"};
         for (int stall = 0; stall < 6; ++stall)
             at(-30 + stall * 12.0f, -45, [&] { drawFoodStall(stall % 2 ? kTeal : kCoral, labels[stall]); });
-        at(-14, 39, [] { drawFoodStall(kTeal, "TICKETS"); });
+
+        // Ticket plaza (left): benches behind, stall in the middle, planters in front.
+        at(kTicketX, kTicketZ, [] { drawFoodStall(kTeal, "TICKETS"); });
+        for (float dx : {-4.0f, 0.0f, 4.0f}) at(kTicketX + dx, 34, [] { props::bench(); });
+        for (int planter = 0; planter < 4; ++planter) at(kTicketX - 5.1f + planter * 3.4f, 42, [] { drawFlowerBed(); });
+
+        // Picnic area (right) and the direction post beside the promenade.
         for (float x : {17.0f, 27.0f}) at(x, 37, [] { drawPicnicSet(); });
+        at(11, 33, [] { drawDirectionPost(); });
+
+        // Centre of the park.
         at(0, 19, [] { drawFountain(); });
-        at(7, 33, [] { drawDirectionPost(); });
-        for (int planter = 0; planter < 5; ++planter)
-            at(-30 + planter * 2.6f, 42, [] { drawFlowerBed(); });
-        for (float x : {-30.0f, -24.0f, -18.0f})
-            at(x, 35, [] { props::bench(); });
-        at(30, 20, [] { drawLeaningTower(); });  // bonus: glMultMatrixf shear
-        for (float side : {-1.0f, 1.0f})         // bonus: surface of revolution
-            at(side * 9, 41, [] { drawTurnedColumn(); });
+        at(29, 20, [] { drawLeaningTower(); });  // bonus: glMultMatrixf shear
+
+        // Gate: one turned column and one flower bed on each side.
+        for (float side : {-1.0f, 1.0f}) {
+            at(side * kColumnX, kColumnZ, [] { drawTurnedColumn(); });  // bonus: surface of revolution
+            at(side * 12.5f, 43.5f, [] { drawFlowerBed(); });
+        }
     }
 
-void drawLandscape() const {
-    const std::array<glm::vec2, 3> gardenTrees{{{14, 5}, {14, -7}, {17, 22}}};
-    for (const auto& position : gardenTrees)
-        at(position.x, position.y, [&] { glRotatef(position.y * 5, 0, 1, 0); drawTree(); });
-    const std::array<glm::vec2, 4> gardenBeds{{{18, 18}, {12, 8}, {12, -8}, {20, 22}}};
-    for (const auto& position : gardenBeds)
-        at(position.x, position.y, [] { glRotatef(30, 0, 1, 0); drawFlowerBed(); });
-    // Thin boundary fences may follow the plot size.
-    fence(0, -48.5f, 76);
-    fence(-38.5f, 0, 97, 90);
-    fence(38.5f, 0, 97, 90);
-    fence(-22, 48, 32);
-    fence(22, 48, 32);
-    for (float side : {-1.0f, 1.0f}) {
-        for (float depth : {-32.0f, -10.0f, 10.0f, 35.0f, 44.0f})
-            at(side * 36.7f, depth, [&] {
-                glRotatef(depth * 3, 0, 1, 0);
-                glScalef(1, depth > 30 ? 1.12f : 0.95f, 1);
-                drawTree();
-            });
-        for (float depth : {-38.0f, -17.0f, 4.0f, 30.0f, 42.0f})
-            at(side * 6.3f, depth, [] { drawParkLamp(); });
-        for (float depth : {-9.0f, 3.0f, 29.0f})
-            at(side * 8, depth, [&] {
-                glRotatef(side * -90, 0, 1, 0);
-                props::bench();
-                glTranslatef(0, 0, -1.3f);
-                drawFlowerBed();
-            });
-        for (float x : {14.0f, 22.0f, 30.0f})
-            at(side * x, -35.2f, [] { drawFlowerBed(); });
+    void drawLandscape() const {
+        // Garden east of the promenade: a symmetric pair of trees and beds around the path at z = 0.
+        at(kGardenX, -6.5f, [] { drawFractalTree(); });  // bonus: recursive tree
+        at(kGardenX, 6.5f, [] { drawTree(); });
+        for (float z : {-11.5f, 11.5f}) at(kGardenX, z, [] { drawFlowerBed(); });
+        at(16, 19.5f, [] { drawFlowerBed(); });
+        at(16, 22.5f, [] { drawTree(); });
+
+        // Flower beds along the northern path, clear of the ride fences.
+        for (float x : {-26.0f, -18.0f, 18.0f, 26.0f}) at(x, -35.2f, [] { drawFlowerBed(); });
+
+        // Thin boundary fences may follow the plot size.
+        fence(0, -48.5f, 76);
+        fence(-38.5f, 0, 97, 90);
+        fence(38.5f, 0, 97, 90);
+        fence(-22, 48, 32);
+        fence(22, 48, 32);
+
+        for (float side : {-1.0f, 1.0f}) {
+            // Lamps: a regular row at z = -36, -18, 0, 18, 36.
+            for (int slot = -2; slot <= 2; ++slot) at(side * kLampX, slot * kLampSpacing, [] { drawParkLamp(); });
+            // Benches with a flower bed behind them, halfway between the lamps (z = -9, 9, 27).
+            for (int slot = -1; slot <= 1; ++slot)
+                at(side * kBenchX, (slot + 0.5f) * kLampSpacing, [&] {
+                    glRotatef(side * -90, 0, 1, 0);
+                    props::bench();
+                    glTranslatef(0, 0, -1.3f);
+                    drawFlowerBed();
+                });
+            // Edge trees every 11 m; the left side skips the coaster fence (z from -24 to 25).
+            for (int slot = -4; slot <= 4; ++slot) {
+                const float z = slot * kEdgeTreeSpacing;
+                if (side < 0 && z > -24.0f && z < 25.0f) continue;
+                at(side * kEdgeTreeX, z, [] {
+                    glScalef(0.8f, 1, 0.8f);  // slimmer crown so it stays inside the outer fence
+                    drawTree();
+                });
+            }
+        }
     }
-    for (int bed = 0; bed < 6; ++bed)
-        at(-29 + bed * 11.5f, 32.7f, [] { drawFlowerBed(); });
-    at(-12, 18, [] { drawFractalTree(); });  // bonus: recursive tree
-}
     GLuint scenery_ = 0;
     GLuint wheel_ = 0;
     float scaleX_ = 1;
