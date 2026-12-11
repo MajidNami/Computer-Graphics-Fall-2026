@@ -194,8 +194,8 @@ It maps `x' = x + 0.18·y`, so the eight floors above lean further with height.
 
 The work below is attributed by commit authorship in the repository history.
 
-- **Mahya Beheshti:** Initial Aurora Park models for four attractions, entrance and pedestrian layout; display-list setup, geometry-budget and ride-proportion fixes; landscaping,  validation and report screenshots (commits `a8cb3fb`, `1f6b551`, `9656bdd`).
-- **Mahsa Kashani:** Fence and landscape collider fixes, bumper-car signage and boom barriers; shear tower, recursive tree and turned-column bonuses; picnic sets, fountain and direction signs; layout refinements, display-list toggle, final code fixes and README revision (commits `ead3239` through `adb3e45`).
+- **Mahya Beheshti:** Initial Aurora Park models for four attractions, entrance and pedestrian layout; display-list setup, geometry-budget and ride-proportion fixes; landscaping,  validation and report screenshots.
+- **Mahsa Kashani:** Fence and landscape collider fixes, bumper-car signage and boom barriers; shear tower, recursive tree and turned-column bonuses; picnic sets, fountain and direction signs; layout refinements, display-list toggle, final code fixes and README revision.
 - **External sources:** none except the SDK prop `props::bench`. No external models, textures or images.
-- **AI tools:** OpenAI Codex (design, code, report draft, running build/check/lint, screenshots, commit-history review and final vertex/timing measurements) and
+- **AI tools:** OpenAI Codex (design, code, report draft, running build/check/lint, screenshots) and
   Claude (review of the code against the phase specification and editing of this report).
