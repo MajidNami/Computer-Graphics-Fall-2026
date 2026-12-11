@@ -1,3 +1,43 @@
+CityLab Team 13 final README measurements — 2026-12-11
+
+Command for each run: python tools/citylab.py check team13
+Python, CMake and the checker all completed successfully; lint passed in every run.
+
+Vertex isolation:
+  A: complete scene, display lists ON: 94,740 vertices.
+  B: only drawLandscape's drawFractalTree placement disabled: 87,972 vertices.
+  Tree: A - B = 6,768 vertices.
+  The tree placement was restored before both timing runs below.
+
+Display-list comparison (one checker run per setting, mean over 90 frames):
+  OFF: initial useLists_ temporarily false; 94,740 vertices;
+       draw() 15.98 ms average, 70.01 ms maximum.
+  ON: initial useLists_ restored to true; 94,740 vertices;
+      draw() 14.28 ms average, 53.77 ms maximum.
+  Observed mean reduction: 1.70 ms (about 10.6 percent).
+  These measurements came from the checker, not F3 or temporary timing logs.
+
+After regenerating all report screenshots, the final restored-scene check reported:
+  PASS (0 failed, 1 performance warning).
+  draw() 12.84 ms average, 39.09 ms maximum over 90 frames.
+  Vertex budget: 94,740 of 100,000; 38 colliders.
+  Folder size at check time: 5.5 MB in 15 files (limit 15 MB).
+  Lint: 1 source file, no rule broken.
+The 6 ms drawing target was exceeded on this machine.
+All other checks passed: folder size, startup, vertex budget, bounds, lights,
+textures (0 of 16, 38 colliders), open gate and balanced OpenGL usage.
+Generated final report: build/check/team13.json
+Generated screenshots: build/check/team13/
+All seven screenshot filenames referenced by the team README exist in report/.
+All eight previous PNGs were replaced with current renders; bonus.png was added.
+The report README records camera poses, diagnostic states and capture commands.
+The project PDF was reviewed for the checklist, mathematical evidence, hierarchy,
+required views and bonus documentation. The default prism-roof instance count
+was corrected to 8 (9 only with M), and the wheel height to about 27.2 m.
+No temporary source edits remain; diagnostic toggles are false and useLists_ is true.
+
+Historical validation follows; its counts and timings predate the final code.
+
 CityLab Team 13 validation — 2026-12-04
 
 The requested py launcher commands were attempted and reported:
