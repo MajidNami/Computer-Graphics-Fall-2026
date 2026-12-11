@@ -14,6 +14,15 @@ struct StadiumShell {
 };
 
 StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx);
-void drawArchitecture(const StadiumShell& shell, float nightLight);
+
+class ArchitectureLists {
+public:
+    void compile(const StadiumShell& shell);
+    void draw(const StadiumShell& shell, float nightLight) const;
+
+private:
+    DisplayList base_;
+    std::array<DisplayList, 3> panels_;
+};
 
 }  // namespace team12

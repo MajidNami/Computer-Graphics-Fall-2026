@@ -8,6 +8,11 @@ namespace team12 {
 ScopedMatrix::ScopedMatrix() { glPushMatrix(); }
 ScopedMatrix::~ScopedMatrix() { glPopMatrix(); }
 
+DisplayList::~DisplayList() {
+    // CityLab destroys zones before destroying the window and its GL context.
+    if (id_ != 0) glDeleteLists(id_, 1);
+}
+
 glm::vec2 ovalPoint(const glm::vec2& radii, float angle) {
     return radii * glm::vec2{std::cos(angle), std::sin(angle)};
 }

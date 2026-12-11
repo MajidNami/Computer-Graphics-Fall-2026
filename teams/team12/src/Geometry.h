@@ -1,6 +1,7 @@
 #pragma once
 
 #include "StadiumLayout.h"
+#include <citylab/OpenGL.h>
 
 namespace team12 {
 
@@ -12,6 +13,32 @@ public:
     ~ScopedMatrix();
     ScopedMatrix(const ScopedMatrix&) = delete;
     ScopedMatrix& operator=(const ScopedMatrix&) = delete;
+};
+
+class DisplayList {
+public:
+    DisplayList() = default;
+    ~DisplayList();
+    DisplayList(const DisplayList&) = delete;
+    DisplayList& operator=(const DisplayList&) = delete;
+
+    template <class Draw>
+    void compile(const Draw& draw) {
+        id_ = glGenLists(1);
+        if (id_ == 0) return;
+        glNewList(id_, GL_COMPILE);
+        draw();
+        glEndList();
+    }
+
+    template <class Draw>
+    void draw(const Draw& fallback) const {
+        if (id_ != 0) glCallList(id_);
+        else fallback();
+    }
+
+private:
+    GLuint id_ = 0;
 };
 
 struct Triangle {

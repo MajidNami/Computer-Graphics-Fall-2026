@@ -9,6 +9,7 @@ namespace {
 
 constexpr int facadeBays = 48;
 constexpr int facadeRows = 4;
+constexpr int backingSlices = 48;
 constexpr float fullTurn = glm::two_pi<float>();
 constexpr float lowerWallHeight = 4.4f;
 constexpr float facadeInset = 0.72f;
@@ -31,17 +32,13 @@ void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outwa
     const std::array<glm::vec3, 4> front{point(halfWidth, 0.0f, 0.04f),
         point(0.0f, halfHeight, 0.04f), point(-halfWidth, 0.0f, 0.04f),
         point(0.0f, -halfHeight, 0.04f)};
-    const std::array<glm::vec3, 4> back{point(halfWidth, 0.0f, -0.10f),
-        point(0.0f, halfHeight, -0.10f), point(-halfWidth, 0.0f, -0.10f),
-        point(0.0f, -halfHeight, -0.10f)};
     const auto bulge = point(0.0f, 0.0f, 0.54f);
-    const auto rear = point(0.0f, 0.0f, -0.20f);
     for (int i = 0; i < 4; ++i) {
         const int next = (i + 1) % 4;
         addTriangle(mesh, front[i], front[next], bulge);
-        addQuad(mesh, back[i], back[next], front[next], front[i]);
-        addTriangle(mesh, back[next], back[i], rear);
     }
+    // Close the hidden rear with a flat cap, retaining the original front facets.
+    addQuad(mesh, front[3], front[2], front[1], front[0]);
 }
 
 }  // namespace
@@ -86,8 +83,26 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
             const auto hi = origin + glm::max(p, q) + glm::vec2{0.20f};
             ctx.addCollider({lo.x, 0.0f, lo.y}, {hi.x, lowerWallHeight, hi.y});
         }
-        addBand(shell.walls, facade - glm::vec2{0.23f}, facade - glm::vec2{0.42f},
-                a, b, lowerWallHeight, layout.shellSpringHeight);
+    }
+
+    // The upper backing is a single closed ring. Portal cuts end at the plinth.
+    for (int i = 0; i < backingSlices; ++i) {
+        const float a = fullTurn * i / backingSlices;
+        const float b = fullTurn * ((i + 1) % backingSlices) / backingSlices;
+        const auto outer = facade - glm::vec2{0.23f};
+        const auto inner = facade - glm::vec2{0.42f};
+        const auto point = [](glm::vec2 radii, float angle, float y) {
+            const auto p = ovalPoint(radii, angle);
+            return glm::vec3{p.x, y, p.y};
+        };
+        const float lo = lowerWallHeight, hi = layout.shellSpringHeight;
+        const auto oa = point(outer, a, lo), ob = point(outer, b, lo);
+        const auto ia = point(inner, a, lo), ib = point(inner, b, lo);
+        const glm::vec3 up{0.0f, hi - lo, 0.0f};
+        addQuad(shell.walls, ob, oa, oa + up, ob + up);
+        addQuad(shell.walls, ia, ib, ib + up, ia + up);
+        addQuad(shell.walls, oa + up, ia + up, ib + up, ob + up);
+        addQuad(shell.walls, ob, ib, ia, oa);
     }
 
     const float rowHeight = (layout.shellSpringHeight - lowerWallHeight) / facadeRows;
@@ -109,19 +124,46 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
     return shell;
 }
 
-void drawArchitecture(const StadiumShell& shell, float nightLight) {
+namespace {
+
+void drawShellBase(const StadiumShell& shell) {
     drawMesh(shell.walls, palette::steel);
     drawMesh(shell.plinth, palette::concrete);
     drawMesh(shell.portalFrames, {0.74f, 0.74f, 0.75f});
+}
+
+struct PanelMaterial {
+    Mesh StadiumShell::*mesh;
+    glm::vec3 paint;
+    glm::vec3 glow;
+};
+
+constexpr std::array<PanelMaterial, 3> panelMaterials{{
+    {&StadiumShell::redPanels, palette::facadeRed, {0.76f, 0.012f, 0.035f}},
+    {&StadiumShell::whitePanels, palette::facadeWhite, {0.72f, 0.75f, 0.81f}},
+    {&StadiumShell::lightPanels, {0.62f, 0.64f, 0.66f}, {0.27f, 0.29f, 0.32f}},
+}};
+
+}  // namespace
+
+void ArchitectureLists::compile(const StadiumShell& shell) {
+    base_.compile([&] { drawShellBase(shell); });
+    for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
+        const auto& panel = panelMaterials[i];
+        panels_[i].compile([&] { drawMesh(shell.*panel.mesh, panel.paint); });
+    }
+}
+
+void ArchitectureLists::draw(const StadiumShell& shell, float nightLight) const {
+    base_.draw([&] { drawShellBase(shell); });
     glPushAttrib(GL_LIGHTING_BIT);
-    const auto drawCushions = [nightLight](const Mesh& mesh, glm::vec3 paint, glm::vec3 glow) {
+    for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
+        const auto& panel = panelMaterials[i];
+        const auto glow = panel.glow;
         const GLfloat emission[] = {glow.r * nightLight, glow.g * nightLight, glow.b * nightLight, 1.0f};
         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
-        drawMesh(mesh, paint);
-    };
-    drawCushions(shell.redPanels, palette::facadeRed, {0.76f, 0.012f, 0.035f});
-    drawCushions(shell.whitePanels, palette::facadeWhite, {0.72f, 0.75f, 0.81f});
-    drawCushions(shell.lightPanels, {0.62f, 0.64f, 0.66f}, {0.27f, 0.29f, 0.32f});
+        panels_[i].draw([&] { drawMesh(shell.*panel.mesh, panel.paint); });
+    }
     glPopAttrib();
 }
 

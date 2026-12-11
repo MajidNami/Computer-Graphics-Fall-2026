@@ -33,6 +33,19 @@ struct StadiumRoof {
 };
 
 StadiumRoof makeStadiumRoof(const StadiumLayout& layout);
-void drawStadiumRoof(const StadiumRoof& roof, float nightLight);
+void drawStadiumRoof(const StadiumRoof& roof);
+
+class RoofSignLists {
+public:
+    void compile(const StadiumRoof& roof);
+    void draw(const StadiumRoof& roof, float nightLight) const;
+
+private:
+    DisplayList fixtures_;
+    DisplayList lampFaces_;
+    DisplayList banners_;
+    DisplayList lettering_;
+    DisplayList scoreboard_;
+};
 
 }  // namespace team12

@@ -11,6 +11,7 @@ namespace {
 
 // CityLab measures feedback polygons as triangles, including the four in the strip.
 constexpr int compactSeatVertices = 14;
+constexpr float maxTreadSliceAngle = 0.22f;
 
 void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
                    const std::array<glm::vec2, 4>& points, float height) {
@@ -121,7 +122,7 @@ void buildRow(SeatingRow& row, const StadiumLayout& layout, const SeatingSection
     const auto outer = radii + glm::vec2{tier.rowDepth * 0.5f};
     for (const auto& span : seatingSpans(layout, sector, radii, tier.rowDepth)) {
         if (span.end <= span.start) continue;
-        const int segments = static_cast<int>(std::ceil((span.end - span.start) / 0.18f));
+        const int segments = static_cast<int>(std::ceil((span.end - span.start) / maxTreadSliceAngle));
         for (int i = 0; i < segments; ++i) {
             const float a = span.start + (span.end - span.start) * i / segments;
             const float b = span.start + (span.end - span.start) * (i + 1) / segments;

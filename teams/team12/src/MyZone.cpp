@@ -39,30 +39,43 @@ public:
         bowl_ = makeSeatingBowl(layout_, ctx);
         grounds_ = makeGrounds(layout_, ctx);
         floodlight_ = {0.0f, layout_.roofHeight - 3.0f, layout_.innerSize.y * 0.45f};
+
+        groundsList_.compile([&] { drawGrounds(); });
+        facadeLists_.compile(shell_);
+        roofList_.compile([&] { drawStadiumRoof(roof_); });
+        roofSignLists_.compile(roof_);
+        bowlList_.compile([&] { drawSeatingBowl(bowl_); });
+        interiorList_.compile([&] { drawStadiumInterior(interior_); });
+        pitchList_.compile([&] { drawPitch(layout_, pitch_); });
     }
 
     void draw(const citylab::Context& ctx) const override {
-        drawLandscape(layout_, grounds_);
-        drawFacilities(layout_);
+        groundsList_.draw([&] { drawGrounds(); });
 
         const ScopedMatrix stadiumFrame;
         const auto& center = layout_.stadiumCenter;
         glTranslatef(center.x, center.y, center.z);
         glRotatef(layout_.stadiumYawDegrees, 0.0f, 1.0f, 0.0f);
         const float nightLight = 1.0f - glm::smoothstep(0.04f, 0.26f, ctx.frame().daylight);
-        drawArchitecture(shell_, nightLight);
-        drawStadiumRoof(roof_, nightLight);
-        drawSeatingBowl(bowl_);
-        drawStadiumInterior(interior_);
+        facadeLists_.draw(shell_, nightLight);
+        roofList_.draw([&] { drawStadiumRoof(roof_); });
+        roofSignLists_.draw(roof_, nightLight);
+        bowlList_.draw([&] { drawSeatingBowl(bowl_); });
+        interiorList_.draw([&] { drawStadiumInterior(interior_); });
         // Pitch is last, so the floodlight affects the field and goals only.
         // CityLab restores the light state when it exits the zone.
         if (nightLight > 0.0f) {
             enablePitchSpotlight(floodlight_, nightLight);
         }
-        drawPitch(layout_, pitch_);
+        pitchList_.draw([&] { drawPitch(layout_, pitch_); });
     }
 
 private:
+    void drawGrounds() const {
+        drawLandscape(layout_, grounds_);
+        drawFacilities(layout_);
+    }
+
     StadiumLayout layout_{};
     PitchScene pitch_;
     StadiumShell shell_;
@@ -71,6 +84,13 @@ private:
     SeatingBowl bowl_;
     StadiumGrounds grounds_;
     glm::vec3 floodlight_{};
+    DisplayList groundsList_;
+    ArchitectureLists facadeLists_;
+    DisplayList roofList_;
+    RoofSignLists roofSignLists_;
+    DisplayList bowlList_;
+    DisplayList interiorList_;
+    DisplayList pitchList_;
 };
 
 }  // namespace team12

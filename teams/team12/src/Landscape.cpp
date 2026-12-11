@@ -11,6 +11,7 @@ constexpr glm::vec3 lawn{0.24f, 0.36f, 0.22f};
 constexpr glm::vec3 foliage{0.17f, 0.31f, 0.19f};
 constexpr glm::vec3 wood{0.37f, 0.22f, 0.13f};
 constexpr glm::vec3 ivory{0.93f, 0.91f, 0.83f};
+constexpr int treeCrownSlices = 6;
 
 glm::vec3 truncate(glm::vec3 from, glm::vec3 toward) {
     return (from * 2.0f + toward) / 3.0f;
@@ -92,10 +93,10 @@ void drawTree() {
     citylab::shapes::cylinder(0.15f, 1.45f, 6);
     glTranslatef(0.0f, 1.02f, 0.0f);
     glColor3f(foliage.r, foliage.g, foliage.b);
-    citylab::shapes::cone(1.20f, 2.5f, 8);
+    citylab::shapes::cone(1.20f, 2.5f, treeCrownSlices);
     glTranslatef(0.0f, 1.02f, 0.0f);
     glColor3f(0.22f, 0.38f, 0.24f);
-    citylab::shapes::cone(0.83f, 1.9f, 8);
+    citylab::shapes::cone(0.83f, 1.9f, treeCrownSlices);
 }
 
 void drawLamp() {
