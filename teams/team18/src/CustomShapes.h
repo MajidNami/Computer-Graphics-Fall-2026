@@ -13,4 +13,6 @@ void drawAccessRamp(float width, float height, float depth);
 // Horizontal counter-clockwise road directional arrow on y = 0 pointing towards -z.
 void drawRoadArrow(float shaftWidth, float shaftLength, float headWidth, float headLength);
 
+void drawLatheWaterTank(float scale = 1.0f);
+
 }  // namespace team18

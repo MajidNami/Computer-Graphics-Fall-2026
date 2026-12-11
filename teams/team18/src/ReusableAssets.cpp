@@ -284,4 +284,41 @@ void drawAllReusableAssets() {
     }
 }
 
+void drawBranchRecursive(int depth, float length, float radius) {
+    setColor(kTrunkBrown);
+    shapes::cylinder(radius, length, 6, true);
+
+    glPushMatrix();
+    glTranslatef(0.0f, length, 0.0f);
+
+    if (depth <= 1) {
+        setColor(kLeafGreenA);
+        glScalef(1.25f, 0.85f, 1.25f);
+        shapes::sphere(length * 0.55f, 6, 4);
+        glPopMatrix();
+        return;
+    }
+
+    for (int i = 0; i < 3; ++i) {
+        glPushMatrix();
+        const float yawDeg = 120.0f * static_cast<float>(i) + 25.0f * static_cast<float>(depth);
+        glRotatef(yawDeg, 0.0f, 1.0f, 0.0f);
+        glRotatef(32.0f, 0.0f, 0.0f, 1.0f);
+        drawBranchRecursive(depth - 1, length * 0.72f, radius * 0.66f);
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
+void drawRecursiveTree(int depth) {
+    // Optional raised planter base
+    setColor(kConcreteLight);
+    drawBoxAt(0.0f, 0.0f, 0.0f, 1.8f, 0.25f, 1.8f);
+
+    glPushMatrix();
+    glTranslatef(0.0f, 0.25f, 0.0f);
+    drawBranchRecursive(depth, 1.35f, 0.14f);
+    glPopMatrix();
+}
+
 }  // namespace team18

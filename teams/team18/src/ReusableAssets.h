@@ -10,6 +10,8 @@ void drawPlatformColumn(float radialScale);
 // Multi-part modern transit street/plaza lamp standing on y = 0.
 void drawTransitLamp();
 
+void drawRecursiveTree(int depth = 4);
+
 // Multi-part stylized tree with planter curb, trunk, and 3 foliage clusters.
 void drawStylizedTree();
 

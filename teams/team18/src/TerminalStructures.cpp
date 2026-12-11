@@ -166,6 +166,18 @@ void drawTerminalRoofPenthouse() {
     setColor(kTransitOrange);
     drawBoxAt(0.0f, 0.15f, 7.9f, 12.0f, 0.55f, 0.22f);
 
+    // Level 3 leaf: rooftop water tank on right side (+11.2f) or left side (-11.2f)
+    const float tankX = 11.2f;   // use -11.2f for left side
+    const float tankZ = -0.5f;
+    setColor(kConcreteMid);
+    drawBoxAt(tankX, 0.03f, tankZ, 2.2f, 0.14f, 2.2f);  // concrete pad on roof slab (top at y = 0.17)
+
+    glPushMatrix();
+    glTranslatef(tankX, 0.17f, tankZ);
+    setColor(kConcreteLight);
+    drawLatheWaterTank(1.65f);
+    glPopMatrix();
+
     glPopMatrix();
 }
 
