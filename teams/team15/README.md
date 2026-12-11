@@ -1,0 +1,120 @@
+# team15 · Railway Station
+
+## Members
+
+| Name | Student ID | GitHub login |
+|---|---|---|
+| Elena Hedayatshode | 40231054 | elenahedayat |
+| Mobina Kavusi | 40231046 | Mobinaamk |
+
+## Place
+
+- Plot: TR-1, 160 × 100 m. Topic: Railway Station (`railway-station`).
+- A pedestrian axis leads from the street through the central glazed terminal to a raised side platform. A compact tower sits beside the east wing, and the train is reached from the platform without crossing the track. Quiet lawn panels, flush paths and four trees frame the plaza. Perimeter walls connect to both terminal wings and enclose the platform side; the public walking route passes through the central hall.
+- The four main modeled structures are the terminal, platform, control tower and passenger train.
+
+## Phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Four static railway structures and supporting site geometry | Native arm64 build and lint passed. Native OpenGL review pending. |
+| 2–3 | — | Pending |
+
+## Keys
+
+Click to look around, use W/A/S/D or arrow keys to walk, F9 to switch camera mode, Q/E to descend/ascend in fly mode, F4 for the map, F10 to hide the HUD and F12 to save a PNG in `screenshots/`.
+
+## Layout
+
+```text
+                              REAR (-Z)
+    buffer =========== locomotive + 3 cars =========== buffer
+              platform / boarding step / canopy
+                            stairs  ramp
+                     rear pedestrian apron
+        lawns          MAIN TERMINAL        CONTROL TOWER
+        lawns            entrance plaza         lawns
+                              GATE
+                             STREET (+Z)
+```
+
+| Position on TR-1 | Plot-local dimensions or coordinates |
+|---|---|
+| Entrance and circulation | 10 m gate at Z=50. Centre line X=0 passes through the concourse at Z=6. |
+| Terminal | 116 × 22.4 m base, two storeys, about 9.25 m high, front facing +Z. |
+| Control tower | Centre (69.2, 14) in XZ; 8 m lower shaft, 12.77 m to antenna top. |
+| Platform | 132 × 11 m deck, centre Z=-28, deck height 0.95 m, 112 m canopy. |
+| Train and rails | Axis Z=-35.3. Rail head Y=0.35. Nominal gap from the 3 m body to the platform edge is 0.30 m; the footboard reduces the gap at the open door. |
+
+## Assignment coverage
+
+| Requirement | Evidence |
+|---|---|
+| Whole plot, gate and circulation | `Ground.cpp`, `Layout.h`, `MyZone.cpp` cover the site and connect the entrance, terminal, tower, platform and first boarding vestibule. Verify appearance and open areas overhead in the native viewer. |
+| Four main models with at least eight components each | Terminal has 424 window leaf boxes alone. Tower has 52 window leaf boxes. Platform has 16 canopy columns in addition to its roof, deck, access and fixtures. Train has 32 wheels, 16 axles and eight bogie frames before counting the body, nose, doors and windows. |
+| Landmark | Facade clock backplate 4.27 m high, clock case diameter 4.14 m. 20 components include the backplate, side trim, housing, face, twelve hour marks, hands and hub. The housing independently exceeds 4 m in diameter. The assembly is mounted to the entrance facade and its backplate spans approximately Y=4.62–8.89 m. The existing official street screenshot shows the assembled design before the final contact fixes. |
+| Basic transformations | `place` translates and rotates. `box` scales unit boxes. The deck, canopy crossbeam and facade clock backplate each use three unequal scale factors. Wheels and platform braces rotate about X. |
+| Off-centre rotations | Terminal door uses Y rotation at 32 degrees and train door uses Y rotation at 78 degrees. Each uses `T(p) R T(-p)` and remains static. |
+| Reusable composites | 169 CustomWindow instances (106 terminal, 13 tower, 50 train), six CustomLamp instances and six CustomBench instances. Windows vary in size and yaw, while lamps and benches vary in yaw. |
+| Closed meshes | `Railway.cpp::canopy` has 16 sections and 66 closed-shell faces with inner and outer skins, end faces and eave closures. `nose` has 12 outward triangles across six panels. |
+| Hierarchy | Terminal root → floor → window assembly → four rendered leaves. Train root → vehicle → bogie → wheel and axle assemblies. |
+| Code and host | C++17, fixed-function drawing, balanced matrix stack, plot-relative placement, colliders registered in init, const draw. |
+
+## Math in Code
+
+### Terminal entrance door
+
+In `Station.cpp::terminalDoor`, the inner transform is `T(p) Ry(32°) T(-p)` where `p=(-0.95,0,0)` in the leaf frame. With column vectors the rightmost translation acts first. In homogeneous coordinates, the rotation rows are `[c,0,s,0]`, `[0,1,0,0]`, `[-s,0,c,0]`, and `[0,0,0,1]` where `c=cos(32°)` and `s=sin(32°)`. The terminal applies an architectural depth scale of 0.8 before the local door placement. These transforms give the leaf frame a plot-space origin of `(-2.97,1.59,17.176)`. The train's leaf has its own hinge at `(-0.65,0,0)`, with `Ry(78°)`.
+
+For the transformation-order experiment, capture the door with `swapDoorTransforms=false`, then set it to true and rebuild. The alternate local composition is `Ry(32°) T(p) T(-p)=Ry(32°)`. The hinge moves from `(-0.950,0,0)` to about `(-0.806,0,0.503)` instead of remaining attached. Capture the same camera angle and restore false afterward.
+
+### Locomotive vertex
+
+Take the actual nose vertex `v=(2,-1,-1.25,1)` in `Railway.cpp::nose`. Its transform on TR-1 is `T(-9.6,0,-35.3) T(-31,0,0) T(-11,2.65,0) Ry(180°)`. From right to left:
+
+1. Rotation yields `(-2,-1,1.25,1)`.
+2. Nose placement yields `(-13,1.65,1.25,1)`.
+3. Locomotive placement yields `(-44,1.65,1.25,1)`.
+4. Train placement yields `(-53.6,1.65,-34.05,1)`.
+
+Set `showVertexMarker=true` in `Railway.cpp::drawRailway` and rebuild to show the verification sphere at that plot coordinate. Capture the coincidence and restore false.
+
+### Hierarchy
+
+```text
+Plot
+  Terminal T(0,.02,6) S(1,1,.8)
+    Floor T(0,2+4*floor,0)
+      Window T(window centre) Ry(facade yaw)
+        Frame / glass / two mullions T(leaf centre) S(leaf dimensions)
+  Train T(-9.6,0,-35.3)
+    Vehicle T(vehicle offset,0,0)
+      Bogie T(bogie offset,0,0)
+        Wheel T(wheel centre) Rx(90 degrees)
+```
+
+Changing either root transform moves every descendant. Individual component dimensions are applied at the leaf boxes.
+
+## Architectural construction review
+
+The front canopy columns sit outside the entrance stair footprint and have their own concrete plinths. The columns meet the canopy underside. The control tower cap bears on the shaft, and the clock face and hub slightly overlap their supporting parts to avoid visible seams.
+
+## Static site circulation
+
+The plaza, hall and rear apron are on the official entrance axis. Wall sections continue from both wings to the plot limits, with returns along the sides and rear. Matching SDK colliders block bypasses in the standard walking mode. The tower entrance remains in the public forecourt. Flush bands and pavement joints break up the forecourt, apron and open ground at intervals of less than 20 m; review their appearance in the overhead view.
+
+## Validation and report images
+
+- Native Release build and official lint passed. Official run and check stop before drawing because the Codex process cannot choose a macOS OpenGL pixel format.
+- Independent CPU audit of real SDK shape calls: 61,506 triangle corners, zero out-of-bounds vertices, 44 colliders and balanced matrix stack. The SDK collision probe also confirmed that approaches around both wings and from beyond the side and rear boundaries were blocked in walking mode. The SDK collision solver verified routes through the gate and terminal, up the platform stairs and ramp, into the tower and into the train vestibule.
+- Save real entrance, aerial and facade-clock PNGs in `report/`. Also capture the vertex marker and both transform-order views. Native screenshots, visual review and official check remain pending.
+
+## Sources and contributions
+
+The initial team archive and official CityLab SDK/assignment supplied the starting point. OpenAI ChatGPT helped prepare the initial draft. OpenAI Codex revised the layout, modeling, code and tests. Record each student's actual reviews and contributions before submitting. The station uses procedural geometry and original block lettering.
+
+## Archived official checker views
+
+These four original CityLab checker captures document the shared initial version before the architecture contact fixes. Manual F12 views and transformation experiments remain pending.
+
+[Front](report/front.png) · [Aerial](report/aerial.png) · [Street](report/street.png) · [Night](report/night.png)
