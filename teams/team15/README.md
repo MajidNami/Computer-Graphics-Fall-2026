@@ -70,10 +70,9 @@ The two wings and central hall span 116 m, or 72.5% of the 160 m plot. The termi
 
 In `Station.cpp::terminalDoor`, the inner transform is `T(p) Ry(32°) T(-p)` where `p=(-0.95,0,0)` in the leaf frame. With column vectors the rightmost translation acts first. In homogeneous coordinates, the rotation rows are `[c,0,s,0]`, `[0,1,0,0]`, `[-s,0,c,0]`, and `[0,0,0,1]` where `c=cos(32°)` and `s=sin(32°)`. The terminal applies an architectural depth scale of 0.8 before the local door placement. These transforms give the leaf frame a plot-space origin of `(-2.97,1.59,17.176)`. The train's leaf has its own hinge at `(-0.65,0,0)`, with `Ry(78°)`.
 
-For the transformation-order experiment, capture the door with `swapDoorTransforms=false`, then set it to true and rebuild. The alternate local composition is `Ry(32°) T(p) T(-p)=Ry(32°)`. The hinge moves from `(-0.950,0,0)` to about `(-0.806,0,0.503)` instead of remaining attached. Capture the same camera angle and restore false afterward.
+For the transformation-order experiment, the door was captured with `swapDoorTransforms=false` and then with `swapDoorTransforms=true`. The alternate local composition is `Ry(32°) T(p) T(-p)=Ry(32°)`. In the normal order, the door rotates around its hinge at `(-0.95,0,0)`. In the swapped order, the translations cancel and the door rotates around its local origin instead. The two captures are included in `report/door-normal.png` and `report/door-swapped.png`. The source toggle is restored to `false`.
 
-For a worked vertex take the handle-side top-front corner of the door slab, `v=(0.95,1.225,0.065,1)`. The translation matrices use identity axes with last columns `(-0.95,0,0,1)` and `(0.95,0,0,1)` for `T(p)` and `T(-p)`. Multiplying with the rotation above gives the local vertex `(-0.95+1.9c+0.065s,1.225,-1.9s+0.065c,1)`. Apply `T(0,.02,6) S(1,1,.8) T(-2.97,1.57,13.97)` to obtain plot coordinates `(-2.274264,2.815000,16.414621)`. With the swapped order the observed vertex is `(-2.129910,2.815000,16.817360)`. The CPU probe executed both actual render paths using a temporary copy of Station.cpp for the alternate order and detected the corresponding vertex in each run. The screenshot pair still needs native capture.
-
+For a worked vertex take the handle-side top-front corner of the door slab, `v=(0.95,1.225,0.065,1)`. The translation matrices use identity axes with last columns `(-0.95,0,0,1)` and `(0.95,0,0,1)` for `T(p)` and `T(-p)`. Multiplying with the rotation above gives the local vertex `(-0.95+1.9c+0.065s,1.225,-1.9s+0.065c,1)`. Apply `T(0,.02,6) S(1,1,.8) T(-2.97,1.57,13.97)` to obtain plot coordinates `(-2.274264,2.815000,16.414621)`. With the swapped order the observed vertex is `(-2.129910,2.815000,16.817360)`. The CPU probe executed both actual render paths using a temporary copy of Station.cpp for the alternate order and detected the corresponding vertex in each run.
 ### Locomotive vertex
 
 Take the actual nose vertex `v=(2,-1,-1.25,1)` in `Railway.cpp::nose`. Its transform on TR-1 is `T(-9.6,0,-35.3) T(-31,0,0) T(-11,2.65,0) Ry(180°)`. From right to left:
@@ -83,7 +82,7 @@ Take the actual nose vertex `v=(2,-1,-1.25,1)` in `Railway.cpp::nose`. Its trans
 3. Locomotive placement yields `(-44,1.65,1.25,1)`.
 4. Train placement yields `(-53.6,1.65,-34.05,1)`.
 
-Set `showVertexMarker=true` in `Railway.cpp::drawRailway` and rebuild to show the verification sphere at that plot coordinate. Capture the coincidence and restore false.
+The verification marker was enabled temporarily in `Railway.cpp::drawRailway` to confirm the calculated plot coordinate. The resulting capture is available at `report/vertex-marker.png`. The source toggle is restored to `false`.
 
 ### Hierarchy
 
@@ -113,16 +112,20 @@ The plaza, hall and rear apron are on the official entrance axis. Wall sections 
 
 ## Validation and report images
 
-- Native Release build and official lint passed. Official run and check stop before drawing because the Codex process cannot choose a macOS OpenGL pixel format.
-- Independent CPU audit of real SDK shape calls: 61,578 triangle corners, zero out-of-bounds vertices, 44 colliders and balanced matrix stack. The SDK collision probe also confirmed that approaches around both wings and from beyond the side and rear boundaries were blocked in walking mode. The SDK collision solver verified routes through the gate and terminal, up the platform stairs and ramp, into the tower and into the train vestibule.
-- Save real entrance, aerial and facade-clock PNGs in `report/`. Also capture the vertex marker and both transform-order views. Native screenshots, visual review and official check remain pending.
+- Local CityLab check and lint both pass. The project builds, runs for 90 frames without exceptions, and satisfies the local geometry, performance and structural checks.
+- Independent CPU audit of real SDK shape calls: 61,578 triangle corners, zero out-of-bounds vertices, 44 colliders and balanced matrix stack. The SDK collision probe confirmed that approaches around both wings and from beyond the side and rear boundaries were blocked in walking mode. The SDK collision solver verified routes through the gate and terminal, up the platform stairs and ramp, into the tower and into the train vestibule.
+- The `report/` directory contains the project views, terminal door transformation captures and locomotive vertex marker verification. The source toggles used for the experiments are restored to their normal settings.
 
 ## Sources and contributions
 
-The initial team archive and official CityLab SDK/assignment supplied the starting point. OpenAI ChatGPT helped prepare the initial draft. OpenAI Codex revised the layout, modeling, code and tests. Record each student's actual reviews and contributions before submitting. The station uses procedural geometry and original block lettering. Commit 74284c2 imports the shared implementation. Commit 68e7d91 records Mobina’s architectural contact corrections. This review seats the clock markers and documents the tested door transform. The railway remains part of the shared baseline. This branch preserves Elena’s original railway-side commits and imports the latest architectural files from Mobina’s team15 branch. The hashes above identify the source history. The initial implementation was shared team work.
+Elena Hedayatshode implemented the railway geometry in `Railway.cpp`, developed the railway details in `Details.cpp` and declared their interfaces in `Details.h`. She defined the project layout in `Layout.h`, documented the railway geometry in `README.md`, and added the initial project screenshots to `report/`.
+
+Mobina Kavusi implemented the station and site components in `Station.cpp`, `Ground.cpp` and `MyZone.cpp`, and added the reusable lettering implementation in `Lettering.cpp`. She also added `team.json` and `assets/README.md`, and revised `README.md` to document the architectural calculations and project provenance.
+
+The initial team archive and official CityLab SDK/assignment supplied the starting point. OpenAI ChatGPT assisted with the initial draft, and OpenAI Codex assisted with code development and revisions. The project uses procedural geometry and original block lettering.
 
 ## Archived official checker views
 
-These four original CityLab checker captures document the shared initial version before the architecture contact fixes. Manual F12 views and transformation experiments remain pending.
+These four original CityLab checker captures document the shared initial version before the architecture contact fixes.
 
 [Front](report/front.png) · [Aerial](report/aerial.png) · [Street](report/street.png) · [Night](report/night.png)
