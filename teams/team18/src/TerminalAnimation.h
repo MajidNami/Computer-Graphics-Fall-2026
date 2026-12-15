@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <citylab/CityLab.h>
 
 namespace team18 {
@@ -8,7 +10,9 @@ namespace team18 {
 // Stage 1 Animation Constants (real physical units: deg, m, s, m/s)
 // ---------------------------------------------------------------------------
 
-// Key-triggered hierarchical bus passenger door & telescopic boarding ramp ('o').
+constexpr int kBusCount = 2;
+
+// Key-triggered hierarchical bus passenger door & telescopic boarding ramp (keys '1', '2').
 constexpr float kBusDoorClosedDeg = 0.0f;
 constexpr float kBusDoorOpenDeg = 90.0f;          // >= 45 deg required
 constexpr float kBusDoorMoveDurationSec = 1.80f;  // >= 1.0 s required
@@ -50,11 +54,17 @@ struct EasedTransition {
     bool active = false;
 };
 
+// Independent animation state for a single coach bus (door, ramp, steering wheel).
+struct BusDoorRampState {
+    EasedTransition door;
+    EasedTransition ramp;
+    bool toggleRequested = false;
+    float rampTiltDeg = 0.0f;
+    float steeringWheelDeg = 0.0f;  // Stage 2 steering wheel pivot angle
+};
+
 struct TerminalAnimState {
-    EasedTransition busDoor;
-    EasedTransition busRamp;
-    bool busDoorToggleRequested = false;
-    float busRampTiltDeg = 0.0f;
+    std::array<BusDoorRampState, kBusCount> buses{};
 
     float barrierAngleDeg = kBarrierClosedDeg;
     float terminalDoorSlideM = kGlassDoorClosedSlideM;
@@ -66,8 +76,8 @@ struct TerminalAnimState {
 // Restores all Stage 1 animations and timers to their initial state (F8).
 void resetAnimations(TerminalAnimState& state);
 
-// Queues a passenger-door & boarding-ramp toggle (processed inside update()).
-void requestBusDoorToggle(TerminalAnimState& state);
+// Queues a passenger-door & boarding-ramp toggle for busIndex (0 = Bus 1, 1 = Bus 2).
+void requestBusDoorToggle(TerminalAnimState& state, int busIndex);
 
 // Advances all Stage 1 animations strictly using frame.dt and frame.time.
 void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame);

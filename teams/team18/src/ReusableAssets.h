@@ -18,11 +18,12 @@ void drawStylizedTree();
 // Multi-part modern waiting bench with stone legs, wooden slats, and backrest.
 void drawWaitingBenchUnit();
 
-// Hierarchical passenger door + telescopic boarding ramp animation parameters.
+// Hierarchical passenger door, telescopic boarding ramp, and driver steering wheel parameters.
 struct BusDoorAnim {
-    float doorAngleDeg = 0.0f;    // Level 2 hinge angle around local +Y (0 = closed, 90 = open)
-    float rampExtensionM = 0.0f;  // Level 3 telescopic extension along hinge -Z (metres)
-    float rampTiltDeg = 0.0f;     // Level 3 downward ramp pitch around local X (degrees)
+    float doorAngleDeg = 0.0f;      // Level 2 hinge angle around local +Y (0 = closed, 90 = open)
+    float rampExtensionM = 0.0f;    // Level 3 telescopic extension along hinge -Z (metres)
+    float rampTiltDeg = 0.0f;       // Level 3 downward ramp pitch around local X (degrees)
+    float steeringWheelDeg = 0.0f;  // Steering wheel rotation around column axis (Stage 2)
 };
 
 // Multi-part coach bus standing on y = 0, facing +z (length 11 m, width 2.8 m).

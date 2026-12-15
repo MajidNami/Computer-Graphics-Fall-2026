@@ -1,5 +1,7 @@
 // team18 - Bus Terminal (Plot TR-6)
 
+#include <cstddef>
+
 #include <citylab/CityLab.h>
 
 #include "ReusableAssets.h"
@@ -37,7 +39,6 @@ public:
         drawTerminalSignPylon();
         drawVehicleAccessSigns(interiorTextures_);
         drawAllReusableAssets(false);
-        drawCoachBus(kStaticBuses[1]);  // Bay 2 remains static; Bay 1 hosts animated door/ramp
         glEndList();
 
         resetAnimations(anim_);
@@ -133,8 +134,11 @@ public:
 
     void draw(const Context& ctx) const override {
         glCallList(staticExteriorList_);
-        drawCoachBus(kStaticBuses[0],
-                     {anim_.busDoor.currentValue, anim_.busRamp.currentValue, anim_.busRampTiltDeg});
+        for (int i = 0; i < kBusCount; ++i) {
+            const BusDoorRampState& bus = anim_.buses[static_cast<std::size_t>(i)];
+            drawCoachBus(kStaticBuses[i],
+                         {bus.door.currentValue, bus.ramp.currentValue, bus.rampTiltDeg, bus.steeringWheelDeg});
+        }
         drawBusLaneBoomBarrier(anim_.barrierAngleDeg);
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
                                   ctx.frame().daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
@@ -146,9 +150,11 @@ public:
     }
 
     void onKey(int key) override {
-        // Key 'o': toggle bus passenger door and telescopic boarding ramp (avoids camera keys W A S D Q E).
-        if (key == 'o') {
-            requestBusDoorToggle(anim_);
+        // Keys '1' / '2': toggle Bus 1 / Bus 2 passenger door and boarding ramp independently.
+        if (key == '1') {
+            requestBusDoorToggle(anim_, 0);
+        } else if (key == '2') {
+            requestBusDoorToggle(anim_, 1);
         }
     }
 
