@@ -30,10 +30,10 @@ void enableInteriorLighting(float daylight);
 // Disables local interior ceiling point lights after ground-floor rendering.
 void disableInteriorLighting();
 
-// Draws interior floor, ceiling, ceiling light fixtures, trim, furniture, signage, static conveyor frame, and clerks.
+// Draws interior floor, ceiling, ceiling light fixtures, trim, furniture, signage, and clerks.
 void drawTerminalInterior(const InteriorTextures& textures);
 
-// Draws the moving baggage conveyor belt slats, rotating end rollers, and synchronized luggage in TerminalRoot space.
-void drawBaggageConveyorDynamic(float beltOffsetM, float rollerAngleDeg, const float* luggagePosM, int luggageCount);
+// Draws the moving conveyor belt slats, rotating end rollers, and synchronized luggage pieces.
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg);
 
 }  // namespace team18

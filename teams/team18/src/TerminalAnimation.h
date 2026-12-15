@@ -1,88 +1,75 @@
 #pragma once
 
-#include <array>
-
-#include <citylab/Zone.h>
+#include <citylab/CityLab.h>
 
 namespace team18 {
 
-// Named Stage 1 animation parameters with explicit physical units.
-constexpr float kBusDoorOpenDeg = 85.0f;
-constexpr float kBusDoorAnimDurationS = 1.40f;
-constexpr float kBoardingRampMaxExtM = 1.15f;
-constexpr float kBoardingRampAnimDurationS = 1.40f;
+// ---------------------------------------------------------------------------
+// Stage 1 Animation Constants (real physical units: deg, m, s, m/s)
+// ---------------------------------------------------------------------------
 
+// Key-triggered hierarchical bus passenger door & telescopic boarding ramp ('o').
+constexpr float kBusDoorClosedDeg = 0.0f;
+constexpr float kBusDoorOpenDeg = 90.0f;          // >= 45 deg required
+constexpr float kBusDoorMoveDurationSec = 1.80f;  // >= 1.0 s required
+
+constexpr float kBusRampRetractedM = 0.0f;
+constexpr float kBusRampExtendedM = 1.10f;        // >= 1.0 m required
+constexpr float kBusRampMaxTiltDeg = 8.0f;
+
+// Provisional time-driven boom barrier cycle (replaced by bus-position trigger in Stage 2).
 constexpr float kBarrierClosedDeg = 0.0f;
-constexpr float kBarrierOpenDeg = 75.0f;
-constexpr float kBarrierAnimDurationS = 1.40f;
-constexpr float kBarrierCyclePeriodS = 8.00f;
-constexpr float kBarrierCycleOpenStartS = 2.00f;
-constexpr float kBarrierCycleCloseStartS = 6.00f;
+constexpr float kBarrierOpenDeg = 78.0f;
+constexpr float kBarrierMoveDurationSec = 1.80f;  // >= 1.0 s required
+constexpr float kBarrierCycleSec = 8.0f;
 
-constexpr float kTerminalDoorClosedSlideM = 0.0f;
-constexpr float kTerminalDoorOpenSlideM = 2.30f;
-constexpr float kTerminalDoorAnimDurationS = 1.30f;
-constexpr float kTerminalDoorCyclePeriodS = 6.60f;
-constexpr float kTerminalDoorCycleOpenStartS = 1.80f;
-constexpr float kTerminalDoorCycleCloseStartS = 4.80f;
+// Automatic symmetric sliding glass entrance/exit doors on main terminal building.
+constexpr float kGlassDoorClosedSlideM = 0.0f;
+constexpr float kGlassDoorOpenSlideM = 2.15f;
+constexpr float kGlassDoorMoveDurationSec = 1.50f;
+constexpr float kGlassDoorCycleSec = 7.0f;
 
-constexpr float kConveyorRunLengthM = 4.20f;
-constexpr float kConveyorRollerRadiusM = 0.115f;
-constexpr float kConveyorLoopPerimeterM = 2.0f * kConveyorRunLengthM + 2.0f * 3.14159265f * kConveyorRollerRadiusM;
-constexpr float kConveyorSpeedMps = 0.65f;
-constexpr int kConveyorSlatCount = 24;
-constexpr int kLuggageCount = 3;
-constexpr float kLuggageTrackSpanM = 4.20f;
-constexpr std::array<float, kLuggageCount> kInitialLuggagePosM = {0.50f, 1.90f, 3.30f};
+// Continuous baggage conveyor & synchronized luggage inside terminal concourse.
+constexpr float kConveyorBeltStartX = -9.45f;
+constexpr float kConveyorBeltEndX = -4.05f;
+constexpr float kConveyorBeltLengthM = kConveyorBeltEndX - kConveyorBeltStartX;  // 5.40 m
+constexpr float kConveyorSpeedMps = 0.85f;
+constexpr float kConveyorRollerRadiusM = 0.08f;
 
-// Smooth cubic Hermite easing with zero slope at u = 0 and u = 1.
-float easeInOut(float u);
+// Cubic smoothstep easing: u in [0, 1] -> 3u^2 - 2u^3 (zero velocity at endpoints).
+float easeInOutCubic(float u);
 
-// Time-driven transition that captures currentValue when retargeted mid-flight so motion never jumps.
+// Transition descriptor supporting smooth mid-flight reversal without jumps.
 struct EasedTransition {
     float startValue = 0.0f;
     float targetValue = 0.0f;
-    float currentValue = 0.0f;
     double startTime = 0.0;
-    float duration = 1.0f;
+    float duration = 1.80f;
+    float currentValue = 0.0f;
+    bool targetOpen = false;
     bool active = false;
-
-    void reset(float initialValue);
-    void setTarget(float newTarget, double now, float moveDuration);
-    void update(double now);
 };
 
-// Complete Stage 1 animation state updated strictly in Zone::update() and read-only in Zone::draw().
-struct TerminalAnimationState {
-    // Bus Bay 1 hierarchical passenger door & telescopic boarding ramp (key 'p').
-    EasedTransition busDoorAngle{};
-    EasedTransition boardingRampExt{};
-    bool busDoorOpenRequested = false;
-    bool busDoorTogglePending = false;
+struct TerminalAnimState {
+    EasedTransition busDoor;
+    EasedTransition busRamp;
+    bool busDoorToggleRequested = false;
+    float busRampTiltDeg = 0.0f;
 
-    // Entry-lane boom barrier (provisional Stage 1 time-driven cycle; key 'b' toggles manual override).
-    EasedTransition barrierAngle{};
-    double barrierSimTimeS = 0.0;
-    bool barrierAutoCycle = true;
-    bool barrierManualOpen = false;
-    bool barrierManualPending = false;
+    float barrierAngleDeg = kBarrierClosedDeg;
+    float terminalDoorSlideM = kGlassDoorClosedSlideM;
 
-    // Terminal sliding glass entrance doors (automatic cycle; key 'g' toggles manual override).
-    EasedTransition terminalDoorSlide{};
-    double terminalDoorSimTimeS = 0.0;
-    bool terminalDoorAutoCycle = true;
-    bool terminalDoorManualOpen = false;
-    bool terminalDoorManualPending = false;
-
-    // Interior baggage conveyor and synchronized luggage pieces (key 'c' pauses/resumes).
-    float conveyorBeltOffsetM = 0.0f;
-    float conveyorRollerAngleDeg = 0.0f;
-    std::array<float, kLuggageCount> luggagePosM = kInitialLuggagePosM;
-    bool conveyorRunning = true;
+    float conveyorOffsetM = 0.0f;
+    float conveyorRollerDeg = 0.0f;
 };
 
-void resetAnimations(TerminalAnimationState& state);
-void handleAnimationKey(TerminalAnimationState& state, int key);
-void updateAnimations(TerminalAnimationState& state, const citylab::Frame& frame);
+// Restores all Stage 1 animations and timers to their initial state (F8).
+void resetAnimations(TerminalAnimState& state);
+
+// Queues a passenger-door & boarding-ramp toggle (processed inside update()).
+void requestBusDoorToggle(TerminalAnimState& state);
+
+// Advances all Stage 1 animations strictly using frame.dt and frame.time.
+void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame);
 
 }  // namespace team18

@@ -36,7 +36,8 @@ public:
         drawWaitingPavilion();
         drawTerminalSignPylon();
         drawVehicleAccessSigns(interiorTextures_);
-        drawAllReusableAssets();
+        drawAllReusableAssets(false);
+        drawCoachBus(kStaticBuses[1]);  // Bay 2 remains static; Bay 1 hosts animated door/ramp
         glEndList();
 
         resetAnimations(anim_);
@@ -61,11 +62,7 @@ public:
         ctx.addCollider({2.30f, 0.06f, 6.92f}, {15.80f, 4.26f, 7.50f});      // Rear wall right
         ctx.addCollider({-2.30f, 3.01f, 6.92f}, {2.30f, 4.26f, 7.50f});      // Rear portal lintel
 
-        // Symmetrical sliding glass door pockets (keeps x in [-2.30, +2.30] entrance unobstructed)
-        ctx.addCollider({-4.65f, 0.06f, 22.90f}, {-2.30f, 2.90f, 23.04f});
-        ctx.addCollider({2.30f, 0.06f, 22.90f}, {4.65f, 2.90f, 23.04f});
-        ctx.addCollider({-4.65f, 0.06f, 6.96f}, {-2.30f, 2.90f, 7.10f});
-        ctx.addCollider({2.30f, 0.06f, 6.96f}, {4.65f, 2.90f, 7.10f});
+        // Sliding glass doors move laterally along the wall tracks, keeping x in [-2.15, +2.15] walkable.
 
         // Interior concourse furniture & staff colliders
         const float zOff = kTerminalCenterZ;
@@ -84,8 +81,8 @@ public:
             ctx.addCollider({bench.x - 1.04f, 0.07f, zOff + bench.z - 0.30f},
                             {bench.x + 1.04f, 0.96f, zOff + bench.z + 0.30f});             // Waiting seats
         }
-        ctx.addCollider({kConveyorX - 2.45f, 0.07f, zOff + kConveyorZ - 0.50f},
-                        {kConveyorX + 2.45f, 1.32f, zOff + kConveyorZ + 0.50f});           // Baggage conveyor
+        ctx.addCollider({-9.90f, 0.07f, zOff - 6.00f},
+                        {-3.70f, 1.40f, zOff - 4.80f});                                    // Baggage conveyor & scanner
 
         // Ticket & Information Kiosk
         ctx.addCollider({kKioskCenterX - 3.2f, 0.0f, kKioskCenterZ - 2.7f},
@@ -136,13 +133,12 @@ public:
 
     void draw(const Context& ctx) const override {
         glCallList(staticExteriorList_);
-        drawBusLaneBoomBarrier(anim_.barrierAngle.currentValue);
-        const BusDoorPose bay1Pose{anim_.busDoorAngle.currentValue, anim_.boardingRampExt.currentValue};
-        drawAllBuses(bay1Pose);
+        drawCoachBus(kStaticBuses[0],
+                     {anim_.busDoor.currentValue, anim_.busRamp.currentValue, anim_.busRampTiltDeg});
+        drawBusLaneBoomBarrier(anim_.barrierAngleDeg);
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
-                                  ctx.frame().daylight, anim_.terminalDoorSlide.currentValue,
-                                  anim_.conveyorBeltOffsetM, anim_.conveyorRollerAngleDeg,
-                                  anim_.luggagePosM.data(), kLuggageCount);
+                                  ctx.frame().daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
+                                  anim_.conveyorRollerDeg);
     }
 
     void reset() override {
@@ -150,7 +146,10 @@ public:
     }
 
     void onKey(int key) override {
-        handleAnimationKey(anim_, key);
+        // Key 'o': toggle bus passenger door and telescopic boarding ramp (avoids camera keys W A S D Q E).
+        if (key == 'o') {
+            requestBusDoorToggle(anim_);
+        }
     }
 
 private:
@@ -159,7 +158,7 @@ private:
     GLuint groundShellList_ = 0;
     GLuint upperTerminalList_ = 0;
     GLuint staticExteriorList_ = 0;
-    TerminalAnimationState anim_{};
+    TerminalAnimState anim_{};
 };
 
 }  // namespace team18

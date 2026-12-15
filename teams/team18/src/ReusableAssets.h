@@ -18,19 +18,18 @@ void drawStylizedTree();
 // Multi-part modern waiting bench with stone legs, wooden slats, and backrest.
 void drawWaitingBenchUnit();
 
-struct BusDoorPose {
-    float doorAngleDeg = 0.0f;
-    float rampExtensionM = 0.0f;
+// Hierarchical passenger door + telescopic boarding ramp animation parameters.
+struct BusDoorAnim {
+    float doorAngleDeg = 0.0f;    // Level 2 hinge angle around local +Y (0 = closed, 90 = open)
+    float rampExtensionM = 0.0f;  // Level 3 telescopic extension along hinge -Z (metres)
+    float rampTiltDeg = 0.0f;     // Level 3 downward ramp pitch around local X (degrees)
 };
 
 // Multi-part coach bus standing on y = 0, facing +z (length 11 m, width 2.8 m).
-// Includes 5-level passenger door & telescopic boarding ramp hierarchy on the -x curb side.
-void drawCoachBus(const BusPlacement& spec, const BusDoorPose& doorPose = {});
+// Includes 4-level hierarchical passenger door & telescopic boarding ramp on the -x curbside.
+void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim = {});
 
-// Convenience placement loops for static reusable assets (platform columns, lamps, trees, benches).
-void drawAllReusableAssets();
-
-// Draws all buses dynamically so animated passenger doors and boarding ramps update each frame.
-void drawAllBuses(const BusDoorPose& bay1DoorPose);
+// Convenience placement loops driven by data arrays in TerminalTypes.h.
+void drawAllReusableAssets(bool includeBuses = true);
 
 }  // namespace team18

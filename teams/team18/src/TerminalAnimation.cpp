@@ -6,166 +6,122 @@
 namespace team18 {
 namespace {
 
-constexpr float kRadToDeg = 57.29577951308232f;
+constexpr float kPi = 3.14159265358979323846f;
 
-void updateCycleTarget(EasedTransition& transition, double simTime, double now, double period, double openStart,
-                       double closeStart, float closedVal, float openVal, float durationS) {
-    const double phase = std::fmod(simTime, period);
-    const bool shouldBeOpen = (phase >= openStart && phase < closeStart);
-    const float desired = shouldBeOpen ? openVal : closedVal;
-    transition.setTarget(desired, now, durationS);
+void beginTransitionToggle(EasedTransition& tr, double nowSec, float closedVal, float openVal,
+                           float fullDurationSec) {
+    tr.targetOpen = !tr.targetOpen;
+    const float nextTarget = tr.targetOpen ? openVal : closedVal;
+    const float fullSpan = std::fabs(openVal - closedVal);
+    const float remainingSpan = std::fabs(nextTarget - tr.currentValue);
+    const float fraction = (fullSpan > 1e-5f) ? std::clamp(remainingSpan / fullSpan, 0.0f, 1.0f) : 1.0f;
+
+    // Capture currentValue as the new startValue so mid-motion reversal never jumps.
+    tr.startValue = tr.currentValue;
+    tr.targetValue = nextTarget;
+    tr.startTime = nowSec;
+    tr.duration = std::max(1.0f, fullDurationSec * fraction);  // Always >= 1.0 s
+    tr.active = true;
+}
+
+void evaluateTransition(EasedTransition& tr, double nowSec) {
+    if (!tr.active) {
+        return;
+    }
+    const float elapsed = static_cast<float>(nowSec - tr.startTime);
+    const float u = (tr.duration > 1e-5f) ? std::clamp(elapsed / tr.duration, 0.0f, 1.0f) : 1.0f;
+    const float s = easeInOutCubic(u);
+    tr.currentValue = tr.startValue + (tr.targetValue - tr.startValue) * s;
+    if (u >= 1.0f) {
+        tr.currentValue = tr.targetValue;
+        tr.active = false;
+    }
+}
+
+// Evaluates a symmetric open-hold-close cycle using easeInOutCubic.
+float evaluateHoldCycle(double timeSec, float cycleSec, float openStartSec, float moveDurationSec,
+                        float closeStartSec, float closedVal, float openVal) {
+    const float t = static_cast<float>(std::fmod(std::max(0.0, timeSec), static_cast<double>(cycleSec)));
+    if (t < openStartSec) {
+        return closedVal;
+    }
+    if (t < openStartSec + moveDurationSec) {
+        const float u = (t - openStartSec) / moveDurationSec;
+        return closedVal + (openVal - closedVal) * easeInOutCubic(u);
+    }
+    if (t < closeStartSec) {
+        return openVal;
+    }
+    if (t < closeStartSec + moveDurationSec) {
+        const float u = (t - closeStartSec) / moveDurationSec;
+        return openVal + (closedVal - openVal) * easeInOutCubic(u);
+    }
+    return closedVal;
 }
 
 }  // namespace
 
-float easeInOut(float u) {
+float easeInOutCubic(float u) {
     u = std::clamp(u, 0.0f, 1.0f);
     return u * u * (3.0f - 2.0f * u);
 }
 
-void EasedTransition::reset(float initialValue) {
-    startValue = initialValue;
-    targetValue = initialValue;
-    currentValue = initialValue;
-    startTime = 0.0;
-    duration = 1.0f;
-    active = false;
+void resetAnimations(TerminalAnimState& state) {
+    state.busDoor = EasedTransition{};
+    state.busDoor.duration = kBusDoorMoveDurationSec;
+    state.busDoor.currentValue = kBusDoorClosedDeg;
+    state.busDoor.targetValue = kBusDoorClosedDeg;
+
+    state.busRamp = EasedTransition{};
+    state.busRamp.duration = kBusDoorMoveDurationSec;
+    state.busRamp.currentValue = kBusRampRetractedM;
+    state.busRamp.targetValue = kBusRampRetractedM;
+
+    state.busDoorToggleRequested = false;
+    state.busRampTiltDeg = 0.0f;
+
+    state.barrierAngleDeg = kBarrierClosedDeg;
+    state.terminalDoorSlideM = kGlassDoorClosedSlideM;
+    state.conveyorOffsetM = 0.0f;
+    state.conveyorRollerDeg = 0.0f;
 }
 
-void EasedTransition::setTarget(float newTarget, double now, float moveDuration) {
-    if (std::fabs(newTarget - targetValue) < 1e-4f &&
-        (active || std::fabs(currentValue - newTarget) < 1e-4f)) {
-        return;
+void requestBusDoorToggle(TerminalAnimState& state) {
+    state.busDoorToggleRequested = true;
+}
+
+void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
+    // 1. Key-triggered hierarchical bus passenger door & telescopic boarding ramp.
+    if (state.busDoorToggleRequested) {
+        state.busDoorToggleRequested = false;
+        beginTransitionToggle(state.busDoor, frame.time, kBusDoorClosedDeg, kBusDoorOpenDeg,
+                              kBusDoorMoveDurationSec);
+        beginTransitionToggle(state.busRamp, frame.time, kBusRampRetractedM, kBusRampExtendedM,
+                              kBusDoorMoveDurationSec);
     }
-    // Capture currentValue so reversing mid-motion continues smoothly without jumping.
-    startValue = currentValue;
-    targetValue = newTarget;
-    startTime = now;
-    duration = std::max(0.01f, moveDuration);
-    active = true;
-}
+    evaluateTransition(state.busDoor, frame.time);
+    evaluateTransition(state.busRamp, frame.time);
 
-void EasedTransition::update(double now) {
-    if (!active) return;
-    const float u = static_cast<float>(now - startTime) / duration;
-    if (u >= 1.0f) {
-        currentValue = targetValue;
-        active = false;
-    } else if (u <= 0.0f) {
-        currentValue = startValue;
-    } else {
-        const float e = easeInOut(u);
-        currentValue = startValue + (targetValue - startValue) * e;
-    }
-}
+    const float rampFraction =
+        (kBusRampExtendedM > 1e-5f) ? std::clamp(state.busRamp.currentValue / kBusRampExtendedM, 0.0f, 1.0f) : 0.0f;
+    state.busRampTiltDeg = kBusRampMaxTiltDeg * rampFraction;
 
-void resetAnimations(TerminalAnimationState& state) {
-    state.busDoorAngle.reset(0.0f);
-    state.boardingRampExt.reset(0.0f);
-    state.busDoorOpenRequested = false;
-    state.busDoorTogglePending = false;
+    // 2. Provisional time-driven boom barrier cycle (t = 2.0..3.8s opening, 5.6..7.4s closing).
+    state.barrierAngleDeg = evaluateHoldCycle(frame.time, kBarrierCycleSec, 2.0f, kBarrierMoveDurationSec, 5.6f,
+                                              kBarrierClosedDeg, kBarrierOpenDeg);
 
-    state.barrierAngle.reset(kBarrierClosedDeg);
-    state.barrierSimTimeS = 0.0;
-    state.barrierAutoCycle = true;
-    state.barrierManualOpen = false;
-    state.barrierManualPending = false;
+    // 3. Automatic symmetric sliding glass terminal doors (t = 1.2..2.7s opening, 4.8..6.3s closing).
+    state.terminalDoorSlideM = evaluateHoldCycle(frame.time, kGlassDoorCycleSec, 1.2f, kGlassDoorMoveDurationSec,
+                                                 4.8f, kGlassDoorClosedSlideM, kGlassDoorOpenSlideM);
 
-    state.terminalDoorSlide.reset(kTerminalDoorClosedSlideM);
-    state.terminalDoorSimTimeS = 0.0;
-    state.terminalDoorAutoCycle = true;
-    state.terminalDoorManualOpen = false;
-    state.terminalDoorManualPending = false;
-
-    state.conveyorBeltOffsetM = 0.0f;
-    state.conveyorRollerAngleDeg = 0.0f;
-    state.luggagePosM = kInitialLuggagePosM;
-    state.conveyorRunning = true;
-}
-
-void handleAnimationKey(TerminalAnimationState& state, int key) {
-    switch (key) {
-    case 'p':
-        state.busDoorOpenRequested = !state.busDoorOpenRequested;
-        state.busDoorTogglePending = true;
-        break;
-    case 'b':
-        if (state.barrierAutoCycle) {
-            state.barrierAutoCycle = false;
-            state.barrierManualOpen = (state.barrierAngle.targetValue < kBarrierOpenDeg * 0.5f);
-        } else {
-            state.barrierManualOpen = !state.barrierManualOpen;
-        }
-        state.barrierManualPending = true;
-        break;
-    case 'g':
-        if (state.terminalDoorAutoCycle) {
-            state.terminalDoorAutoCycle = false;
-            state.terminalDoorManualOpen = (state.terminalDoorSlide.targetValue < kTerminalDoorOpenSlideM * 0.5f);
-        } else {
-            state.terminalDoorManualOpen = !state.terminalDoorManualOpen;
-        }
-        state.terminalDoorManualPending = true;
-        break;
-    case 'c':
-        state.conveyorRunning = !state.conveyorRunning;
-        break;
-    default:
-        break;
-    }
-}
-
-void updateAnimations(TerminalAnimationState& state, const citylab::Frame& frame) {
+    // 4. Continuous baggage conveyor belt & synchronized roller rotation.
     const float dt = std::max(0.0f, frame.dt);
-    const double now = frame.time;
-
-    // 1. Hierarchical bus passenger door & telescopic boarding ramp (key-triggered easing).
-    if (state.busDoorTogglePending) {
-        state.busDoorTogglePending = false;
-        const float targetDeg = state.busDoorOpenRequested ? kBusDoorOpenDeg : 0.0f;
-        const float targetExtM = state.busDoorOpenRequested ? kBoardingRampMaxExtM : 0.0f;
-        state.busDoorAngle.setTarget(targetDeg, now, kBusDoorAnimDurationS);
-        state.boardingRampExt.setTarget(targetExtM, now, kBoardingRampAnimDurationS);
-    }
-    state.busDoorAngle.update(now);
-    state.boardingRampExt.update(now);
-
-    // 2. Bus-lane boom barrier (Stage 1 provisional time-driven cycle; Stage 2 replaces with bus proximity).
-    if (state.barrierAutoCycle) {
-        state.barrierSimTimeS += static_cast<double>(dt);
-        updateCycleTarget(state.barrierAngle, state.barrierSimTimeS, now, kBarrierCyclePeriodS,
-                          kBarrierCycleOpenStartS, kBarrierCycleCloseStartS, kBarrierClosedDeg,
-                          kBarrierOpenDeg, kBarrierAnimDurationS);
-    } else if (state.barrierManualPending) {
-        state.barrierManualPending = false;
-        state.barrierAngle.setTarget(state.barrierManualOpen ? kBarrierOpenDeg : kBarrierClosedDeg, now,
-                                     kBarrierAnimDurationS);
-    }
-    state.barrierAngle.update(now);
-
-    // 3. Terminal sliding glass entrance doors (symmetrical +-X).
-    if (state.terminalDoorAutoCycle) {
-        state.terminalDoorSimTimeS += static_cast<double>(dt);
-        updateCycleTarget(state.terminalDoorSlide, state.terminalDoorSimTimeS, now, kTerminalDoorCyclePeriodS,
-                          kTerminalDoorCycleOpenStartS, kTerminalDoorCycleCloseStartS,
-                          kTerminalDoorClosedSlideM, kTerminalDoorOpenSlideM, kTerminalDoorAnimDurationS);
-    } else if (state.terminalDoorManualPending) {
-        state.terminalDoorManualPending = false;
-        state.terminalDoorSlide.setTarget(
-            state.terminalDoorManualOpen ? kTerminalDoorOpenSlideM : kTerminalDoorClosedSlideM, now,
-            kTerminalDoorAnimDurationS);
-    }
-    state.terminalDoorSlide.update(now);
-
-    // 4. Continuous baggage conveyor & synchronized luggage pieces.
-    if (state.conveyorRunning && dt > 0.0f) {
-        const float stepM = kConveyorSpeedMps * dt;
-        state.conveyorBeltOffsetM = std::fmod(state.conveyorBeltOffsetM + stepM, kConveyorLoopPerimeterM);
-        const float rollerDegStep = (stepM / kConveyorRollerRadiusM) * kRadToDeg;
-        state.conveyorRollerAngleDeg = std::fmod(state.conveyorRollerAngleDeg + rollerDegStep, 360.0f);
-        for (float& pos : state.luggagePosM) {
-            pos = std::fmod(pos + stepM, kLuggageTrackSpanM);
-        }
+    state.conveyorOffsetM = std::fmod(state.conveyorOffsetM + kConveyorSpeedMps * dt, kConveyorBeltLengthM);
+    const float circumference = 2.0f * kPi * kConveyorRollerRadiusM;
+    state.conveyorRollerDeg = std::fmod(state.conveyorRollerDeg - (kConveyorSpeedMps * dt / circumference) * 360.0f,
+                                        360.0f);
+    if (state.conveyorRollerDeg < 0.0f) {
+        state.conveyorRollerDeg += 360.0f;
     }
 }
 

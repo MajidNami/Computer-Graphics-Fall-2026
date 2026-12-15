@@ -9,20 +9,19 @@ namespace team18 {
 // Base ground, asphalt apron, bus lanes, markings, plazas, walkways, and medians.
 void drawGroundAndCirculation(const citylab::PlotInfo& plot);
 
-// Draws the ground-floor architectural shell (ramps, walls, pilasters, portals, tracks, curtain glazing).
+// Draws the ground-floor architectural shell (ramps, walls, pilasters, portals, tracks, glazing).
 void drawTerminalGroundShell();
 
-// Draws the animated front and rear symmetrical sliding glass entrance doors in TerminalRoot space.
-void drawTerminalSlidingDoors(float slideOffsetM);
+// Draws the symmetrical sliding glass entrance & rear doors on their tracks.
+void drawTerminalSlidingDoors(float slideMeters);
 
 // Draws the TerminalRoot upper hierarchy (plinth, 2nd floor, entrance canopy, penthouse).
 void drawTerminalUpperHierarchy();
 
 // 3-level hierarchical 2-story main terminal building (height ~9.2 m) with walkable ground concourse.
 void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint interiorList, GLuint groundShellList,
-                               GLuint upperList, float daylight, float doorSlideOffsetM,
-                               float conveyorBeltOffsetM, float conveyorRollerAngleDeg,
-                               const float* luggagePosM, int luggageCount);
+                               GLuint upperList, float daylight, float terminalDoorSlideM, float conveyorOffsetM,
+                               float conveyorRollerDeg);
 
 // Covered boarding platform with ramps, wave canopy, and bay signs.
 void drawCoveredBoardingPlatform();
@@ -36,8 +35,8 @@ void drawWaitingPavilion();
 // 6.5 m terminal sign pylon landmark visible from the street.
 void drawTerminalSignPylon();
 
-// Right-lane bus entrance boom barrier with pivot-rotated barrier arm (0 deg closed, 75 deg open).
-void drawBusLaneBoomBarrier(float armAngleDeg);
+// Right-lane bus entrance boom barrier with eased pivot rotation around its base hinge.
+void drawBusLaneBoomBarrier(float barrierAngleDeg = 35.0f);
 
 // Roadside "BUS ENTRY" and "BUS EXIT" signs flanking the gate vehicle throat.
 void drawVehicleAccessSigns(const InteriorTextures& textures);

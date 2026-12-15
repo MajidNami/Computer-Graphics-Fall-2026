@@ -713,81 +713,90 @@ void drawDepartureBoard(GLuint departTex) {
     glPopMatrix();
 }
 
-// Static baggage conveyor frame, legs, inner bed, and curtained end hoods in TerminalRoot space.
-void drawBaggageConveyorStatic() {
+// Static baggage conveyor frame, side guide rails, intake hood, and X-ray scanner arch
+// placed in the west-rear concourse (x in [-9.85, -3.75], z = -5.40 in TerminalRoot space).
+void drawBaggageConveyorFrame() {
+    constexpr float kZ = -5.40f;
+    constexpr float kBedY = 0.34f;
+
     glPushMatrix();
-    glTranslatef(kConveyorX, kInteriorFloorY, kConveyorZ);
+    glTranslatef(0.0f, kInteriorFloorY, kZ);
 
-    // 4 steel support legs
+    // 1. Twin support leg pedestals at start, mid, and end
     setColor(kSteelDark);
-    for (const float lx : {-1.90f, 1.90f}) {
-        for (const float lz : {-0.40f, 0.40f}) {
-            drawBoxAt(lx, 0.0f, lz, 0.09f, 0.36f, 0.09f);
-        }
+    for (const float lx : {-9.40f, -6.80f, -4.20f}) {
+        drawBoxAt(lx, 0.0f, -0.38f, 0.10f, kBedY, 0.10f);
+        drawBoxAt(lx, 0.0f, 0.38f, 0.10f, kBedY, 0.10f);
+        drawBoxAt(lx, 0.08f, 0.0f, 0.08f, 0.06f, 0.80f);
     }
 
-    // Side frame rails and central belt support bed
+    // 2. Main steel conveyor deck bed & dark rubber belt base
+    setColor(kConcreteMid);
+    drawBoxAt(-6.75f, kBedY, 0.0f, 5.70f, 0.07f, 0.96f);
+    setColor({0.14f, 0.15f, 0.18f});
+    drawBoxAt(-6.75f, kBedY + 0.07f, 0.0f, 5.50f, 0.025f, 0.82f);
+
+    // 3. Raised side guide rails along z = +-0.46
+    setColor(kSteelDark);
+    drawBoxAt(-6.75f, kBedY + 0.07f, -0.46f, 5.70f, 0.10f, 0.05f);
+    drawBoxAt(-6.75f, kBedY + 0.07f, 0.46f, 5.70f, 0.10f, 0.05f);
+
+    // 4. Intake drop-in hood (left end: x in [-9.85, -9.00]) shrouds belt/luggage entry
+    setColor(kSteelDark);
+    drawBoxAt(-9.82f, kBedY, 0.0f, 0.06f, 0.68f, 1.02f);         // closed left end plate
+    drawBoxAt(-9.425f, kBedY, -0.48f, 0.85f, 0.68f, 0.06f);      // back side wall
+    drawBoxAt(-9.425f, kBedY, 0.48f, 0.85f, 0.68f, 0.06f);       // front side wall
     setColor(kTransitBlue);
-    for (const float sz : {-0.43f, 0.43f}) {
-        drawBoxAt(0.0f, 0.34f, sz, 4.36f, 0.22f, 0.06f);
-    }
-    setColor(kSteelDark);
-    drawBoxAt(0.0f, 0.41f, 0.0f, 4.16f, 0.09f, 0.78f);
+    drawBoxAt(-9.425f, kBedY + 0.68f, 0.0f, 0.86f, 0.08f, 1.04f); // top hood cap
+    setColor({0.10f, 0.11f, 0.13f});
+    drawBoxAt(-9.01f, kBedY + 0.28f, 0.0f, 0.02f, 0.40f, 0.86f); // dark rubber strip curtain
 
-    // Entry (-x) and exit (+x) baggage inspection hoods with opaque back walls & rubber strip curtains
-    for (const float dir : {-1.0f, 1.0f}) {
-        const float hoodCenterX = dir * 2.125f;
-        const float backWallX = dir * 2.38f;
-        const float curtainX = dir * 1.86f;
-
-        setColor(kConcreteMid);
-        for (const float sz : {-0.43f, 0.43f}) {
-            drawBoxAt(hoodCenterX, 0.34f, sz, 0.55f, 0.90f, 0.06f);  // hood side walls
-        }
-        drawBoxAt(hoodCenterX, 1.16f, 0.0f, 0.55f, 0.10f, 0.92f);     // hood roof
-        drawBoxAt(backWallX, 0.34f, 0.0f, 0.04f, 0.90f, 0.92f);       // outer back wall
-        setColor(kTransitOrange);
-        drawBoxAt(curtainX, 1.18f, 0.0f, 0.06f, 0.08f, 0.94f);        // orange hood header accent
-
-        // Dark flexible strip curtain at x = +-1.86 hiding suitcase wraparound cleanly
-        setColor({0.14f, 0.15f, 0.18f});
-        for (int s = 0; s < 5; ++s) {
-            const float cz = -0.31f + 0.155f * static_cast<float>(s);
-            drawBoxAt(curtainX, 0.59f, cz, 0.025f, 0.57f, 0.145f);
-        }
-    }
+    // 5. X-ray baggage scanner tunnel (right end: x in [-4.75, -3.75])
+    setColor(kConcreteLight);
+    drawBoxAt(-3.78f, kBedY, 0.0f, 0.06f, 0.86f, 1.06f);         // closed right end plate
+    drawBoxAt(-4.25f, kBedY, -0.50f, 1.00f, 0.86f, 0.06f);       // back scanner wall
+    drawBoxAt(-4.25f, kBedY, 0.50f, 1.00f, 0.86f, 0.06f);        // front scanner wall
+    setColor(kTransitBlue);
+    drawBoxAt(-4.25f, kBedY + 0.86f, 0.0f, 1.02f, 0.12f, 1.08f); // scanner housing crown
+    setColor(kTransitOrange);
+    drawBoxAt(-4.25f, kBedY + 0.98f, 0.0f, 0.42f, 0.07f, 0.24f); // top indicator beacon
+    setColor({0.10f, 0.11f, 0.13f});
+    drawBoxAt(-4.74f, kBedY + 0.30f, 0.0f, 0.02f, 0.56f, 0.90f); // entry rubber curtain
 
     glPopMatrix();
 }
 
-// Reusable multi-part luggage piece standing on y = 0 in its local frame.
+// Reusable multi-part luggage piece standing on y = 0 (belt top surface).
 void drawLuggagePiece(int variant) {
-    if (variant == 0) {
-        // Variant 0: Blue hardshell rolling suitcase
-        setColor(kTransitBlue);
-        drawBoxAt(0.0f, 0.02f, 0.0f, 0.44f, 0.38f, 0.30f);
-        setColor(kSteelDark);
-        drawBoxAt(-0.14f, 0.0f, 0.0f, 0.05f, 0.025f, 0.24f);  // wheel axle
-        drawBoxAt(0.14f, 0.0f, 0.0f, 0.05f, 0.025f, 0.24f);
-        drawBoxAt(0.0f, 0.40f, -0.04f, 0.16f, 0.09f, 0.04f);  // top handle
-        setColor(kTransitOrange);
-        drawBoxAt(0.0f, 0.18f, 0.0f, 0.45f, 0.04f, 0.31f);    // identification strap
-    } else if (variant == 1) {
-        // Variant 1: Orange travel duffel bag with dark straps
-        setColor(kTransitOrange);
-        drawBoxAt(0.0f, 0.0f, 0.0f, 0.46f, 0.26f, 0.32f);
-        setColor(kSteelDark);
-        drawBoxAt(-0.11f, 0.0f, 0.0f, 0.045f, 0.27f, 0.33f);  // left webbing strap
-        drawBoxAt(0.11f, 0.0f, 0.0f, 0.045f, 0.27f, 0.33f);   // right webbing strap
-        drawBoxAt(0.0f, 0.27f, 0.0f, 0.14f, 0.05f, 0.06f);    // carry grip
-    } else {
-        // Variant 2: Charcoal transit cargo case with corner guards and yellow tag
-        setColor({0.28f, 0.34f, 0.38f});
-        drawBoxAt(0.0f, 0.0f, 0.0f, 0.42f, 0.32f, 0.34f);
-        setColor(kConcreteMid);
-        drawBoxAt(0.0f, 0.15f, 0.0f, 0.43f, 0.035f, 0.35f);   // aluminum latch band
-        setColor(kMarkingYellow);
-        drawBoxAt(0.16f, 0.24f, 0.175f, 0.07f, 0.06f, 0.02f); // boarding luggage tag
+    struct LuggageSpec {
+        float w, h, d;
+        Rgb body;
+        Rgb accent;
+    };
+    static constexpr LuggageSpec kSpecs[4] = {
+        {0.46f, 0.34f, 0.32f, kTransitBlue, kTransitOrange},
+        {0.40f, 0.28f, 0.28f, kTransitOrange, kSteelDark},
+        {0.52f, 0.26f, 0.34f, {0.26f, 0.29f, 0.34f}, kMarkingYellow},
+        {0.44f, 0.32f, 0.30f, kWoodWarm, kSteelDark},
+    };
+    const LuggageSpec& spec = kSpecs[variant % 4];
+
+    // 1. Main suitcase shell (raised 0.03 m on corner casters)
+    setColor(spec.body);
+    drawBoxAt(0.0f, 0.03f, 0.0f, spec.w, spec.h, spec.d);
+
+    // 2. Central luggage strap / bumper band
+    setColor(spec.accent);
+    drawBoxAt(0.0f, 0.025f, 0.0f, 0.07f, spec.h + 0.015f, spec.d + 0.015f);
+
+    // 3. Carry handle on top face
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.03f + spec.h, 0.0f, 0.16f, 0.045f, 0.04f);
+
+    // 4 & 5. Side telescopic handle rails & bottom roller wheels
+    for (const float wx : {-spec.w * 0.34f, spec.w * 0.34f}) {
+        drawBoxAt(wx, 0.0f, -spec.d * 0.34f, 0.04f, 0.03f, 0.04f);
+        drawBoxAt(wx, 0.0f, spec.d * 0.34f, 0.04f, 0.03f, 0.04f);
     }
 }
 
@@ -994,84 +1003,60 @@ void drawTerminalInterior(const InteriorTextures& textures) {
     drawVendingMachine();
     drawWaitingLounge();
     drawDepartureBoard(textures.departBoard);
-    drawBaggageConveyorStatic();
+    drawBaggageConveyorFrame();
 }
 
-void drawBaggageConveyorDynamic(float beltOffsetM, float rollerAngleDeg, const float* luggagePosM, int luggageCount) {
-    constexpr float kPi = 3.14159265f;
-    constexpr float kRadToDeg = 57.29577951308232f;
-    const float halfRun = kConveyorRunLengthM * 0.5f;  // 2.10 m
-    const float r = kConveyorRollerRadiusM;            // 0.115 m
-    const float arcLen = kPi * r;
-    const float rollerY = 0.46f;
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
+    constexpr float kZ = -5.40f;
+    constexpr float kBeltTopY = kInteriorFloorY + 0.435f;
+    constexpr int kBeltSlats = 18;
+    constexpr int kLuggageCount = 4;
 
-    glPushMatrix();
-    glTranslatef(kConveyorX, kInteriorFloorY, kConveyorZ);
-
-    // 1. Two rotating end rollers at x = +-2.10 m (spinning around Z axle)
-    for (const float rx : {-halfRun, halfRun}) {
+    // 1. Rotating cylindrical drive rollers at both belt ends (around local Z axle)
+    setColor(kConcreteMid);
+    for (const float rx : {kConveyorBeltStartX, kConveyorBeltEndX}) {
         glPushMatrix();
-        glTranslatef(rx, rollerY, 0.0f);
-        glRotatef(rollerAngleDeg, 0.0f, 0.0f, -1.0f);  // top surface moves +x
-        glPushMatrix();
-        glTranslatef(0.0f, 0.0f, -0.38f);
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);            // align cylinder axis (+y) with +z
-        setColor(kConcreteMid);
-        shapes::cylinder(0.10f, 0.76f, 12, true);
-        glPopMatrix();
-        setColor(kTransitOrange);
-        drawBoxAt(0.06f, -0.02f, 0.0f, 0.04f, 0.04f, 0.77f);  // visible spin marker bar
+        glTranslatef(rx, kInteriorFloorY + 0.36f, kZ);
+        glRotatef(rollerAngleDeg, 0.0f, 0.0f, 1.0f);
+        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+        glTranslatef(0.0f, -0.41f, 0.0f);
+        shapes::cylinder(kConveyorRollerRadiusM, 0.82f, 10, true);
         glPopMatrix();
     }
 
-    // 2. Continuous moving belt slats travelling along the closed stadium loop
-    const float stepS = kConveyorLoopPerimeterM / static_cast<float>(kConveyorSlatCount);
-    for (int i = 0; i < kConveyorSlatCount; ++i) {
-        const float s = std::fmod(beltOffsetM + stepS * static_cast<float>(i), kConveyorLoopPerimeterM);
-        float sx = 0.0f;
-        float sy = rollerY;
-        float angleZDeg = 0.0f;
+    // 2. Continuous moving belt cleats travelling from -9.45 m to -4.05 m
+    const float slatSpacing = kConveyorBeltLengthM / static_cast<float>(kBeltSlats);
+    for (int i = 0; i < kBeltSlats; ++i) {
+        const float x = kConveyorBeltStartX +
+                        std::fmod(beltOffsetM + slatSpacing * static_cast<float>(i), kConveyorBeltLengthM);
+        setColor(i % 3 == 0 ? kTransitOrange : kSteelDark);
+        drawBoxAt(x, kBeltTopY, kZ, 0.04f, 0.012f, 0.80f);
+    }
 
-        if (s < kConveyorRunLengthM) {
-            sx = -halfRun + s;
-            sy = rollerY + r;
-            angleZDeg = 0.0f;
-        } else if (s < kConveyorRunLengthM + arcLen) {
-            const float alpha = (s - kConveyorRunLengthM) / r;
-            sx = halfRun + r * std::sin(alpha);
-            sy = rollerY + r * std::cos(alpha);
-            angleZDeg = -alpha * kRadToDeg;
-        } else if (s < 2.0f * kConveyorRunLengthM + arcLen) {
-            const float u = s - (kConveyorRunLengthM + arcLen);
-            sx = halfRun - u;
-            sy = rollerY - r;
-            angleZDeg = 180.0f;
-        } else {
-            const float alpha = (s - (2.0f * kConveyorRunLengthM + arcLen)) / r;
-            sx = -halfRun - r * std::sin(alpha);
-            sy = rollerY - r * std::cos(alpha);
-            angleZDeg = 180.0f - alpha * kRadToDeg;
+    // 3. Synchronized luggage pieces riding on the moving belt
+    const float bagSpacing = kConveyorBeltLengthM / static_cast<float>(kLuggageCount);
+    for (int k = 0; k < kLuggageCount; ++k) {
+        const float relX = std::fmod(beltOffsetM + bagSpacing * static_cast<float>(k), kConveyorBeltLengthM);
+        const float worldX = kConveyorBeltStartX + relX;
+
+        // Smooth scale envelope inside the opaque intake hood & scanner tunnel so wraparound has zero pop.
+        float shroudScale = 1.0f;
+        if (relX < 0.35f) {
+            shroudScale = std::clamp(relX / 0.35f, 0.0f, 1.0f);
+        } else if (relX > kConveyorBeltLengthM - 0.35f) {
+            shroudScale = std::clamp((kConveyorBeltLengthM - relX) / 0.35f, 0.0f, 1.0f);
+        }
+        if (shroudScale <= 0.02f) {
+            continue;
         }
 
         glPushMatrix();
-        glTranslatef(sx, sy, 0.0f);
-        glRotatef(angleZDeg, 0.0f, 0.0f, 1.0f);
-        setColor(i % 2 == 0 ? Rgb{0.15f, 0.17f, 0.20f} : Rgb{0.20f, 0.22f, 0.26f});
-        shapes::box(0.22f, 0.024f, 0.76f);
+        glTranslatef(worldX, kBeltTopY + 0.012f, kZ);
+        glRotatef((k % 2 == 0) ? 5.0f : -6.0f, 0.0f, 1.0f, 0.0f);
+        glScalef(shroudScale, shroudScale, shroudScale);
+        drawLuggagePiece(k);
         glPopMatrix();
     }
-
-    // 3. Synchronized luggage pieces riding on top of the belt (y = rollerY + r + 0.012 = 0.587 m)
-    const float beltTopY = rollerY + r + 0.012f;
-    for (int i = 0; i < luggageCount; ++i) {
-        const float lx = -halfRun + luggagePosM[i];
-        glPushMatrix();
-        glTranslatef(lx, beltTopY, 0.0f);
-        drawLuggagePiece(i % 3);
-        glPopMatrix();
-    }
-
-    glPopMatrix();
 }
 
 }  // namespace team18
