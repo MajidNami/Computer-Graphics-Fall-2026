@@ -17,6 +17,13 @@ struct Block {
     glm::vec3 size;
 };
 
+inline void addBlockCollider(citylab::Context& ctx, const glm::vec3& origin, const Block& block,
+                             const glm::vec3& scale = glm::vec3(1.0f)) {
+    const glm::vec3 center = origin + scale * block.center;
+    const glm::vec3 half = scale * block.size / 2.0f;
+    ctx.addCollider(center - half, center + half);
+}
+
 inline void drawBlock(const Block& block, const glm::vec3& color) {
     const ModelMatrix part;
     glTranslatef(block.center.x, block.center.y, block.center.z);
