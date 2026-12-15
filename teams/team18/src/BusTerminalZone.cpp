@@ -3,6 +3,7 @@
 #include <citylab/CityLab.h>
 
 #include "ReusableAssets.h"
+#include "TerminalAnimation.h"
 #include "TerminalInterior.h"
 #include "TerminalStructures.h"
 #include "TerminalTypes.h"
@@ -34,10 +35,11 @@ public:
         drawTicketKiosk();
         drawWaitingPavilion();
         drawTerminalSignPylon();
-        drawBusLaneBoomBarrier();
         drawVehicleAccessSigns(interiorTextures_);
         drawAllReusableAssets();
         glEndList();
+
+        resetAnimations(anim_);
 
         // Keep the 10 m front gate strip (x in [-5, +5], z in [+42, +50]) clear of colliders.
 
@@ -59,11 +61,11 @@ public:
         ctx.addCollider({2.30f, 0.06f, 6.92f}, {15.80f, 4.26f, 7.50f});      // Rear wall right
         ctx.addCollider({-2.30f, 3.01f, 6.92f}, {2.30f, 4.26f, 7.50f});      // Rear portal lintel
 
-        // Open swing door leaves (leaves x in [-1.25, +1.25] unobstructed)
-        ctx.addCollider({-2.34f, 0.06f, 22.86f}, {-1.55f, 2.90f, 24.90f});
-        ctx.addCollider({1.55f, 0.06f, 22.86f}, {2.34f, 2.90f, 24.90f});
-        ctx.addCollider({-2.34f, 0.06f, 5.10f}, {-1.55f, 2.90f, 7.14f});
-        ctx.addCollider({1.55f, 0.06f, 5.10f}, {2.34f, 2.90f, 7.14f});
+        // Symmetrical sliding glass door pockets (keeps x in [-2.30, +2.30] entrance unobstructed)
+        ctx.addCollider({-4.65f, 0.06f, 22.90f}, {-2.30f, 2.90f, 23.04f});
+        ctx.addCollider({2.30f, 0.06f, 22.90f}, {4.65f, 2.90f, 23.04f});
+        ctx.addCollider({-4.65f, 0.06f, 6.96f}, {-2.30f, 2.90f, 7.10f});
+        ctx.addCollider({2.30f, 0.06f, 6.96f}, {4.65f, 2.90f, 7.10f});
 
         // Interior concourse furniture & staff colliders
         const float zOff = kTerminalCenterZ;
@@ -82,6 +84,8 @@ public:
             ctx.addCollider({bench.x - 1.04f, 0.07f, zOff + bench.z - 0.30f},
                             {bench.x + 1.04f, 0.96f, zOff + bench.z + 0.30f});             // Waiting seats
         }
+        ctx.addCollider({kConveyorX - 2.45f, 0.07f, zOff + kConveyorZ - 0.50f},
+                        {kConveyorX + 2.45f, 1.32f, zOff + kConveyorZ + 0.50f});           // Baggage conveyor
 
         // Ticket & Information Kiosk
         ctx.addCollider({kKioskCenterX - 3.2f, 0.0f, kKioskCenterZ - 2.7f},
@@ -126,10 +130,27 @@ public:
         ctx.log("initialized team18 Bus Terminal on plot " + ctx.plot().id);
     }
 
+    void update(const Frame& frame) override {
+        updateAnimations(anim_, frame);
+    }
+
     void draw(const Context& ctx) const override {
         glCallList(staticExteriorList_);
+        drawBusLaneBoomBarrier(anim_.barrierAngle.currentValue);
+        const BusDoorPose bay1Pose{anim_.busDoorAngle.currentValue, anim_.boardingRampExt.currentValue};
+        drawAllBuses(bay1Pose);
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
-                                  ctx.frame().daylight);
+                                  ctx.frame().daylight, anim_.terminalDoorSlide.currentValue,
+                                  anim_.conveyorBeltOffsetM, anim_.conveyorRollerAngleDeg,
+                                  anim_.luggagePosM.data(), kLuggageCount);
+    }
+
+    void reset() override {
+        resetAnimations(anim_);
+    }
+
+    void onKey(int key) override {
+        handleAnimationKey(anim_, key);
     }
 
 private:
@@ -138,6 +159,7 @@ private:
     GLuint groundShellList_ = 0;
     GLuint upperTerminalList_ = 0;
     GLuint staticExteriorList_ = 0;
+    TerminalAnimationState anim_{};
 };
 
 }  // namespace team18

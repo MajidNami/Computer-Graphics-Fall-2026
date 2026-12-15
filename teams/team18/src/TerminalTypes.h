@@ -116,6 +116,9 @@ constexpr float kDepartBoardX = 5.10f;
 constexpr float kDepartBoardY = 1.45f;
 constexpr float kDepartBoardZ = -7.38f;
 
+constexpr float kConveyorX = -6.50f;
+constexpr float kConveyorZ = -5.40f;
+
 struct InteriorLightPlacement {
     float x;
     float z;

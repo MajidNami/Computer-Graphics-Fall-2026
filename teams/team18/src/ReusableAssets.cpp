@@ -2,6 +2,8 @@
 
 #include <citylab/CityLab.h>
 
+#include "TerminalAnimation.h"
+
 namespace team18 {
 namespace {
 
@@ -174,18 +176,30 @@ void drawWaitingBenchUnit() {
     drawBoxAt(0.0f, 0.48f, -0.02f, 0.06f, 0.22f, 0.48f);
 }
 
-void drawCoachBus(const BusPlacement& spec) {
+void drawCoachBus(const BusPlacement& spec, const BusDoorPose& doorPose) {
+    // Level 1 (Hierarchy Root): BusRoot in plot-local space (local +z is bus forward, -x is curb/passenger side).
     glPushMatrix();
     glTranslatef(spec.x, spec.y, spec.z);
     glRotatef(spec.yawDeg, 0.0f, 1.0f, 0.0f);
 
-    // 1. Lower chassis skirt (y = 0.35 .. 1.35)
+    // 1. Lower chassis skirt (y = 0.35 .. 1.30), recessed on -x at z in [4.10, 5.20] for passenger doorway.
     setColor(spec.stripeColor);
-    drawBoxAt(0.0f, 0.35f, 0.0f, 2.76f, 0.95f, 10.9f);
+    drawBoxAt(0.0f, 0.35f, -0.675f, 2.76f, 0.95f, 9.55f);    // z = -5.45 .. +4.10
+    drawBoxAt(0.0f, 0.35f, 5.325f, 2.76f, 0.95f, 0.25f);     // z = +5.20 .. +5.45
+    drawBoxAt(0.27f, 0.35f, 4.65f, 2.22f, 0.95f, 1.10f);     // z = +4.10 .. +5.20, x = -0.84 .. +1.38
 
-    // 2. Main passenger cabin (y = 1.30 .. 3.05)
+    // 2. Main passenger cabin (y = 1.30 .. 3.05), recessed on -x at z in [4.10, 5.20] for doorway.
     setColor(spec.bodyColor);
-    drawBoxAt(0.0f, 1.30f, 0.0f, 2.78f, 1.75f, 10.95f);
+    drawBoxAt(0.0f, 1.30f, -0.6875f, 2.78f, 1.75f, 9.575f);  // z = -5.475 .. +4.10
+    drawBoxAt(0.0f, 1.30f, 5.3375f, 2.78f, 1.75f, 0.275f);   // z = +5.20 .. +5.475
+    drawBoxAt(0.27f, 1.30f, 4.65f, 2.24f, 1.75f, 1.10f);     // z = +4.10 .. +5.20, x = -0.85 .. +1.39
+    drawBoxAt(-1.12f, 2.75f, 4.65f, 0.54f, 0.30f, 1.10f);    // doorway header above y = 2.75
+
+    // Step-well floor and threshold strip inside the recessed passenger entrance.
+    setColor(kSteelDark);
+    drawBoxAt(-1.115f, 0.35f, 4.65f, 0.53f, 0.06f, 1.10f);
+    setColor(kMarkingYellow);
+    drawBoxAt(-1.35f, 0.41f, 4.65f, 0.06f, 0.02f, 1.06f);
 
     // 3. Roof crown cap
     setColor(kConcreteLight);
@@ -206,11 +220,15 @@ void drawCoachBus(const BusPlacement& spec) {
     drawBoxAt(0.0f, 1.45f, 5.49f, 2.52f, 1.30f, 0.06f);
     drawBoxAt(0.0f, 1.65f, -5.49f, 2.30f, 0.95f, 0.06f);
 
-    // 9..18. Side window bays (5 per side)
+    // 9..18. Side window bays (+x full 5 bays; -x bay #4 shortened to stay clear of doorway at z = 4.10)
     for (int i = 0; i < 5; ++i) {
         const float wz = -3.6f + 1.8f * static_cast<float>(i);
-        drawBoxAt(-1.40f, 1.55f, wz, 0.04f, 1.05f, 1.45f);
         drawBoxAt(1.40f, 1.55f, wz, 0.04f, 1.05f, 1.45f);
+        if (i < 4) {
+            drawBoxAt(-1.40f, 1.55f, wz, 0.04f, 1.05f, 1.45f);
+        } else {
+            drawBoxAt(-1.40f, 1.55f, 3.40f, 0.04f, 1.05f, 1.05f);
+        }
     }
 
     // 19 & 20. Front headlights (non-uniform scale on spheres)
@@ -235,6 +253,47 @@ void drawCoachBus(const BusPlacement& spec) {
     drawBusWheelAssembly(-1.32f, 0.50f, -3.3f, true);
     drawBusWheelAssembly(1.32f, 0.50f, -3.3f, false);
 
+    // 27. Hierarchical Passenger Door & Telescopic Boarding Ramp Assembly:
+    //     BusRoot -> PassengerDoorHinge (-1.40, 0.0, +5.20, Ry(doorAngleDeg))
+    //       -> DoorGeometry (extends along -z to trailing edge -1.10)
+    //         -> TelescopicBoardingRampPivot (0.26, 0.39, -0.05, Rx(-tiltDeg) * Tz(-rampExtensionM))
+    //           -> BoardingRampGeometry (slides out along -z of rotated door frame)
+    glPushMatrix();
+    glTranslatef(-1.40f, 0.0f, 5.20f);                 // Level 2: translate to actual front door hinge
+    glRotatef(doorPose.doorAngleDeg, 0.0f, 1.0f, 0.0f);  // +Y rotation swings trailing edge outward toward -x
+
+    // Level 3: Passenger door leaf geometry (local hinge at z = 0, trailing edge at z = -1.10)
+    setColor(spec.stripeColor);
+    drawBoxAt(0.03f, 0.42f, -0.55f, 0.06f, 0.88f, 1.10f);  // lower skirt panel
+    setColor(spec.bodyColor);
+    drawBoxAt(0.03f, 1.30f, -0.05f, 0.06f, 1.45f, 0.10f);  // front hinge stile
+    drawBoxAt(0.03f, 1.30f, -1.05f, 0.06f, 1.45f, 0.10f);  // rear latch stile
+    drawBoxAt(0.03f, 2.55f, -0.55f, 0.06f, 0.20f, 1.10f);  // upper door rail
+    setColor(kGlassTint);
+    drawBoxAt(0.03f, 1.36f, -0.55f, 0.03f, 1.16f, 0.88f);  // door window glass
+    setColor(kTransitOrange);
+    drawBoxAt(-0.02f, 1.25f, -0.92f, 0.04f, 0.38f, 0.05f);  // exterior grab handle
+    setColor(kSteelDark);
+    drawBoxAt(0.04f, 0.38f, -0.45f, 0.05f, 0.05f, 0.80f);   // lower ramp guide rail on door
+
+    // Level 4: Telescopic Boarding Ramp Pivot (child of Passenger Door; deploys simultaneously)
+    const float extRatio = doorPose.rampExtensionM / kBoardingRampMaxExtM;
+    glPushMatrix();
+    glTranslatef(0.18f, 0.39f, -0.02f);
+    glRotatef(-7.0f * extRatio, 1.0f, 0.0f, 0.0f);        // slight downward deploy tilt toward curb
+    glTranslatef(0.0f, 0.0f, -doorPose.rampExtensionM);    // telescopic slide >= 1.0 m along -z_door
+
+    // Level 5: Boarding Ramp Geometry (width 0.36 m, deck length 0.58 m; clears doorway jamb at all angles)
+    setColor(kConcreteMid);
+    drawBoxAt(0.0f, 0.0f, -0.29f, 0.36f, 0.045f, 0.58f);   // aluminum ramp deck
+    setColor(kTransitOrange);
+    drawBoxAt(-0.16f, 0.045f, -0.29f, 0.04f, 0.05f, 0.58f);  // side safety curb
+    drawBoxAt(0.16f, 0.045f, -0.29f, 0.04f, 0.05f, 0.58f);   // side safety curb
+    setColor(kMarkingYellow);
+    drawBoxAt(0.0f, 0.005f, -0.605f, 0.36f, 0.03f, 0.05f);   // high-visibility toe lip
+    glPopMatrix();
+
+    glPopMatrix();
     glPopMatrix();
 }
 
@@ -277,11 +336,11 @@ void drawAllReusableAssets() {
         drawWaitingBenchUnit();
         glPopMatrix();
     }
+}
 
-    // 5. Static coach buses (2 instances)
-    for (const auto& bus : kStaticBuses) {
-        drawCoachBus(bus);
-    }
+void drawAllBuses(const BusDoorPose& bay1DoorPose) {
+    drawCoachBus(kStaticBuses[0], bay1DoorPose);
+    drawCoachBus(kStaticBuses[1], BusDoorPose{});
 }
 
 void drawBranchRecursive(int depth, float length, float radius) {
