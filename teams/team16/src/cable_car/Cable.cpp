@@ -1,3 +1,4 @@
+
 #include "Cable.h"
 
 #include <citylab/CityLab.h>
@@ -9,24 +10,54 @@ using namespace citylab;
 
 namespace {
 
-constexpr float LOWER_STATION_Z = 23.0f;
-constexpr float UPPER_STATION_Z = -35.0f;
+constexpr float LOWER_STATION_Z = 21.0f;
+constexpr float UPPER_STATION_Z = -33.0f;
 
 constexpr float TOWER_1_Z = 4.0f;
 constexpr float TOWER_2_Z = -16.0f;
 
-// Outer radius of the terminal bullwheel.
-constexpr float CABLE_X_OFFSET = 2.55f;
+// Cable distance from the center of the station.
+constexpr float CABLE_X_OFFSET = 5.2f;
 
 // Cable heights in world coordinates.
-constexpr float TERMINAL_CABLE_HEIGHT = 13.0f;
-constexpr float TOWER_CABLE_HEIGHT = 15.0f;
+constexpr float TERMINAL_CABLE_HEIGHT = 13.25f;
+constexpr float TOWER_CABLE_HEIGHT = 15.65f;
 
 constexpr int CABLE_SEGMENTS = 48;
 
 constexpr float CABLE_R = 0.12f;
 constexpr float CABLE_G = 0.13f;
 constexpr float CABLE_B = 0.15f;
+
+constexpr float PI = 3.14159265f;
+
+// Draw the semicircular cable section around a terminal.
+// direction = +1: lower station, arc extends toward +Z.
+// direction = -1: upper station, arc extends toward -Z.
+void drawTurnaround(float stationZ, float direction) {
+
+    glBegin(GL_LINE_STRIP);
+
+    for (int i = 0; i <= CABLE_SEGMENTS; ++i) {
+
+        const float t =
+            static_cast<float>(i) / CABLE_SEGMENTS;
+
+        // Travel from the left cable to the right cable.
+        const float angle = PI * (1.0f - t);
+
+        const float x =
+            CABLE_X_OFFSET * std::cos(angle);
+
+        const float z =
+            stationZ +
+            direction * CABLE_X_OFFSET * std::sin(angle);
+
+        glVertex3f(x, TERMINAL_CABLE_HEIGHT, z);
+    }
+
+    glEnd();
+}
 
 }
 
@@ -72,7 +103,6 @@ void Cable::drawSpan(
 }
 
 
-
 void Cable::drawCableLine(float x) const {
 
     // Lower station -> Tower 1
@@ -114,9 +144,17 @@ void Cable::draw() const {
     glColor3f(CABLE_R, CABLE_G, CABLE_B);
     glLineWidth(3.0f);
 
-    // Two parallel cable lines.
+    // Two straight cable lines.
     drawCableLine(-CABLE_X_OFFSET);
     drawCableLine(CABLE_X_OFFSET);
+
+    // Lower terminal: connect the two cable lines
+    // with a semicircle extending toward +Z.
+    drawTurnaround(LOWER_STATION_Z, 1.0f);
+
+    // Upper terminal: connect the two cable lines
+    // with a semicircle extending toward -Z.
+    drawTurnaround(UPPER_STATION_Z, -1.0f);
 
     glLineWidth(1.0f);
 

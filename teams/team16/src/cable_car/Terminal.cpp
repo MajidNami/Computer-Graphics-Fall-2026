@@ -13,7 +13,7 @@ using namespace citylab;
 
 namespace {
     constexpr float RAIL_HEIGHT = 6.0f; // World height = 8.6
-    constexpr float TURN_RADIUS = 2.2f;
+    constexpr float TURN_RADIUS = 5.2f;
     constexpr float TRACK_WIDTH = 0.18f;
     constexpr float TRACK_HEIGHT = 0.18f;
 
@@ -111,7 +111,7 @@ void Terminal::drawHorizontalBeam(
 // Two parallel tracks connecting the station entrance to the turn.
 void Terminal::drawStraightTracks() const {
 
-    const float entranceZ = lowerStation_ ? -5.4f : 5.4f;
+    const float entranceZ = lowerStation_ ? -4.4f : 4.4f;
     const float turnZ = 0.0f;
 
     for (float trackX : {-TURN_RADIUS, TURN_RADIUS}) {

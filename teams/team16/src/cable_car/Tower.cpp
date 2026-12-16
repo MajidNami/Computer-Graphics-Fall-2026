@@ -225,7 +225,7 @@ for (int sideX : {-1, 1}) {
 
     drawBeam(
         sideX * 1.5f, 13.2f, 0.0f,
-        sideX * 1.5f, 14.8f, 0.0f,
+        sideX * 1.5f, 15.8f, 0.0f,
         0.3f, 0.3f
     );
 }
@@ -233,8 +233,8 @@ for (int sideX : {-1, 1}) {
     // Upper beam for cable support
 // Shorter upper beam for cable support
 drawBeam(
-    -2.9f, 14.8f, 0.0f,
-     2.9f, 14.8f, 0.0f,
+    -5.2f, 15.8f, 0.0f,
+     5.2f, 15.8f, 0.0f,
      0.3f, 0.4f
 );
 }

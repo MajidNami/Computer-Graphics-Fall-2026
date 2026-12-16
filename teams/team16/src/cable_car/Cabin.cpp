@@ -80,8 +80,8 @@ void setOrange() {
 }
 
 
-Cabin::Cabin(float x, float z, float cableHeight)
-    : x_(x), z_(z), cableHeight_(cableHeight) {
+Cabin::Cabin(float x, float z, float cableHeight, float yawDegrees)
+    : x_(x), z_(z), cableHeight_(cableHeight), yawDegrees_(yawDegrees) {
 }
 
 
@@ -98,6 +98,7 @@ void Cabin::draw() const {
     glPushMatrix();
 
     glTranslatef(x_, cabinCenterY, z_);
+    glRotatef(yawDegrees_, 0.0f, 1.0f, 0.0f);
 
     // =============================================
     // 1. LOWER BODY
