@@ -141,6 +141,72 @@ float computeSignedCurvature(const CubicBezierSegment& seg, float t) {
     return (deriv.y * second.x - deriv.x * second.y) / (speedSq * std::sqrt(speedSq));
 }
 
+glm::vec3 getFountainNozzleOrigin() {
+    return {kFountainX, kPlazaY + kFountainNozzleLocalY, kFountainZ};
+}
+
+void spawnFountainParticle(std::mt19937& rng, FountainParticle& p, float initialAge) {
+    constexpr float kTwoPi = 6.28318530717958647692f;
+    std::uniform_real_distribution<float> angleDist(0.0f, kTwoPi);
+    std::uniform_real_distribution<float> slopeDist(0.06f, 0.25f);
+    std::uniform_real_distribution<float> speedYDist(3.85f, 4.95f);
+    std::uniform_real_distribution<float> lifeDist(0.95f, 1.28f);
+    std::uniform_real_distribution<float> sizeDist(0.038f, 0.058f);
+
+    const float theta = angleDist(rng);
+    const float slope = slopeDist(rng);
+    const float vy = speedYDist(rng);
+    const float radialSpeed = vy * slope;
+
+    p.pos = getFountainNozzleOrigin();
+    p.vel = {radialSpeed * std::cos(theta), vy, radialSpeed * std::sin(theta)};
+    p.age = initialAge;
+    p.lifetime = lifeDist(rng);
+    p.baseSize = sizeDist(rng);
+    p.active = true;
+}
+
+void stepParticleEuler(FountainParticle& p, float stepDt) {
+    // Explicit Euler with gravity, gentle breeze/wind, and linear aerodynamic drag:
+    //   a(t) = g + wind - k_drag * v(t)
+    //   v(t + dt) = v(t) + a(t) * dt
+    //   x(t + dt) = x(t) + v(t) * dt
+    const glm::vec3 acc = kFountainGravity + kFountainWind - kFountainDragCoeff * p.vel;
+    const glm::vec3 prevVel = p.vel;
+    p.vel += acc * stepDt;
+    p.pos += prevVel * stepDt;
+    p.age += stepDt;
+
+    // Keep splashing droplets atop the shallow basin water surface inside the stone rim.
+    constexpr float kWaterSurfaceY = kPlazaY + kFountainWaterLocalY;
+    if (p.pos.y < kWaterSurfaceY) {
+        p.pos.y = kWaterSurfaceY;
+        if (p.vel.y < 0.0f) {
+            p.vel.y = -0.18f * p.vel.y;
+            p.vel.x *= 0.65f;
+            p.vel.z *= 0.65f;
+        }
+    }
+}
+
+void advanceParticle(std::mt19937& rng, FountainParticle& p, float dt) {
+    if (!p.active || dt <= 0.0f) {
+        return;
+    }
+    const int subSteps = (dt <= 0.105f) ? 1 : std::max(2, static_cast<int>(std::ceil(dt / 0.05f)));
+    const float subDt = dt / static_cast<float>(subSteps);
+    for (int s = 0; s < subSteps; ++s) {
+        stepParticleEuler(p, subDt);
+        if (p.age >= p.lifetime) {
+            const float overflow = p.age - p.lifetime;
+            spawnFountainParticle(rng, p, 0.0f);
+            if (overflow > 1e-5f) {
+                stepParticleEuler(p, std::min(overflow, p.lifetime * 0.5f));
+            }
+        }
+    }
+}
+
 }  // namespace
 
 float easeInOutCubic(float u) {
@@ -249,6 +315,21 @@ void resetAnimations(TerminalAnimState& state) {
     state.terminalDoorSlideM = kGlassDoorClosedSlideM;
     state.conveyorOffsetM = 0.0f;
     state.conveyorRollerDeg = 0.0f;
+
+    // Reset fixed-capacity fountain particle pool and PRNG deterministically, staggering initial ages
+    // so >= 100 particles form a full continuous fountain plume immediately after F8 reset.
+    state.particleRng.seed(kFountainSeed);
+    for (int i = 0; i < kFountainPoolSize; ++i) {
+        FountainParticle& p = state.particles[static_cast<std::size_t>(i)];
+        spawnFountainParticle(state.particleRng, p, 0.0f);
+        const float targetAge =
+            ((static_cast<float>(i) + 0.5f) / static_cast<float>(kFountainPoolSize)) * 0.92f * p.lifetime;
+        const int preSteps = std::max(1, static_cast<int>(std::ceil(targetAge / 0.02f)));
+        const float preDt = targetAge / static_cast<float>(preSteps);
+        for (int s = 0; s < preSteps; ++s) {
+            stepParticleEuler(p, preDt);
+        }
+    }
 }
 
 void requestBusDoorToggle(TerminalAnimState& state, int busIndex) {
@@ -351,6 +432,11 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
     if (state.conveyorRollerDeg < 0.0f) {
         state.conveyorRollerDeg += 360.0f;
     }
+
+    // 6. Stage 3 decorative fountain particle pool Euler integration & continuous respawning.
+    for (auto& p : state.particles) {
+        advanceParticle(state.particleRng, p, dt);
+    }
 }
 
 void drawBezierRouteOverlay() {
@@ -406,6 +492,91 @@ void drawBezierRouteOverlay() {
             glPopMatrix();
         }
     }
+}
+
+void drawFountainParticles(const TerminalAnimState& state) {
+    // Render all active droplets in a single batched GL_TRIANGLES call using low-vertex
+    // vertically stretched octahedra (8 faces = 24 verts/particle => ~3,360 verts total).
+    // Normals for a unit octahedron with vertical elongation kAspectY = 1.45:
+    constexpr float kAspectY = 1.45f;
+    const float invNormLen = 1.0f / std::sqrt(1.0f + 1.0f + (1.0f / (kAspectY * kAspectY)));
+    const float nHoriz = invNormLen;
+    const float nVert = invNormLen / kAspectY;
+
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+
+    glBegin(GL_TRIANGLES);
+    for (const auto& p : state.particles) {
+        if (!p.active || p.lifetime <= 1e-5f) {
+            continue;
+        }
+        const float u = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
+
+        // Age-dependent droplet scale: compact jet -> expanding plume -> finer mist
+        const float sizeScale =
+            (u < 0.35f) ? (0.65f + 0.60f * (u / 0.35f)) : (1.25f - 0.55f * ((u - 0.35f) / 0.65f));
+        const float rx = p.baseSize * sizeScale;
+        const float ry = rx * kAspectY;
+
+        // Age-dependent color (bright aerated white-cyan -> translucent sky blue) & alpha fade
+        float r = 0.88f;
+        float g = 0.96f;
+        float b = 1.00f;
+        if (u < 0.40f) {
+            const float k = u / 0.40f;
+            r = 0.88f + (0.58f - 0.88f) * k;
+            g = 0.96f + (0.84f - 0.96f) * k;
+            b = 1.00f + (0.98f - 1.00f) * k;
+        } else {
+            const float k = (u - 0.40f) / 0.60f;
+            r = 0.58f + (0.36f - 0.58f) * k;
+            g = 0.84f + (0.72f - 0.84f) * k;
+            b = 0.98f + (0.95f - 0.98f) * k;
+        }
+
+        float alpha = 0.92f;
+        if (u < 0.08f) {
+            alpha = 0.50f + 0.42f * (u / 0.08f);
+        } else if (u < 0.75f) {
+            alpha = 0.92f - 0.17f * ((u - 0.08f) / 0.67f);
+        } else {
+            alpha = 0.75f * (1.0f - (u - 0.75f) / 0.25f) + 0.06f * ((u - 0.75f) / 0.25f);
+        }
+        glColor4f(r, g, b, alpha);
+
+        const float cx = p.pos.x;
+        const float cy = p.pos.y;
+        const float cz = p.pos.z;
+
+        const float vx[4] = {cx + rx, cx, cx - rx, cx};
+        const float vz[4] = {cz, cz - rx, cz, cz + rx};
+        const float fnx[4] = {nHoriz, -nHoriz, -nHoriz, nHoriz};
+        const float fnz[4] = {-nHoriz, -nHoriz, nHoriz, nHoriz};
+
+        // Top 4 faces (CCW outward)
+        for (int k = 0; k < 4; ++k) {
+            const int kn = (k + 1) & 3;
+            glNormal3f(fnx[k], nVert, fnz[k]);
+            glVertex3f(cx, cy + ry, cz);
+            glVertex3f(vx[k], cy, vz[k]);
+            glVertex3f(vx[kn], cy, vz[kn]);
+        }
+        // Bottom 4 faces (CCW outward)
+        for (int k = 0; k < 4; ++k) {
+            const int kn = (k + 1) & 3;
+            glNormal3f(fnx[k], -nVert, fnz[k]);
+            glVertex3f(cx, cy - ry, cz);
+            glVertex3f(vx[kn], cy, vz[kn]);
+            glVertex3f(vx[k], cy, vz[k]);
+        }
+    }
+    glEnd();
+
+    glDepthMask(GL_TRUE);
+    glPopAttrib();
 }
 
 }  // namespace team18

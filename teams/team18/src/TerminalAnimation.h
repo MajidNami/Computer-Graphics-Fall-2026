@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <random>
 
 #include <citylab/CityLab.h>
 
@@ -49,6 +51,13 @@ constexpr float kConveyorBeltEndX = -4.05f;
 constexpr float kConveyorBeltLengthM = kConveyorBeltEndX - kConveyorBeltStartX;  // 5.40 m
 constexpr float kConveyorSpeedMps = 0.85f;
 constexpr float kConveyorRollerRadiusM = 0.08f;
+
+// Stage 3 decorative fountain particle system constants (fixed-capacity pool, physical units).
+constexpr int kFountainPoolSize = 140;  // maintains >= 100 simultaneously active particles
+constexpr std::uint32_t kFountainSeed = 18062026u;
+constexpr glm::vec3 kFountainGravity{0.0f, -9.81f, 0.0f};
+constexpr glm::vec3 kFountainWind{0.25f, 0.0f, -0.12f};
+constexpr float kFountainDragCoeff = 0.30f;
 
 // Cubic smoothstep easing: u in [0, 1] -> 3u^2 - 2u^3 (zero velocity at endpoints).
 float easeInOutCubic(float u);
@@ -128,6 +137,16 @@ struct BusDoorRampState {
     float steeringWheelDeg = 0.0f;
 };
 
+// Fixed-capacity particle slot for the decorative plaza fountain spray.
+struct FountainParticle {
+    glm::vec3 pos{0.0f};
+    glm::vec3 vel{0.0f};
+    float age = 0.0f;
+    float lifetime = 1.0f;
+    float baseSize = 0.045f;
+    bool active = false;
+};
+
 struct TerminalAnimState {
     std::array<BusDoorRampState, kBusCount> buses{};
 
@@ -149,9 +168,13 @@ struct TerminalAnimState {
     float terminalDoorSlideM = kGlassDoorClosedSlideM;
     float conveyorOffsetM = 0.0f;
     float conveyorRollerDeg = 0.0f;
+
+    // Stage 3 decorative fountain fixed-capacity particle pool & deterministic PRNG.
+    std::array<FountainParticle, kFountainPoolSize> particles{};
+    std::mt19937 particleRng{kFountainSeed};
 };
 
-// Restores all Stage 1 & Stage 2 animations and toggles to their initial state (F8).
+// Restores all Stage 1, Stage 2, and Stage 3 animations and particles to their initial state (F8).
 void resetAnimations(TerminalAnimState& state);
 
 // Queues a passenger-door & boarding-ramp toggle for busIndex (0 = Bus 1, 1 = Bus 2).
@@ -160,10 +183,13 @@ void requestBusDoorToggle(TerminalAnimState& state, int busIndex);
 // Toggles display of the cubic Bezier path, control points, and control polygon (key 'b').
 void toggleBezierVisualization(TerminalAnimState& state);
 
-// Advances all Stage 1 & Stage 2 animations strictly using frame.dt and frame.time.
+// Advances all Stage 1, Stage 2, and Stage 3 animations strictly using frame.dt and frame.time.
 void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame);
 
 // Draws the cubic Bezier curve, control polygon, and control points in plot space when enabled.
 void drawBezierRouteOverlay();
+
+// Renders active fountain spray droplets from read-only animation state in plot coordinates.
+void drawFountainParticles(const TerminalAnimState& state);
 
 }  // namespace team18
