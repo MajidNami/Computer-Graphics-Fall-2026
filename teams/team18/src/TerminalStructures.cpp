@@ -1,5 +1,7 @@
 #include "TerminalStructures.h"
 
+#include <cmath>
+
 #include "CustomShapes.h"
 #include "TerminalTypes.h"
 
@@ -678,6 +680,143 @@ void drawBusLaneBoomBarrier(float barrierAngleDeg) {
 void drawVehicleAccessSigns(const InteriorTextures& textures) {
     drawRoadSignPost(kEntrySignX, kEntrySignZ, 0.0f, textures.busEntrySign, {0.18f, 0.70f, 0.36f});
     drawRoadSignPost(kExitSignX, kExitSignZ, 0.0f, textures.busExitSign, kTransitOrange);
+}
+
+void drawDecorativeFountain() {
+    constexpr float kTwoPi = 6.28318530717958647692f;
+    constexpr int kSlices = 16;
+    constexpr float kBaseStepH = 0.14f;
+    constexpr float kWallTopY = 0.48f;
+    constexpr float kOuterWallR = 1.82f;
+    constexpr float kInnerWallR = kFountainPoolRadius;
+
+    glPushMatrix();
+    glTranslatef(kFountainX, kPlazaY, kFountainZ);
+
+    // 1. Outer stepped octagonal/hexadecagonal plinth base (r = 1.95 m, y = 0 .. 0.14 m)
+    setColor(kConcreteMid);
+    shapes::cylinder(kFountainOuterRadius, kBaseStepH, kSlices, true);
+
+    // 2. Dark tiled recessed basin floor (y = 0.14 .. 0.18 m)
+    setColor({0.16f, 0.28f, 0.38f});
+    glPushMatrix();
+    glTranslatef(0.0f, kBaseStepH, 0.0f);
+    shapes::cylinder(kInnerWallR + 0.02f, 0.04f, kSlices, true);
+    glPopMatrix();
+
+    // 3. Closed annular basin curb wall (outer face, top coping rim, inner pool wall)
+    glBegin(GL_QUADS);
+    for (int i = 0; i < kSlices; ++i) {
+        const float a0 = kTwoPi * static_cast<float>(i) / static_cast<float>(kSlices);
+        const float a1 = kTwoPi * static_cast<float>(i + 1) / static_cast<float>(kSlices);
+        const float c0 = std::cos(a0);
+        const float s0 = std::sin(a0);
+        const float c1 = std::cos(a1);
+        const float s1 = std::sin(a1);
+        const float nx = std::cos(0.5f * (a0 + a1));
+        const float nz = std::sin(0.5f * (a0 + a1));
+
+        // Outer basin wall (CCW outward)
+        setColor(kConcreteLight);
+        glNormal3f(nx, 0.0f, nz);
+        glVertex3f(kOuterWallR * c0, kBaseStepH, kOuterWallR * s0);
+        glVertex3f(kOuterWallR * c1, kBaseStepH, kOuterWallR * s1);
+        glVertex3f(kOuterWallR * c1, kWallTopY, kOuterWallR * s1);
+        glVertex3f(kOuterWallR * c0, kWallTopY, kOuterWallR * s0);
+
+        // Top stone coping rim (normal +Y)
+        glNormal3f(0.0f, 1.0f, 0.0f);
+        glVertex3f(kOuterWallR * c0, kWallTopY, kOuterWallR * s0);
+        glVertex3f(kOuterWallR * c1, kWallTopY, kOuterWallR * s1);
+        glVertex3f(kInnerWallR * c1, kWallTopY, kInnerWallR * s1);
+        glVertex3f(kInnerWallR * c0, kWallTopY, kInnerWallR * s0);
+
+        // Inner pool wall (CCW inward)
+        setColor(kConcreteMid);
+        glNormal3f(-nx, 0.0f, -nz);
+        glVertex3f(kInnerWallR * c1, kBaseStepH, kInnerWallR * s1);
+        glVertex3f(kInnerWallR * c0, kBaseStepH, kInnerWallR * s0);
+        glVertex3f(kInnerWallR * c0, kWallTopY, kInnerWallR * s0);
+        glVertex3f(kInnerWallR * c1, kWallTopY, kInnerWallR * s1);
+    }
+    glEnd();
+
+    // 4. Transit blue trim band around outer basin coping
+    setColor(kTransitBlue);
+    glPushMatrix();
+    glTranslatef(0.0f, kWallTopY - 0.07f, 0.0f);
+    shapes::cylinder(kOuterWallR + 0.025f, 0.06f, kSlices, true);
+    glPopMatrix();
+
+    // 5. Central multi-tier fountain pedestal, upper catch bowl, and spray nozzle
+    setColor(kConcreteMid);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.18f, 0.0f);
+    shapes::cylinder(0.46f, 0.28f, 12, true);
+    glPopMatrix();
+
+    setColor(kConcreteLight);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.46f, 0.0f);
+    shapes::cylinder(0.24f, 0.52f, 12, true);
+    glPopMatrix();
+
+    // Upper catch-basin bowl + transit accent ring
+    setColor(kConcreteLight);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.98f, 0.0f);
+    shapes::cylinder(0.62f, 0.14f, 14, true);
+    glPopMatrix();
+
+    setColor(kTransitBlue);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.07f, 0.0f);
+    shapes::cylinder(0.645f, 0.05f, 14, true);
+    glPopMatrix();
+
+    // Upper finial & brass/orange spray nozzle tip at y_local = 1.48 m (kFountainNozzleLocalY)
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.12f, 0.0f);
+    shapes::cylinder(0.14f, 0.24f, 10, true);
+    glPopMatrix();
+
+    setColor(kTransitOrange);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.36f, 0.0f);
+    shapes::cylinder(0.085f, kFountainNozzleLocalY - 1.36f, 10, true);
+    glPopMatrix();
+
+    // 6. Translucent shallow water pool discs (lower basin + upper catch bowl)
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glColor4f(0.32f, 0.74f, 0.94f, 0.54f);
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int i = 0; i < kSlices; ++i) {
+        const float a0 = kTwoPi * static_cast<float>(i) / static_cast<float>(kSlices);
+        const float a1 = kTwoPi * static_cast<float>(i + 1) / static_cast<float>(kSlices);
+        const float c0 = std::cos(a0);
+        const float s0 = std::sin(a0);
+        const float c1 = std::cos(a1);
+        const float s1 = std::sin(a1);
+
+        // Lower basin water surface (y = kFountainWaterLocalY = 0.42 m, CCW normal +Y)
+        glVertex3f(0.0f, kFountainWaterLocalY, 0.0f);
+        glVertex3f(kInnerWallR * c1, kFountainWaterLocalY, kInnerWallR * s1);
+        glVertex3f(kInnerWallR * c0, kFountainWaterLocalY, kInnerWallR * s0);
+
+        // Upper bowl water surface (y = 1.125 m)
+        glVertex3f(0.0f, 1.125f, 0.0f);
+        glVertex3f(0.58f * c1, 1.125f, 0.58f * s1);
+        glVertex3f(0.58f * c0, 1.125f, 0.58f * s0);
+    }
+    glEnd();
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+
+    glPopMatrix();
 }
 
 }  // namespace team18

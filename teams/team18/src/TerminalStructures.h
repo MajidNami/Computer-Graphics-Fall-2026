@@ -41,4 +41,7 @@ void drawBusLaneBoomBarrier(float barrierAngleDeg = 35.0f);
 // Roadside "BUS ENTRY" and "BUS EXIT" signs flanking the gate vehicle throat.
 void drawVehicleAccessSigns(const InteriorTextures& textures);
 
+// Multi-tier decorative water fountain on the East Arrival Plaza (basin + central nozzle).
+void drawDecorativeFountain();
+
 }  // namespace team18

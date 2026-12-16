@@ -49,6 +49,14 @@ constexpr float kLandmarkZ = 32.5f;
 constexpr float kBarrierX = 26.2f;
 constexpr float kBarrierZ = 14.0f;
 
+// Decorative plaza fountain (East Arrival Plaza, clear of Central Walkway & Waiting Pavilion).
+constexpr float kFountainX = 8.8f;
+constexpr float kFountainZ = 29.8f;
+constexpr float kFountainOuterRadius = 1.95f;
+constexpr float kFountainPoolRadius = 1.56f;
+constexpr float kFountainWaterLocalY = 0.42f;
+constexpr float kFountainNozzleLocalY = 1.48f;
+
 // Gate vehicle access & collector road geometry (metres, plot-local).
 constexpr float kGateRoadHalfW = 3.90f;
 constexpr float kGateSidewalkOuterX = 5.25f;
@@ -115,9 +123,6 @@ constexpr float kVendingZ = -0.20f;
 constexpr float kDepartBoardX = 5.10f;
 constexpr float kDepartBoardY = 1.45f;
 constexpr float kDepartBoardZ = -7.38f;
-
-constexpr float kConveyorX = -6.50f;
-constexpr float kConveyorZ = -5.40f;
 
 struct InteriorLightPlacement {
     float x;

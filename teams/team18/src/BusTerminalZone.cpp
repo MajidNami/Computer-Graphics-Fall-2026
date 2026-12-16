@@ -38,6 +38,7 @@ public:
         drawWaitingPavilion();
         drawTerminalSignPylon();
         drawVehicleAccessSigns(interiorTextures_);
+        drawDecorativeFountain();
         drawAllReusableAssets(false);
         glEndList();
 
@@ -97,6 +98,10 @@ public:
         ctx.addCollider({kLandmarkX - 1.6f, 0.0f, kLandmarkZ - 0.9f},
                         {kLandmarkX + 1.6f, 6.5f, kLandmarkZ + 0.9f});
 
+        // East Arrival Plaza Decorative Fountain
+        ctx.addCollider({kFountainX - kFountainOuterRadius, 0.0f, kFountainZ - kFountainOuterRadius},
+                        {kFountainX + kFountainOuterRadius, 2.2f, kFountainZ + kFountainOuterRadius});
+
         // Roadside BUS ENTRY and BUS EXIT sign posts flanking the gate throat
         ctx.addCollider({kEntrySignX - 0.25f, 0.0f, kEntrySignZ - 0.25f},
                         {kEntrySignX + 0.25f, 3.0f, kEntrySignZ + 0.25f});
@@ -147,7 +152,7 @@ public:
                      {bus1.door.currentValue, bus1.ramp.currentValue, bus1.rampTiltDeg,
                       bus1.steeringWheelDeg, 0.0f, 0.0f});
 
-        // Moving Bus 2 following the 4-segment C1 cubic Bezier route
+        // Moving Bus 2 following the 12-segment C1 cubic Bezier route
         const BusDoorRampState& bus2 = anim_.buses[1];
         BusPlacement movingBus = kStaticBuses[1];
         movingBus.x = anim_.busPos.x;
@@ -165,6 +170,7 @@ public:
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
                                   ctx.frame().daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
                                   anim_.conveyorRollerDeg);
+        drawFountainParticles(anim_);
     }
 
     void reset() override {
