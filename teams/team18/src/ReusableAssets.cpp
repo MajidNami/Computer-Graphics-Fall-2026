@@ -18,16 +18,7 @@ void drawBoxAt(float x, float yBase, float z, float w, float h, float d) {
     glPopMatrix();
 }
 
-void drawBusWheelAssembly(float x, float y, float z, bool leftSide, float steerDeg, float wheelSpinDeg) {
-    // Hierarchy: Bus Root -> [Front Steering Pivot Ry(steerDeg)] -> Wheel Spin Rx(wheelSpinDeg) -> Tire/Rim/Hub
-    glPushMatrix();
-    glTranslatef(x, y, z);
-    if (steerDeg != 0.0f) {
-        glRotatef(steerDeg, 0.0f, 1.0f, 0.0f);  // steering kingpin yaw around +Y
-    }
-    glRotatef(wheelSpinDeg, 1.0f, 0.0f, 0.0f);  // rolling spin around local +X wheel axle
-    glRotatef(leftSide ? -90.0f : 90.0f, 0.0f, 1.0f, 0.0f);
-
+void drawBusWheelGeometry() {
     // Tire (torus in XZ plane rotated into YZ plane)
     glPushMatrix();
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
@@ -48,11 +39,29 @@ void drawBusWheelAssembly(float x, float y, float z, bool leftSide, float steerD
     drawBoxAt(0.0f, 0.012f, 0.0f, 0.42f, 0.025f, 0.045f);
     drawBoxAt(0.0f, 0.012f, 0.0f, 0.045f, 0.025f, 0.42f);
     glPopMatrix();
+}
+
+void drawBusWheelAssembly(float x, float y, float z, bool leftSide, float steerDeg, float wheelSpinDeg,
+                          const BusDisplayLists* lists) {
+    // Hierarchy: Bus Root -> [Front Steering Pivot Ry(steerDeg)] -> Wheel Spin Rx(wheelSpinDeg) -> Tire/Rim/Hub
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    if (steerDeg != 0.0f) {
+        glRotatef(steerDeg, 0.0f, 1.0f, 0.0f);  // steering kingpin yaw around +Y
+    }
+    glRotatef(wheelSpinDeg, 1.0f, 0.0f, 0.0f);  // rolling spin around local +X wheel axle
+    glRotatef(leftSide ? -90.0f : 90.0f, 0.0f, 1.0f, 0.0f);
+
+    if (lists && lists->wheelAssembly != 0) {
+        glCallList(lists->wheelAssembly);
+    } else {
+        drawBusWheelGeometry();
+    }
 
     glPopMatrix();
 }
 
-void drawBusPassengerDoorLeaf(const Rgb& stripeColor) {
+void drawBusDoorFrameGeometry() {
     // Defined in Passenger Door Hinge local space:
     // hinge axis at (0, y, 0), closed door blade spans z in [-1.15, 0.0], y in [0.0, 2.08].
     setColor(kSteelDark);
@@ -66,11 +75,14 @@ void drawBusPassengerDoorLeaf(const Rgb& stripeColor) {
     drawBoxAt(0.0f, 2.00f, -0.575f, 0.07f, 0.08f, 1.15f);    // top rail
     drawBoxAt(0.0f, 0.08f, -1.11f, 0.07f, 1.92f, 0.08f);     // latch stile
     drawBoxAt(0.0f, 0.80f, -0.575f, 0.07f, 0.08f, 1.07f);    // mid transom bar
+}
 
-    // Lower painted door skirt matching bus livery
-    setColor(stripeColor);
+void drawBusDoorSkirtGeometry() {
+    // Lower painted door skirt matching caller's bus livery color
     drawBoxAt(0.0f, 0.08f, -0.555f, 0.055f, 0.72f, 1.03f);
+}
 
+void drawBusDoorGlassGeometry() {
     // Upper door window glass (translucent like the windshield and cab window)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -79,6 +91,27 @@ void drawBusPassengerDoorLeaf(const Rgb& stripeColor) {
     drawBoxAt(0.0f, 0.88f, -0.555f, 0.045f, 1.12f, 1.03f);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
+}
+
+void drawBusPassengerDoorLeaf(const Rgb& stripeColor, const BusDisplayLists* lists) {
+    if (lists && lists->doorFrame != 0) {
+        glCallList(lists->doorFrame);
+    } else {
+        drawBusDoorFrameGeometry();
+    }
+
+    setColor(stripeColor);
+    if (lists && lists->doorSkirt != 0) {
+        glCallList(lists->doorSkirt);
+    } else {
+        drawBusDoorSkirtGeometry();
+    }
+
+    if (lists && lists->doorGlass != 0) {
+        glCallList(lists->doorGlass);
+    } else {
+        drawBusDoorGlassGeometry();
+    }
 }
 
 void drawBoardingRampThreshold() {
@@ -130,7 +163,7 @@ void drawBusSteeringWheel() {
     }
 }
 
-void drawBusDriverCockpit(float steeringWheelDeg) {
+void drawBusDriverCockpitStatic() {
     // Placed in Bus Root space on the +X (left-hand driver) side of the hollowed front cab
     // (floor y = 1.30, z in [3.65, 5.45]).
     // 1. Cockpit rubber floor mat
@@ -171,24 +204,122 @@ void drawBusDriverCockpit(float steeringWheelDeg) {
     drawBoxAt(0.0f, 0.58f, 0.0f, 0.24f, 0.16f, 0.08f);     // headrest
     glPopMatrix();
 
-    // 4. Hierarchical Steering Column -> Steering Wheel Pivot
-    //    Level 2 (under Bus Root): T(0.72, 1.80, 4.94) * Rx(-38 deg) tilts column toward driver.
-    //    Level 3 (Steering Wheel Pivot): T(0.0, 0.40, 0.0) * Ry(steeringWheelDeg) rotates
-    //    the steering wheel around the column's local +Y shaft axis for Stage 2 steering.
+    // 4. Static steering column shaft (animated wheel attaches at tip)
     glPushMatrix();
     glTranslatef(0.72f, 1.80f, 4.94f);
     glRotatef(-38.0f, 1.0f, 0.0f, 0.0f);
-
     setColor(kSteelDark);
-    shapes::cylinder(0.028f, 0.40f, 10, true);             // steering column shaft
+    shapes::cylinder(0.028f, 0.40f, 10, true);
+    glPopMatrix();
+}
 
+void drawBusSkirtGeometry() {
+    // 1. Lower chassis skirt (y = 0.35 .. 1.30), inherits caller stripeColor
+    drawBoxAt(0.0f, 0.35f, 0.0f, 2.76f, 0.95f, 10.9f);
+}
+
+void drawBusBodyPanelsGeometry() {
+    // 2. Rear passenger cabin (z in [-5.475, +3.65]) + hollowed front cab frame (z in [3.65, +5.475])
+    // Inherits caller bodyColor.
+    drawBoxAt(0.0f, 1.30f, -0.9125f, 2.78f, 1.75f, 9.125f);  // rear passenger cabin
+    drawBoxAt(0.0f, 2.88f, 4.5625f, 2.78f, 0.17f, 1.825f);   // cockpit roof slab
+    drawBoxAt(0.0f, 1.30f, 5.415f, 2.78f, 0.16f, 0.12f);     // front lower cowl
+    drawBoxAt(0.0f, 2.75f, 5.415f, 2.78f, 0.13f, 0.12f);     // front windshield header
+    drawBoxAt(1.34f, 1.30f, 4.56f, 0.10f, 0.25f, 1.66f);     // driver-side (+x) window sill
+    drawBoxAt(1.34f, 2.60f, 4.56f, 0.10f, 0.28f, 1.66f);     // driver-side (+x) upper header
+    drawBoxAt(-1.34f, 1.30f, 3.825f, 0.10f, 1.58f, 0.35f);   // curb-side (-x) solid cab panel behind door
+    drawBoxAt(-1.34f, 2.54f, 4.56f, 0.10f, 0.34f, 1.66f);    // curb-side (-x) doorway header
+    drawBoxAt(-1.34f, 1.30f, 5.26f, 0.10f, 1.24f, 0.22f);    // curb-side (-x) front corner pillar
+    drawBoxAt(1.33f, 1.30f, 3.71f, 0.12f, 1.58f, 0.14f);     // driver-side (+x) cab B-pillar
+}
+
+void drawBusStaticNeutralGeometry() {
+    setColor(kSteelDark);
+    for (const float sx : {-1.32f, 1.32f}) {
+        drawBoxAt(sx, 1.46f, 5.405f, 0.14f, 1.29f, 0.14f);   // front A-pillars
+    }
+    drawBoxAt(0.0f, 1.30f, 3.66f, 2.58f, 1.58f, 0.06f);      // interior bulkhead behind driver
+
+    // 3. Roof crown cap
+    setColor(kConcreteLight);
+    drawBoxAt(0.0f, 3.05f, 0.0f, 2.55f, 0.14f, 10.4f);
+
+    // 4 & 5. Two roof HVAC pods
+    setColor(kConcreteMid);
+    drawBoxAt(0.0f, 3.19f, -1.8f, 1.40f, 0.24f, 2.1f);
+    drawBoxAt(0.0f, 3.19f, 2.0f, 1.40f, 0.24f, 2.1f);
+
+    // 6 & 7. Front and rear bumpers
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.32f, 5.52f, 2.76f, 0.32f, 0.22f);
+    drawBoxAt(0.0f, 0.32f, -5.52f, 2.76f, 0.32f, 0.22f);
+
+    // 8. Rear window + 9..18. Side window bays on the rear passenger cabin (z <= 3.575)
+    setColor(kGlassTint);
+    drawBoxAt(0.0f, 1.65f, -5.49f, 2.30f, 0.95f, 0.06f);
+    for (int i = 0; i < 5; ++i) {
+        const float wz = -3.6f + 1.8f * static_cast<float>(i);
+        const float d = (i < 4) ? 1.45f : 0.85f;
+        const float zPos = (i < 4) ? wz : 3.15f;
+        drawBoxAt(1.40f, 1.55f, zPos, 0.04f, 1.05f, d);
+        drawBoxAt(-1.40f, 1.55f, zPos, 0.04f, 1.05f, d);
+    }
+
+    // Curbside passenger doorway frame & lower stepwell backing (z in [3.93, 5.21], x = -1.40)
+    setColor(kSteelDark);
+    drawBoxAt(-1.38f, 0.42f, 4.56f, 0.04f, 0.88f, 1.20f);   // lower stepwell riser (keeps upper cab open)
+    drawBoxAt(-1.395f, 0.40f, 4.57f, 0.07f, 0.06f, 1.28f);  // doorway bottom sill
+    drawBoxAt(-1.395f, 2.54f, 4.57f, 0.07f, 0.08f, 1.28f);  // doorway top lintel
+    drawBoxAt(-1.395f, 0.46f, 3.97f, 0.07f, 2.08f, 0.08f);  // doorway rear jamb
+    drawBoxAt(-1.395f, 0.46f, 5.18f, 0.07f, 2.08f, 0.06f);  // doorway front jamb
+
+    // Static driver cockpit assembly (floor, dash, farebox, seat, column shaft)
+    drawBusDriverCockpitStatic();
+
+    // 19 & 20. Front headlights (non-uniform scale on spheres)
+    setColor(kLampGlow);
+    for (const float hx : {-0.98f, 0.98f}) {
+        glPushMatrix();
+        glTranslatef(hx, 0.80f, 5.49f);
+        glScalef(0.22f, 0.14f, 0.08f);
+        shapes::sphere(1.0f, 8, 6);
+        glPopMatrix();
+    }
+
+    // 21 & 22. Rear taillights
+    setColor({0.88f, 0.18f, 0.16f});
+    for (const float tx : {-0.98f, 0.98f}) {
+        drawBoxAt(tx, 0.72f, -5.50f, 0.36f, 0.22f, 0.06f);
+    }
+
+    // 23. Front axle tie beam connecting steering knuckles
+    setColor(kSteelDark);
     glPushMatrix();
-    glTranslatef(0.0f, 0.40f, 0.0f);
-    glRotatef(steeringWheelDeg, 0.0f, 1.0f, 0.0f);         // independent wheel spin pivot
-    drawBusSteeringWheel();
+    glTranslatef(-1.14f, 0.50f, 3.4f);
+    glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
+    shapes::cylinder(0.045f, 2.28f, 8, true);
     glPopMatrix();
+}
 
-    glPopMatrix();
+void drawBusStaticGlassGeometry() {
+    // Translucent front panoramic windshield & driver-side cab glass (drawn after opaque cockpit)
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.28f);
+    drawBoxAt(0.0f, 1.46f, 5.44f, 2.50f, 1.29f, 0.04f);    // front panoramic windshield
+    drawBoxAt(1.36f, 1.55f, 4.56f, 0.04f, 1.05f, 1.56f);   // driver-side (+x) cab window
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
+template <typename Fn>
+GLuint compileList(Fn&& fn) {
+    const GLuint id = glGenLists(1);
+    glNewList(id, GL_COMPILE);
+    fn();
+    glEndList();
+    return id;
 }
 
 }  // namespace
@@ -324,110 +455,77 @@ void drawWaitingBenchUnit() {
     drawBoxAt(0.0f, 0.48f, -0.02f, 0.06f, 0.22f, 0.48f);
 }
 
-void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim) {
+BusDisplayLists buildBusDisplayLists() {
+    BusDisplayLists lists;
+    lists.staticSkirt = compileList(drawBusSkirtGeometry);
+    lists.staticBody = compileList(drawBusBodyPanelsGeometry);
+    lists.staticNeutral = compileList(drawBusStaticNeutralGeometry);
+    lists.staticGlass = compileList(drawBusStaticGlassGeometry);
+    lists.wheelAssembly = compileList(drawBusWheelGeometry);
+    lists.steeringWheel = compileList(drawBusSteeringWheel);
+    lists.doorFrame = compileList(drawBusDoorFrameGeometry);
+    lists.doorSkirt = compileList(drawBusDoorSkirtGeometry);
+    lists.doorGlass = compileList(drawBusDoorGlassGeometry);
+    lists.rampThreshold = compileList(drawBoardingRampThreshold);
+    lists.rampLeaf = compileList(drawTelescopicBoardingRampLeaf);
+    return lists;
+}
+
+void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim, const BusDisplayLists* lists) {
     // Level 1 (Root): Bus Root Transform = T(spec.x, spec.y, spec.z) * Ry(spec.yawDeg).
     // Local +Z is forward (windshield/headlights), +Y is up, -X is curbside (passenger side).
     glPushMatrix();
     glTranslatef(spec.x, spec.y, spec.z);
     glRotatef(spec.yawDeg, 0.0f, 1.0f, 0.0f);
 
-    // 1. Lower chassis skirt (y = 0.35 .. 1.30)
+    // 1 & 2. Livery-colored skirt and body shell + shared static neutral chassis/cockpit/lights/axle
     setColor(spec.stripeColor);
-    drawBoxAt(0.0f, 0.35f, 0.0f, 2.76f, 0.95f, 10.9f);
+    if (lists && lists->staticSkirt != 0) {
+        glCallList(lists->staticSkirt);
+    } else {
+        drawBusSkirtGeometry();
+    }
 
-    // 2. Rear passenger cabin (z in [-5.475, +3.65]) + hollowed front cab frame (z in [3.65, +5.475])
-    //    Keeping the front cab open allows the driver's area to be seen through translucent glass.
     setColor(spec.bodyColor);
-    drawBoxAt(0.0f, 1.30f, -0.9125f, 2.78f, 1.75f, 9.125f);  // rear passenger cabin
-    drawBoxAt(0.0f, 2.88f, 4.5625f, 2.78f, 0.17f, 1.825f);   // cockpit roof slab
-    drawBoxAt(0.0f, 1.30f, 5.415f, 2.78f, 0.16f, 0.12f);     // front lower cowl
-    drawBoxAt(0.0f, 2.75f, 5.415f, 2.78f, 0.13f, 0.12f);     // front windshield header
-    drawBoxAt(1.34f, 1.30f, 4.56f, 0.10f, 0.25f, 1.66f);     // driver-side (+x) window sill
-    drawBoxAt(1.34f, 2.60f, 4.56f, 0.10f, 0.28f, 1.66f);     // driver-side (+x) upper header
-    drawBoxAt(-1.34f, 1.30f, 3.825f, 0.10f, 1.58f, 0.35f);    // curb-side (-x) solid cab panel behind door
-    drawBoxAt(-1.34f, 2.54f, 4.56f, 0.10f, 0.34f, 1.66f);    // curb-side (-x) doorway header
-    drawBoxAt(-1.34f, 1.30f, 5.26f, 0.10f, 1.24f, 0.22f);    // curb-side (-x) front corner pillar
-    drawBoxAt(1.33f, 1.30f, 3.71f, 0.12f, 1.58f, 0.14f);     // driver-side (+x) cab B-pillar
-    setColor(kSteelDark);
-    for (const float sx : {-1.32f, 1.32f}) {
-        drawBoxAt(sx, 1.46f, 5.405f, 0.14f, 1.29f, 0.14f);   // front A-pillars
-    }
-    drawBoxAt(0.0f, 1.30f, 3.66f, 2.58f, 1.58f, 0.06f);      // interior bulkhead behind driver
-
-    // 3. Roof crown cap
-    setColor(kConcreteLight);
-    drawBoxAt(0.0f, 3.05f, 0.0f, 2.55f, 0.14f, 10.4f);
-
-    // 4 & 5. Two roof HVAC pods
-    setColor(kConcreteMid);
-    drawBoxAt(0.0f, 3.19f, -1.8f, 1.40f, 0.24f, 2.1f);
-    drawBoxAt(0.0f, 3.19f, 2.0f, 1.40f, 0.24f, 2.1f);
-
-    // 6 & 7. Front and rear bumpers
-    setColor(kSteelDark);
-    drawBoxAt(0.0f, 0.32f, 5.52f, 2.76f, 0.32f, 0.22f);
-    drawBoxAt(0.0f, 0.32f, -5.52f, 2.76f, 0.32f, 0.22f);
-
-    // 8. Rear window + 9..18. Side window bays on the rear passenger cabin (z <= 3.575)
-    setColor(kGlassTint);
-    drawBoxAt(0.0f, 1.65f, -5.49f, 2.30f, 0.95f, 0.06f);
-    for (int i = 0; i < 5; ++i) {
-        const float wz = -3.6f + 1.8f * static_cast<float>(i);
-        const float d = (i < 4) ? 1.45f : 0.85f;
-        const float zPos = (i < 4) ? wz : 3.15f;
-        drawBoxAt(1.40f, 1.55f, zPos, 0.04f, 1.05f, d);
-        drawBoxAt(-1.40f, 1.55f, zPos, 0.04f, 1.05f, d);
+    if (lists && lists->staticBody != 0) {
+        glCallList(lists->staticBody);
+    } else {
+        drawBusBodyPanelsGeometry();
     }
 
-    // Curbside passenger doorway frame & lower stepwell backing (z in [3.93, 5.21], x = -1.40)
-    setColor(kSteelDark);
-    drawBoxAt(-1.38f, 0.42f, 4.56f, 0.04f, 0.88f, 1.20f);   // lower stepwell riser (keeps upper cab open)
-    drawBoxAt(-1.395f, 0.40f, 4.57f, 0.07f, 0.06f, 1.28f);  // doorway bottom sill
-    drawBoxAt(-1.395f, 2.54f, 4.57f, 0.07f, 0.08f, 1.28f);  // doorway top lintel
-    drawBoxAt(-1.395f, 0.46f, 3.97f, 0.07f, 2.08f, 0.08f);  // doorway rear jamb
-    drawBoxAt(-1.395f, 0.46f, 5.18f, 0.07f, 2.08f, 0.06f);  // doorway front jamb
-
-    // Driver's interior (dashboard, seat, steering column, and pivotable steering wheel)
-    drawBusDriverCockpit(doorAnim.steeringWheelDeg);
-
-    // 19 & 20. Front headlights (non-uniform scale on spheres)
-    setColor(kLampGlow);
-    for (const float hx : {-0.98f, 0.98f}) {
-        glPushMatrix();
-        glTranslatef(hx, 0.80f, 5.49f);
-        glScalef(0.22f, 0.14f, 0.08f);
-        shapes::sphere(1.0f, 8, 6);
-        glPopMatrix();
+    if (lists && lists->staticNeutral != 0) {
+        glCallList(lists->staticNeutral);
+    } else {
+        drawBusStaticNeutralGeometry();
     }
 
-    // 21 & 22. Rear taillights
-    setColor({0.88f, 0.18f, 0.16f});
-    for (const float tx : {-0.98f, 0.98f}) {
-        drawBoxAt(tx, 0.72f, -5.50f, 0.36f, 0.22f, 0.06f);
-    }
-
-    // 23..26. Front steering axle assembly + four wheel assemblies (hierarchical sub-assemblies)
-    setColor(kSteelDark);
+    // Dynamic Steering Wheel Pivot attached at top of tilted steering column:
+    //   Level 2: T(0.72, 1.80, 4.94) * Rx(-38 deg)
+    //   Level 3: T(0.0, 0.40, 0.0) * Ry(steeringWheelDeg)
     glPushMatrix();
-    glTranslatef(-1.14f, 0.50f, 3.4f);
-    glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
-    shapes::cylinder(0.045f, 2.28f, 8, true);  // front axle tie beam connecting steering knuckles
+    glTranslatef(0.72f, 1.80f, 4.94f);
+    glRotatef(-38.0f, 1.0f, 0.0f, 0.0f);
+    glTranslatef(0.0f, 0.40f, 0.0f);
+    glRotatef(doorAnim.steeringWheelDeg, 0.0f, 1.0f, 0.0f);
+    if (lists && lists->steeringWheel != 0) {
+        glCallList(lists->steeringWheel);
+    } else {
+        drawBusSteeringWheel();
+    }
     glPopMatrix();
 
-    drawBusWheelAssembly(-1.32f, 0.50f, 3.4f, true, doorAnim.frontSteerDeg, doorAnim.wheelSpinDeg);
-    drawBusWheelAssembly(1.32f, 0.50f, 3.4f, false, doorAnim.frontSteerDeg, doorAnim.wheelSpinDeg);
-    drawBusWheelAssembly(-1.32f, 0.50f, -3.3f, true, 0.0f, doorAnim.wheelSpinDeg);
-    drawBusWheelAssembly(1.32f, 0.50f, -3.3f, false, 0.0f, doorAnim.wheelSpinDeg);
+    // 24..27. Four wheel assemblies (hierarchical steering + rolling spin sub-assemblies)
+    drawBusWheelAssembly(-1.32f, 0.50f, 3.4f, true, doorAnim.frontSteerDeg, doorAnim.wheelSpinDeg, lists);
+    drawBusWheelAssembly(1.32f, 0.50f, 3.4f, false, doorAnim.frontSteerDeg, doorAnim.wheelSpinDeg, lists);
+    drawBusWheelAssembly(-1.32f, 0.50f, -3.3f, true, 0.0f, doorAnim.wheelSpinDeg, lists);
+    drawBusWheelAssembly(1.32f, 0.50f, -3.3f, false, 0.0f, doorAnim.wheelSpinDeg, lists);
 
     // Translucent front panoramic windshield & driver-side cab glass (drawn after opaque cockpit)
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-    glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.28f);
-    drawBoxAt(0.0f, 1.46f, 5.44f, 2.50f, 1.29f, 0.04f);    // front panoramic windshield
-    drawBoxAt(1.36f, 1.55f, 4.56f, 0.04f, 1.05f, 1.56f);   // driver-side (+x) cab window
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
+    if (lists && lists->staticGlass != 0) {
+        glCallList(lists->staticGlass);
+    } else {
+        drawBusStaticGlassGeometry();
+    }
 
     // -----------------------------------------------------------------------
     // 4-Level Moving Hierarchical Passenger Door & Telescopic Boarding Ramp:
@@ -435,18 +533,17 @@ void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim) {
     //   Level 2: Passenger Door Hinge    [T(-1.40, 0.46, 5.15) * Ry(doorAngleDeg)]
     //   Level 3: Door Leaf + Ramp Pivot  [T(0.59, rampY, rampZ) * Rx(-rampTiltDeg)]
     //   Level 4: Boarding Ramp Geometry
-    //
-    // Retracted (progress == 0): stowed cleanly underneath the threshold
-    // (rampY = -0.052, rampZ = -0.02 -> outer edge flush at -1.06).
-    // Extended (progress == 1): slides outward to meet the threshold outer edge
-    // (rampZ = -1.058) and seats flush with the threshold top surface (rampY = 0.0).
     // -----------------------------------------------------------------------
     glPushMatrix();
     glTranslatef(-1.40f, 0.46f, 5.15f);
     glRotatef(doorAnim.doorAngleDeg, 0.0f, 1.0f, 0.0f);
 
-    drawBusPassengerDoorLeaf(spec.stripeColor);
-    drawBoardingRampThreshold();
+    drawBusPassengerDoorLeaf(spec.stripeColor, lists);
+    if (lists && lists->rampThreshold != 0) {
+        glCallList(lists->rampThreshold);
+    } else {
+        drawBoardingRampThreshold();
+    }
 
     // Level 3 -> Level 4: Telescopic Boarding Ramp extending along hinge -Z (outward -X when open).
     const float rampProgress =
@@ -459,7 +556,11 @@ void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim) {
     glPushMatrix();
     glTranslatef(0.59f, rampY, rampZ);
     glRotatef(-doorAnim.rampTiltDeg, 1.0f, 0.0f, 0.0f);
-    drawTelescopicBoardingRampLeaf();
+    if (lists && lists->rampLeaf != 0) {
+        glCallList(lists->rampLeaf);
+    } else {
+        drawTelescopicBoardingRampLeaf();
+    }
     glPopMatrix();
 
     glPopMatrix();  // end Passenger Door Hinge

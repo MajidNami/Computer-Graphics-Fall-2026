@@ -800,6 +800,25 @@ void drawLuggagePiece(int variant) {
     }
 }
 
+void drawConveyorRollerGeometry() {
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    glTranslatef(0.0f, -0.41f, 0.0f);
+    shapes::cylinder(kConveyorRollerRadiusM, 0.82f, 10, true);
+}
+
+void drawConveyorSlatGeometry() {
+    drawBoxAt(0.0f, 0.0f, 0.0f, 0.04f, 0.012f, 0.80f);
+}
+
+template <typename Fn>
+GLuint compileList(Fn&& fn) {
+    const GLuint id = glGenLists(1);
+    glNewList(id, GL_COMPILE);
+    fn();
+    glEndList();
+    return id;
+}
+
 }  // namespace
 
 InteriorTextures createInteriorTextures(Context& ctx) {
@@ -1006,7 +1025,17 @@ void drawTerminalInterior(const InteriorTextures& textures) {
     drawBaggageConveyorFrame();
 }
 
-void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
+InteriorDynamicLists buildInteriorDynamicLists() {
+    InteriorDynamicLists lists;
+    lists.conveyorRoller = compileList(drawConveyorRollerGeometry);
+    lists.conveyorSlat = compileList(drawConveyorSlatGeometry);
+    for (int k = 0; k < 4; ++k) {
+        lists.luggage[k] = compileList([k]() { drawLuggagePiece(k); });
+    }
+    return lists;
+}
+
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg, const InteriorDynamicLists* lists) {
     constexpr float kZ = -5.40f;
     constexpr float kBeltTopY = kInteriorFloorY + 0.435f;
     constexpr int kBeltSlats = 18;
@@ -1018,9 +1047,11 @@ void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
         glPushMatrix();
         glTranslatef(rx, kInteriorFloorY + 0.36f, kZ);
         glRotatef(rollerAngleDeg, 0.0f, 0.0f, 1.0f);
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-        glTranslatef(0.0f, -0.41f, 0.0f);
-        shapes::cylinder(kConveyorRollerRadiusM, 0.82f, 10, true);
+        if (lists && lists->conveyorRoller != 0) {
+            glCallList(lists->conveyorRoller);
+        } else {
+            drawConveyorRollerGeometry();
+        }
         glPopMatrix();
     }
 
@@ -1030,7 +1061,14 @@ void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
         const float x = kConveyorBeltStartX +
                         std::fmod(beltOffsetM + slatSpacing * static_cast<float>(i), kConveyorBeltLengthM);
         setColor(i % 3 == 0 ? kTransitOrange : kSteelDark);
-        drawBoxAt(x, kBeltTopY, kZ, 0.04f, 0.012f, 0.80f);
+        if (lists && lists->conveyorSlat != 0) {
+            glPushMatrix();
+            glTranslatef(x, kBeltTopY, kZ);
+            glCallList(lists->conveyorSlat);
+            glPopMatrix();
+        } else {
+            drawBoxAt(x, kBeltTopY, kZ, 0.04f, 0.012f, 0.80f);
+        }
     }
 
     // 3. Synchronized luggage pieces riding on the moving belt
@@ -1054,7 +1092,11 @@ void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
         glTranslatef(worldX, kBeltTopY + 0.012f, kZ);
         glRotatef((k % 2 == 0) ? 5.0f : -6.0f, 0.0f, 1.0f, 0.0f);
         glScalef(shroudScale, shroudScale, shroudScale);
-        drawLuggagePiece(k);
+        if (lists && lists->luggage[k] != 0) {
+            glCallList(lists->luggage[k]);
+        } else {
+            drawLuggagePiece(k);
+        }
         glPopMatrix();
     }
 }

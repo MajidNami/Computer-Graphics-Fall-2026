@@ -67,21 +67,72 @@ void drawRoadSignPost(float x, float z, float yawDeg, GLuint texId, const Rgb& a
     glPopMatrix();
 }
 
-// Draws a single sliding glass door leaf preserving the Phase 1 steel frame, orange push bar,
-// and translucent glazing appearance, translated symmetrically along its +/-X track at doorZ.
-void drawSlidingDoorLeaf(float centerX, float doorZ, bool glassPass) {
+void drawSlidingDoorOpaqueGeometry() {
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.04f, 0.0f, 2.28f, 0.08f, 0.08f);
+    drawBoxAt(0.0f, 2.72f, 0.0f, 2.28f, 0.08f, 0.08f);
+    drawBoxAt(-1.10f, 0.04f, 0.0f, 0.08f, 2.76f, 0.08f);
+    drawBoxAt(1.10f, 0.04f, 0.0f, 0.08f, 2.76f, 0.08f);
+    setColor(kTransitOrange);
+    drawBoxAt(0.0f, 1.15f, 0.0f, 2.24f, 0.12f, 0.11f);
+}
+
+void drawSlidingDoorGlassGeometry() {
+    glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.36f);
+    drawBoxAt(0.0f, 0.12f, 0.0f, 2.16f, 2.60f, 0.05f);
+}
+
+void drawSlidingDoorLeaf(float centerX, float doorZ, bool glassPass, const TerminalDynamicLists* lists) {
+    glPushMatrix();
+    glTranslatef(centerX, 0.0f, doorZ);
     if (glassPass) {
-        glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.36f);
-        drawBoxAt(centerX, 0.12f, doorZ, 2.16f, 2.60f, 0.05f);
+        if (lists && lists->slidingDoorGlass != 0) {
+            glCallList(lists->slidingDoorGlass);
+        } else {
+            drawSlidingDoorGlassGeometry();
+        }
     } else {
-        setColor(kSteelDark);
-        drawBoxAt(centerX, 0.04f, doorZ, 2.28f, 0.08f, 0.08f);
-        drawBoxAt(centerX, 2.72f, doorZ, 2.28f, 0.08f, 0.08f);
-        drawBoxAt(centerX - 1.10f, 0.04f, doorZ, 0.08f, 2.76f, 0.08f);
-        drawBoxAt(centerX + 1.10f, 0.04f, doorZ, 0.08f, 2.76f, 0.08f);
-        setColor(kTransitOrange);
-        drawBoxAt(centerX, 1.15f, doorZ, 2.24f, 0.12f, 0.11f);
+        if (lists && lists->slidingDoorOpaque != 0) {
+            glCallList(lists->slidingDoorOpaque);
+        } else {
+            drawSlidingDoorOpaqueGeometry();
+        }
     }
+    glPopMatrix();
+}
+
+void drawBarrierBaseGeometry() {
+    // 1. Concrete control island curb
+    setColor(kConcreteMid);
+    drawBoxAt(-2.2f, 0.0f, 0.0f, 0.90f, 0.20f, 1.10f);
+
+    // 2. Barrier motor housing pedestal
+    setColor(kTransitOrange);
+    drawBoxAt(-2.2f, 0.20f, 0.0f, 0.48f, 0.95f, 0.48f);
+
+    // 3. Hinge cap cylinder
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(-2.2f, 0.95f, 0.25f);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    shapes::cylinder(0.12f, 0.50f, 10, true);
+    glPopMatrix();
+}
+
+void drawBarrierArmGeometry() {
+    for (int s = 0; s < 6; ++s) {
+        setColor(s % 2 == 0 ? Rgb{0.88f, 0.20f, 0.18f} : kMarkingWhite);
+        drawBoxAt(-1.8f + 0.72f * static_cast<float>(s), 0.91f, 0.0f, 0.70f, 0.08f, 0.08f);
+    }
+}
+
+template <typename Fn>
+GLuint compileList(Fn&& fn) {
+    const GLuint id = glGenLists(1);
+    glNewList(id, GL_COMPILE);
+    fn();
+    glEndList();
+    return id;
 }
 
 // Level 2B under TerminalRoot: cantilevered 2nd story, panoramic bays, mullions, and parapet.
@@ -259,23 +310,32 @@ void drawTerminalGroundShell() {
     glPopMatrix();
 }
 
-void drawTerminalSlidingDoors(float slideMeters) {
+TerminalDynamicLists buildTerminalDynamicLists() {
+    TerminalDynamicLists lists;
+    lists.slidingDoorOpaque = compileList(drawSlidingDoorOpaqueGeometry);
+    lists.slidingDoorGlass = compileList(drawSlidingDoorGlassGeometry);
+    lists.barrierBase = compileList(drawBarrierBaseGeometry);
+    lists.barrierArm = compileList(drawBarrierArmGeometry);
+    return lists;
+}
+
+void drawTerminalSlidingDoors(float slideMeters, const TerminalDynamicLists* lists) {
     // Symmetrical lateral sliding along +/-X on tracks at z = +7.96 (front) and z = -7.96 (rear).
     // Closed centerX = +-1.15 m (2 cm clearance at x = 0); open slides outward to +-3.30 m.
     const float leftCenterX = -1.15f - slideMeters;
     const float rightCenterX = 1.15f + slideMeters;
 
     for (const float tz : {7.96f, -7.96f}) {
-        drawSlidingDoorLeaf(leftCenterX, tz, false);
-        drawSlidingDoorLeaf(rightCenterX, tz, false);
+        drawSlidingDoorLeaf(leftCenterX, tz, false, lists);
+        drawSlidingDoorLeaf(rightCenterX, tz, false, lists);
     }
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     for (const float tz : {7.96f, -7.96f}) {
-        drawSlidingDoorLeaf(leftCenterX, tz, true);
-        drawSlidingDoorLeaf(rightCenterX, tz, true);
+        drawSlidingDoorLeaf(leftCenterX, tz, true, lists);
+        drawSlidingDoorLeaf(rightCenterX, tz, true, lists);
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
@@ -421,7 +481,8 @@ void drawGroundAndCirculation(const PlotInfo& plot) {
 
 void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint interiorList, GLuint groundShellList,
                                GLuint upperList, float daylight, float terminalDoorSlideM, float conveyorOffsetM,
-                               float conveyorRollerDeg) {
+                               float conveyorRollerDeg, const TerminalDynamicLists* terminalDynLists,
+                               const InteriorDynamicLists* interiorDynLists) {
     // Level 1 (Root): TerminalRoot frame in plot-local space
     glPushMatrix();
     glTranslatef(kTerminalCenterX, kTerminalPlinthY, kTerminalCenterZ);
@@ -433,13 +494,13 @@ void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint 
     } else {
         drawTerminalInterior(interiorTextures);
     }
-    drawDynamicBaggageConveyor(conveyorOffsetM, conveyorRollerDeg);
+    drawDynamicBaggageConveyor(conveyorOffsetM, conveyorRollerDeg, interiorDynLists);
     if (groundShellList != 0) {
         glCallList(groundShellList);
     } else {
         drawTerminalGroundShell();
     }
-    drawTerminalSlidingDoors(terminalDoorSlideM);
+    drawTerminalSlidingDoors(terminalDoorSlideM, terminalDynLists);
     disableInteriorLighting();
 
     // Level 2B..2D: Plinth, 2nd floor, entrance canopy, and penthouse
@@ -635,26 +696,16 @@ void drawTerminalSignPylon() {
     glPopMatrix();
 }
 
-void drawBusLaneBoomBarrier(float barrierAngleDeg) {
+void drawBusLaneBoomBarrier(float barrierAngleDeg, const TerminalDynamicLists* lists) {
     // Barrier root in plot-local space: (kBarrierX, kAsphaltY, kBarrierZ) = (26.2, 0.02, 14.0).
     glPushMatrix();
     glTranslatef(kBarrierX, kAsphaltY, kBarrierZ);
 
-    // 1. Concrete control island curb
-    setColor(kConcreteMid);
-    drawBoxAt(-2.2f, 0.0f, 0.0f, 0.90f, 0.20f, 1.10f);
-
-    // 2. Barrier motor housing pedestal
-    setColor(kTransitOrange);
-    drawBoxAt(-2.2f, 0.20f, 0.0f, 0.48f, 0.95f, 0.48f);
-
-    // 3. Hinge cap cylinder
-    setColor(kSteelDark);
-    glPushMatrix();
-    glTranslatef(-2.2f, 0.95f, 0.25f);
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    shapes::cylinder(0.12f, 0.50f, 10, true);
-    glPopMatrix();
+    if (lists && lists->barrierBase != 0) {
+        glCallList(lists->barrierBase);
+    } else {
+        drawBarrierBaseGeometry();
+    }
 
     // 4. Pivot Rotation around base hinge p = (-2.2, 0.95, 0.0) in barrier-local coordinates.
     //    Transform chain (OpenGL postmultiplies): T(p) * Rz(barrierAngleDeg) * T(-p).
@@ -667,9 +718,10 @@ void drawBusLaneBoomBarrier(float barrierAngleDeg) {
         glTranslatef(px, py, pz);                         // T(p): move hinge back to pedestal
         glRotatef(barrierAngleDeg, 0.0f, 0.0f, 1.0f);     // Rz: raise/lower arm around Z axle
         glTranslatef(-px, -py, -pz);                      // T(-p): shift hinge to origin
-        for (int s = 0; s < 6; ++s) {
-            setColor(s % 2 == 0 ? Rgb{0.88f, 0.20f, 0.18f} : kMarkingWhite);
-            drawBoxAt(-1.8f + 0.72f * static_cast<float>(s), 0.91f, 0.0f, 0.70f, 0.08f, 0.08f);
+        if (lists && lists->barrierArm != 0) {
+            glCallList(lists->barrierArm);
+        } else {
+            drawBarrierArmGeometry();
         }
         glPopMatrix();
     }

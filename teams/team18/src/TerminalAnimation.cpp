@@ -153,7 +153,7 @@ void spawnFountainParticle(std::mt19937& rng, FountainParticle& p, float initial
     std::uniform_real_distribution<float> slopeDist(0.06f, 0.25f);
     std::uniform_real_distribution<float> speedYDist(3.85f, 4.95f);
     std::uniform_real_distribution<float> lifeDist(0.95f, 1.28f);
-    std::uniform_real_distribution<float> sizeDist(0.038f, 0.058f);
+    std::uniform_real_distribution<float> sizeDist(0.034f, 0.064f);
 
     const float theta = angleDist(rng);
     const float slope = slopeDist(rng);
@@ -479,13 +479,31 @@ void drawBezierRouteOverlay() {
 }
 
 void drawFountainParticles(const TerminalAnimState& state) {
-    // Render all active droplets in a single batched GL_TRIANGLES call using low-vertex
-    // vertically stretched octahedra (8 faces = 24 verts/particle => ~3,360 verts total).
-    // Normals for a unit octahedron with vertical elongation kAspectY = 1.45:
-    constexpr float kAspectY = 1.45f;
-    const float invNormLen = 1.0f / std::sqrt(1.0f + 1.0f + (1.0f / (kAspectY * kAspectY)));
-    const float nHoriz = invNormLen;
-    const float nVert = invNormLen / kAspectY;
+    // Render all active droplets in a single batched GL_TRIANGLES call using low-poly
+    // unit icosahedrons (20 faces = 60 verts/particle => 115 * 60 = 6,900 verts total)
+    // with per-vertex unit spherical normals so GL_SMOOTH produces round water droplets.
+    struct UnitVec3 {
+        float x;
+        float y;
+        float z;
+    };
+    constexpr float kPhi = 1.6180339887498948482f;
+    // Normalized golden-ratio coordinates: a = 1 / sqrt(1 + phi^2), b = phi / sqrt(1 + phi^2)
+    constexpr float kA = 0.5257311121191336060f;
+    constexpr float kB = 0.8506508083520399322f;
+    static_assert(kPhi > 1.6f, "Golden ratio check");
+
+    static constexpr std::array<UnitVec3, 12> kIcoVerts{{
+        {-kA,  kB,  0.0f}, { kA,  kB,  0.0f}, {-kA, -kB,  0.0f}, { kA, -kB,  0.0f},
+        { 0.0f, -kA,  kB}, { 0.0f,  kA,  kB}, { 0.0f, -kA, -kB}, { 0.0f,  kA, -kB},
+        { kB,  0.0f, -kA}, { kB,  0.0f,  kA}, {-kB,  0.0f, -kA}, {-kB,  0.0f,  kA},
+    }};
+    static constexpr std::array<std::array<int, 3>, 20> kIcoFaces{{
+        {{0, 11, 5}}, {{0, 5, 1}},  {{0, 1, 7}},   {{0, 7, 10}}, {{0, 10, 11}},
+        {{1, 5, 9}},  {{5, 11, 4}}, {{11, 10, 2}}, {{10, 7, 6}}, {{7, 1, 8}},
+        {{3, 9, 4}},  {{3, 4, 2}},  {{3, 2, 6}},   {{3, 6, 8}},  {{3, 8, 9}},
+        {{4, 9, 5}},  {{2, 4, 11}}, {{6, 2, 10}},  {{8, 6, 7}},  {{9, 8, 1}},
+    }};
 
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_BLEND);
@@ -499,11 +517,10 @@ void drawFountainParticles(const TerminalAnimState& state) {
         }
         const float u = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
 
-        // Age-dependent droplet scale: compact jet -> expanding plume -> finer mist
+        // Age-dependent droplet radius: compact jet -> round plume bead -> finer mist
         const float sizeScale =
-            (u < 0.35f) ? (0.65f + 0.60f * (u / 0.35f)) : (1.25f - 0.55f * ((u - 0.35f) / 0.65f));
-        const float rx = p.baseSize * sizeScale;
-        const float ry = rx * kAspectY;
+            (u < 0.35f) ? (0.68f + 0.56f * (u / 0.35f)) : (1.24f - 0.54f * ((u - 0.35f) / 0.65f));
+        const float radius = p.baseSize * sizeScale;
 
         // Age-dependent color (bright aerated white-cyan -> translucent sky blue) & alpha fade
         float r = 0.88f;
@@ -535,26 +552,12 @@ void drawFountainParticles(const TerminalAnimState& state) {
         const float cy = p.pos.y;
         const float cz = p.pos.z;
 
-        const float vx[4] = {cx + rx, cx, cx - rx, cx};
-        const float vz[4] = {cz, cz - rx, cz, cz + rx};
-        const float fnx[4] = {nHoriz, -nHoriz, -nHoriz, nHoriz};
-        const float fnz[4] = {-nHoriz, -nHoriz, nHoriz, nHoriz};
-
-        // Top 4 faces (CCW outward)
-        for (int k = 0; k < 4; ++k) {
-            const int kn = (k + 1) & 3;
-            glNormal3f(fnx[k], nVert, fnz[k]);
-            glVertex3f(cx, cy + ry, cz);
-            glVertex3f(vx[k], cy, vz[k]);
-            glVertex3f(vx[kn], cy, vz[kn]);
-        }
-        // Bottom 4 faces (CCW outward)
-        for (int k = 0; k < 4; ++k) {
-            const int kn = (k + 1) & 3;
-            glNormal3f(fnx[k], -nVert, fnz[k]);
-            glVertex3f(cx, cy - ry, cz);
-            glVertex3f(vx[kn], cy, vz[kn]);
-            glVertex3f(vx[k], cy, vz[k]);
+        for (const auto& face : kIcoFaces) {
+            for (int corner = 0; corner < 3; ++corner) {
+                const UnitVec3& n = kIcoVerts[static_cast<std::size_t>(face[static_cast<std::size_t>(corner)])];
+                glNormal3f(n.x, n.y, n.z);
+                glVertex3f(cx + radius * n.x, cy + radius * n.y, cz + radius * n.z);
+            }
         }
     }
     glEnd();
