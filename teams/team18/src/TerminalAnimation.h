@@ -13,14 +13,15 @@ namespace team18 {
 // ---------------------------------------------------------------------------
 
 constexpr int kBusCount = 2;
-constexpr int kBusRouteSegmentCount = 4;
+constexpr int kBusRouteSegmentCount = 12;
 
 // Bus physical geometry constants matching drawCoachBus() in ReusableAssets.cpp.
-constexpr float kBusWheelRadiusM = 0.50f;    // torus major 0.36 + tube 0.14 = 0.50 m
-constexpr float kBusWheelbaseM = 6.70f;      // front axle z=+3.40 - rear axle z=-3.30
-constexpr float kBusMaxSteerDeg = 34.0f;
-constexpr float kBusSteeringRatio = 10.0f;   // cockpit steering wheel deg per 1 deg road wheel
-constexpr float kBusSegmentDurationSec = 7.50f;  // 30.0 s full loop across 4 equal-time segments
+constexpr float kBusWheelRadiusM = 0.50f;      // torus major 0.36 + tube 0.14 = 0.50 m
+constexpr float kBusWheelbaseM = 6.70f;        // front axle z=+3.40 - rear axle z=-3.30
+constexpr float kBusMaxSteerDeg = 36.0f;
+constexpr float kBusSteeringRatio = 5.5f;      // calm, realistic steering wheel ratio
+constexpr float kBusCruiseSpeedMps = 4.60f;    // ~16.6 km/h steady yard cruise speed
+constexpr float kBusCornerSlowdown = 8.0f;     // curvature-based speed reduction into corners
 
 // Key-triggered hierarchical bus passenger door & telescopic boarding ramp (keys '1', '2').
 constexpr float kBusDoorClosedDeg = 0.0f;
@@ -60,16 +61,30 @@ struct CubicBezierSegment {
     glm::vec2 p3;
 };
 
-// Closed 4-segment C1-continuous circulation loop for Bus 2 around Plot TR-6.
-// Segment 0: Right Entry Lane -> Boom Barrier -> NE Corner -> Rear Apron
-// Segment 1: Rear Apron -> NW Corner -> Left Exit Lane
-// Segment 2: Left Exit Lane -> SW Corner -> Front Collector Road
-// Segment 3: Front Collector Road (start point visible from gate) -> SE Corner -> Entry
+// Closed 12-segment C1-continuous street-aligned circulation loop for Bus 2 around Plot TR-6.
+// Dedicated straights stay strictly inside painted road boundary lines (kappa = 0), and
+// 2-segment corner turns smoothly ramp curvature 0 -> peak -> 0 without clipping sidewalks.
+//   Seg 0:      Front Collector Road straight (+X along z = +41.00)
+//   Seg 1..2:   NE intersection turn (Front Collector -> Right Entry Lane)
+//   Seg 3:      Right Entry Lane straight (-Z along x = +28.00, passes boom barrier)
+//   Seg 4..5:   SE rear apron turn (Right Entry Lane -> Rear Apron)
+//   Seg 6:      Rear Apron straight (-X along z = -30.50)
+//   Seg 7..8:   SW rear apron turn (Rear Apron -> Left Exit Lane)
+//   Seg 9:      Left Exit Lane straight (+Z along x = -30.50)
+//   Seg 10..11: NW intersection turn (Left Exit Lane -> Front Collector Road)
 constexpr std::array<CubicBezierSegment, kBusRouteSegmentCount> kBusRouteSegments{{
-    {{27.50f, 22.00f}, {27.50f, 3.25f}, {27.50f, -30.00f}, {10.00f, -30.00f}},
-    {{10.00f, -30.00f}, {-7.50f, -30.00f}, {-29.50f, -30.00f}, {-29.50f, -12.00f}},
-    {{-29.50f, -12.00f}, {-29.50f, 6.00f}, {-29.50f, 40.75f}, {-11.00f, 40.75f}},
-    {{-11.00f, 40.75f}, {7.50f, 40.75f}, {27.50f, 40.75f}, {27.50f, 22.00f}},
+    {{-18.0000f, 41.0000f}, {-15.5000f, 41.0000f}, {14.5600f, 41.0000f}, {16.8000f, 41.0000f}},
+    {{16.8000f, 41.0000f}, {19.0400f, 41.0000f}, {22.1760f, 41.0000f}, {25.0880f, 38.0880f}},
+    {{25.0880f, 38.0880f}, {28.0000f, 35.1760f}, {28.0000f, 32.0400f}, {28.0000f, 29.8000f}},
+    {{28.0000f, 29.8000f}, {28.0000f, 27.5600f}, {28.0000f, -9.5000f}, {28.0000f, -13.0000f}},
+    {{28.0000f, -13.0000f}, {28.0000f, -16.5000f}, {28.0000f, -21.4000f}, {23.4500f, -25.9500f}},
+    {{23.4500f, -25.9500f}, {18.9000f, -30.5000f}, {14.0000f, -30.5000f}, {10.5000f, -30.5000f}},
+    {{10.5000f, -30.5000f}, {7.0000f, -30.5000f}, {-9.5000f, -30.5000f}, {-13.0000f, -30.5000f}},
+    {{-13.0000f, -30.5000f}, {-16.5000f, -30.5000f}, {-21.4000f, -30.5000f}, {-25.9500f, -25.9500f}},
+    {{-25.9500f, -25.9500f}, {-30.5000f, -21.4000f}, {-30.5000f, -16.5000f}, {-30.5000f, -13.0000f}},
+    {{-30.5000f, -13.0000f}, {-30.5000f, -9.5000f}, {-30.5000f, 26.0000f}, {-30.5000f, 28.5000f}},
+    {{-30.5000f, 28.5000f}, {-30.5000f, 31.0000f}, {-30.5000f, 34.5000f}, {-27.2500f, 37.7500f}},
+    {{-27.2500f, 37.7500f}, {-24.0000f, 41.0000f}, {-20.5000f, 41.0000f}, {-18.0000f, 41.0000f}},
 }};
 
 // Manual Bernstein cubic Bezier evaluation and analytic derivatives (no external curve helpers).
@@ -117,9 +132,10 @@ struct TerminalAnimState {
     std::array<BusDoorRampState, kBusCount> buses{};
 
     // Stage 2 moving bus route state (drives Bus 2 root, wheels, steering, and barrier).
-    int busSegmentIndex = 3;
+    int busSegmentIndex = 0;
     float busSegmentT = 0.0f;
-    glm::vec3 busPos{-11.0f, kAsphaltY, 40.75f};
+    float busArcLengthM = 0.0f;
+    glm::vec3 busPos{-18.0f, kAsphaltY, 41.0f};
     float busYawDeg = 90.0f;
     float busTravelledM = 0.0f;
     float busWheelSpinDeg = 0.0f;
