@@ -1,8 +1,11 @@
 // team18 - Bus Terminal (Plot TR-6)
 
+#include <cstddef>
+
 #include <citylab/CityLab.h>
 
 #include "ReusableAssets.h"
+#include "TerminalAnimation.h"
 #include "TerminalInterior.h"
 #include "TerminalStructures.h"
 #include "TerminalTypes.h"
@@ -34,10 +37,11 @@ public:
         drawTicketKiosk();
         drawWaitingPavilion();
         drawTerminalSignPylon();
-        drawBusLaneBoomBarrier();
         drawVehicleAccessSigns(interiorTextures_);
-        drawAllReusableAssets();
+        drawAllReusableAssets(false);
         glEndList();
+
+        resetAnimations(anim_);
 
         // Keep the 10 m front gate strip (x in [-5, +5], z in [+42, +50]) clear of colliders.
 
@@ -59,11 +63,7 @@ public:
         ctx.addCollider({2.30f, 0.06f, 6.92f}, {15.80f, 4.26f, 7.50f});      // Rear wall right
         ctx.addCollider({-2.30f, 3.01f, 6.92f}, {2.30f, 4.26f, 7.50f});      // Rear portal lintel
 
-        // Open swing door leaves (leaves x in [-1.25, +1.25] unobstructed)
-        ctx.addCollider({-2.34f, 0.06f, 22.86f}, {-1.55f, 2.90f, 24.90f});
-        ctx.addCollider({1.55f, 0.06f, 22.86f}, {2.34f, 2.90f, 24.90f});
-        ctx.addCollider({-2.34f, 0.06f, 5.10f}, {-1.55f, 2.90f, 7.14f});
-        ctx.addCollider({1.55f, 0.06f, 5.10f}, {2.34f, 2.90f, 7.14f});
+        // Sliding glass doors move laterally along the wall tracks, keeping x in [-2.15, +2.15] walkable.
 
         // Interior concourse furniture & staff colliders
         const float zOff = kTerminalCenterZ;
@@ -82,6 +82,8 @@ public:
             ctx.addCollider({bench.x - 1.04f, 0.07f, zOff + bench.z - 0.30f},
                             {bench.x + 1.04f, 0.96f, zOff + bench.z + 0.30f});             // Waiting seats
         }
+        ctx.addCollider({-9.90f, 0.07f, zOff - 6.00f},
+                        {-3.70f, 1.40f, zOff - 4.80f});                                    // Baggage conveyor & scanner
 
         // Ticket & Information Kiosk
         ctx.addCollider({kKioskCenterX - 3.2f, 0.0f, kKioskCenterZ - 2.7f},
@@ -107,11 +109,10 @@ public:
                             {col.x + 0.5f, 4.8f, col.z + 0.5f});
         }
 
-        // Static Coach Buses at Bays 1 and 2
-        for (const auto& bus : kStaticBuses) {
-            ctx.addCollider({bus.x - 1.5f, 0.0f, bus.z - 5.6f},
-                            {bus.x + 1.5f, 3.4f, bus.z + 5.6f});
-        }
+        // Static Coach Bus parked at Bay 1 (Bus 2 travels dynamically along the Bezier loop)
+        const auto& parkedBus = kStaticBuses[0];
+        ctx.addCollider({parkedBus.x - 1.5f, 0.0f, parkedBus.z - 5.6f},
+                        {parkedBus.x + 1.5f, 3.4f, parkedBus.z + 5.6f});
 
         // Stylized Trees
         for (const auto& tree : kStylizedTrees) {
@@ -123,13 +124,63 @@ public:
         ctx.addCollider({kBarrierX - 2.6f, 0.0f, kBarrierZ - 0.6f},
                         {kBarrierX - 1.7f, 1.3f, kBarrierZ + 0.6f});
 
-        ctx.log("initialized team18 Bus Terminal on plot " + ctx.plot().id);
+        const auto continuity = verifyRouteContinuity();
+        bool allC1Ok = true;
+        for (const auto& r : continuity) {
+            allC1Ok = allC1Ok && r.passed;
+        }
+        ctx.log("initialized team18 Bus Terminal on plot " + ctx.plot().id + " (route len " +
+                std::to_string(static_cast<int>(computeTotalRouteLength())) + " m, C1=" +
+                (allC1Ok ? "PASS" : "FAIL") + ")");
+    }
+
+    void update(const Frame& frame) override {
+        updateAnimations(anim_, frame);
     }
 
     void draw(const Context& ctx) const override {
         glCallList(staticExteriorList_);
+
+        // Parked Bus 1 at Bay 1
+        const BusDoorRampState& bus1 = anim_.buses[0];
+        drawCoachBus(kStaticBuses[0],
+                     {bus1.door.currentValue, bus1.ramp.currentValue, bus1.rampTiltDeg,
+                      bus1.steeringWheelDeg, 0.0f, 0.0f});
+
+        // Moving Bus 2 following the 4-segment C1 cubic Bezier route
+        const BusDoorRampState& bus2 = anim_.buses[1];
+        BusPlacement movingBus = kStaticBuses[1];
+        movingBus.x = anim_.busPos.x;
+        movingBus.y = anim_.busPos.y;
+        movingBus.z = anim_.busPos.z;
+        movingBus.yawDeg = anim_.busYawDeg;
+        drawCoachBus(movingBus,
+                     {bus2.door.currentValue, bus2.ramp.currentValue, bus2.rampTiltDeg,
+                      bus2.steeringWheelDeg, anim_.busWheelSpinDeg, anim_.busFrontSteerDeg});
+
+        drawBusLaneBoomBarrier(anim_.barrierAngleDeg);
+        if (anim_.showBezierPath) {
+            drawBezierRouteOverlay();
+        }
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
-                                  ctx.frame().daylight);
+                                  ctx.frame().daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
+                                  anim_.conveyorRollerDeg);
+    }
+
+    void reset() override {
+        resetAnimations(anim_);
+    }
+
+    void onKey(int key) override {
+        // Keys '1' / '2': toggle Bus 1 / Bus 2 passenger door and boarding ramp independently.
+        // Key 'b': toggle cubic Bezier route, control polygon, and control point markers.
+        if (key == '1') {
+            requestBusDoorToggle(anim_, 0);
+        } else if (key == '2') {
+            requestBusDoorToggle(anim_, 1);
+        } else if (key == 'b') {
+            toggleBezierVisualization(anim_);
+        }
     }
 
 private:
@@ -138,6 +189,7 @@ private:
     GLuint groundShellList_ = 0;
     GLuint upperTerminalList_ = 0;
     GLuint staticExteriorList_ = 0;
+    TerminalAnimState anim_{};
 };
 
 }  // namespace team18
