@@ -23,7 +23,10 @@ SiteLayout::SiteLayout(const citylab::PlotInfo& plot)
     // The driveway runs from the street to the front of the garage.
     driveHalfWidth = 4.0f;
     driveX = garage.x - 4.0f;
-    barrier = {driveX - driveHalfWidth + 0.4f, 0.0f, halfDepth - 12.0f, 0.0f, 1.0f};
+    // Phase 2: the boom moved 4 m inwards (it was at halfDepth - 12) to make
+    // room for the pick-up turnaround at the street end of the driveway.
+    barrier = {driveX - driveHalfWidth + 0.4f, 0.0f, halfDepth - 16.0f, 0.0f, 1.0f};
+    pickup = {driveX, 0.0f, halfDepth - 6.5f, 0.0f, 1.0f};
 
     // ---- Lawns ----------------------------------------------------------------
     const float lane = kBoulevardHalfWidth + 1.5f;  // lawn edge next to the boulevard
@@ -76,8 +79,9 @@ SiteLayout::SiteLayout(const citylab::PlotInfo& plot)
         benches.push_back({x, 0.0f, mallFrontZ + 9.0f, 0.0f, 1.0f});
         flowerBeds.push_back({x + (i < 2 ? -4.0f : 4.0f), 0.0f, mallFrontZ + 4.0f, 0.0f, 1.0f});
     }
-    benches.push_back({fountain.x - 7.0f, 0.0f, fountain.z, 90.0f, 1.0f});
-    benches.push_back({fountain.x + 7.0f, 0.0f, fountain.z, -90.0f, 1.0f});
+    // Phase 2: 1.3 m further out than in phase 1, clear of the kiddie train.
+    benches.push_back({fountain.x - 8.3f, 0.0f, fountain.z, 90.0f, 1.0f});
+    benches.push_back({fountain.x + 8.3f, 0.0f, fountain.z, -90.0f, 1.0f});
 
     // ---- Food-court terrace: a 3 x 2 grid of table sets -----------------------
     for (int row = 0; row < 2; ++row) {
