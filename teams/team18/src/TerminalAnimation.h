@@ -22,8 +22,7 @@ constexpr float kBusWheelRadiusM = 0.50f;      // torus major 0.36 + tube 0.14 =
 constexpr float kBusWheelbaseM = 6.70f;        // front axle z=+3.40 - rear axle z=-3.30
 constexpr float kBusMaxSteerDeg = 36.0f;
 constexpr float kBusSteeringRatio = 5.5f;      // calm, realistic steering wheel ratio
-constexpr float kBusCruiseSpeedMps = 4.60f;    // ~16.6 km/h steady yard cruise speed
-constexpr float kBusCornerSlowdown = 8.0f;     // curvature-based speed reduction into corners
+constexpr float kBusSpeedMps = 4.60f;          // constant translational speed (~16.56 km/h) along Bezier loop
 
 // Key-triggered hierarchical bus passenger door & telescopic boarding ramp (keys '1', '2').
 constexpr float kBusDoorClosedDeg = 0.0f;

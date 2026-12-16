@@ -76,9 +76,11 @@ float evaluateHoldCycle(double timeSec, float cycleSec, float openStartSec, floa
     return closedVal;
 }
 
-// Arc-length table for smooth physical-speed parameterization without speed surging.
+// Arc-length table for approximately constant physical-speed movement along the Bezier loop.
+// Uses kStepsPerSeg = 256 uniform parameter intervals (257 sample points) per Bezier segment
+// -> 3,072 intervals (3,073 cumulative samples) across all 12 segments.
 struct RouteArcTable {
-    static constexpr int kStepsPerSeg = 64;
+    static constexpr int kStepsPerSeg = 256;
     static constexpr int kTotalSamples = kBusRouteSegmentCount * kStepsPerSeg;
     std::array<float, kTotalSamples + 1> cumLength{};
     float totalLength = 0.0f;
@@ -176,33 +178,20 @@ void stepParticleEuler(FountainParticle& p, float stepDt) {
     p.vel += acc * stepDt;
     p.pos += prevVel * stepDt;
     p.age += stepDt;
-
-    // Keep splashing droplets atop the shallow basin water surface inside the stone rim.
-    constexpr float kWaterSurfaceY = kPlazaY + kFountainWaterLocalY;
-    if (p.pos.y < kWaterSurfaceY) {
-        p.pos.y = kWaterSurfaceY;
-        if (p.vel.y < 0.0f) {
-            p.vel.y = -0.18f * p.vel.y;
-            p.vel.x *= 0.65f;
-            p.vel.z *= 0.65f;
-        }
-    }
 }
 
 void advanceParticle(std::mt19937& rng, FountainParticle& p, float dt) {
     if (!p.active || dt <= 0.0f) {
         return;
     }
+    constexpr float kWaterSurfaceY = kPlazaY + kFountainWaterLocalY;  // 0.455 m
     const int subSteps = (dt <= 0.105f) ? 1 : std::max(2, static_cast<int>(std::ceil(dt / 0.05f)));
     const float subDt = dt / static_cast<float>(subSteps);
     for (int s = 0; s < subSteps; ++s) {
         stepParticleEuler(p, subDt);
-        if (p.age >= p.lifetime) {
-            const float overflow = p.age - p.lifetime;
+        // Recycle immediately upon lifetime expiration OR collision with the fountain water surface.
+        if (p.age >= p.lifetime || p.pos.y <= kWaterSurfaceY) {
             spawnFountainParticle(rng, p, 0.0f);
-            if (overflow > 1e-5f) {
-                stepParticleEuler(p, std::min(overflow, p.lifetime * 0.5f));
-            }
         }
     }
 }
@@ -318,6 +307,7 @@ void resetAnimations(TerminalAnimState& state) {
 
     // Reset fixed-capacity fountain particle pool and PRNG deterministically, staggering initial ages
     // so >= 100 particles form a full continuous fountain plume immediately after F8 reset.
+    constexpr float kWaterSurfaceY = kPlazaY + kFountainWaterLocalY;
     state.particleRng.seed(kFountainSeed);
     for (int i = 0; i < kFountainPoolSize; ++i) {
         FountainParticle& p = state.particles[static_cast<std::size_t>(i)];
@@ -328,6 +318,9 @@ void resetAnimations(TerminalAnimState& state) {
         const float preDt = targetAge / static_cast<float>(preSteps);
         for (int s = 0; s < preSteps; ++s) {
             stepParticleEuler(p, preDt);
+            if (p.age >= p.lifetime || p.pos.y <= kWaterSurfaceY) {
+                spawnFountainParticle(state.particleRng, p, 0.0f);
+            }
         }
     }
 }
@@ -364,23 +357,13 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
     }
 
     // 2. Stage 2 Moving Bus along the 12-segment street-aligned C1 cubic Bezier loop.
-    //    Advances along physical arc length with curvature-modulated speed so straightaways
-    //    cruise steadily and corners slow naturally with zero surging or end-of-turn snap.
+    //    Advances at constant translational speed kBusSpeedMps along the cumulative arc-length table.
     const RouteArcTable& arcTable = getRouteArcTable();
     if (dt > 0.0f && arcTable.totalLength > 1e-5f) {
-        const int subSteps = std::max(1, static_cast<int>(std::ceil(dt / 0.02f)));
-        const float subDt = dt / static_cast<float>(subSteps);
-        for (int s = 0; s < subSteps; ++s) {
-            const CubicBezierSegment& curSeg =
-                kBusRouteSegments[static_cast<std::size_t>(state.busSegmentIndex)];
-            const float kappa = computeSignedCurvature(curSeg, state.busSegmentT);
-            const float speedMps = kBusCruiseSpeedMps / (1.0f + kBusCornerSlowdown * std::fabs(kappa));
-            const float ds = speedMps * subDt;
-
-            state.busArcLengthM = std::fmod(state.busArcLengthM + ds, arcTable.totalLength);
-            state.busTravelledM += ds;
-            mapArcLengthToSegment(state.busArcLengthM, state.busSegmentIndex, state.busSegmentT);
-        }
+        const float ds = kBusSpeedMps * dt;
+        state.busArcLengthM = std::fmod(state.busArcLengthM + ds, arcTable.totalLength);
+        state.busTravelledM += ds;
+        mapArcLengthToSegment(state.busArcLengthM, state.busSegmentIndex, state.busSegmentT);
     }
 
     const CubicBezierSegment& activeSeg =
@@ -397,7 +380,8 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
     if (speedSq > 1e-8f) {
         state.busYawDeg = std::atan2(derivXZ.x, derivXZ.y) * (180.0f / kPi);
         const float steerRad = std::atan(kBusWheelbaseM * signedCurvature);
-        targetSteerDeg = std::clamp(steerRad * (180.0f / kPi), -kBusMaxSteerDeg, kBusMaxSteerDeg);
+        const float steerDeg = steerRad * (180.0f / kPi);
+        targetSteerDeg = std::clamp(steerDeg, -kBusMaxSteerDeg, kBusMaxSteerDeg);
     }
 
     // Track curvature smoothly across C1/G2 curves so road wheels and cockpit wheel return
