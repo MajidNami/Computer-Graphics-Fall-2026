@@ -18,10 +18,14 @@ void drawBoxAt(float x, float yBase, float z, float w, float h, float d) {
     glPopMatrix();
 }
 
-void drawBusWheelAssembly(float x, float y, float z, bool leftSide) {
-    // Hierarchy: Bus -> WheelAssembly -> Tire & Rim & Hub
+void drawBusWheelAssembly(float x, float y, float z, bool leftSide, float steerDeg, float wheelSpinDeg) {
+    // Hierarchy: Bus Root -> [Front Steering Pivot Ry(steerDeg)] -> Wheel Spin Rx(wheelSpinDeg) -> Tire/Rim/Hub
     glPushMatrix();
     glTranslatef(x, y, z);
+    if (steerDeg != 0.0f) {
+        glRotatef(steerDeg, 0.0f, 1.0f, 0.0f);  // steering kingpin yaw around +Y
+    }
+    glRotatef(wheelSpinDeg, 1.0f, 0.0f, 0.0f);  // rolling spin around local +X wheel axle
     glRotatef(leftSide ? -90.0f : 90.0f, 0.0f, 1.0f, 0.0f);
 
     // Tire (torus in XZ plane rotated into YZ plane)
@@ -31,7 +35,7 @@ void drawBusWheelAssembly(float x, float y, float z, bool leftSide) {
     shapes::torus(0.36f, 0.14f, 14, 8);
     glPopMatrix();
 
-    // Inner wheel rim & hub cap (centred inside the tire)
+    // Inner wheel rim, hub cap, and cross-spoke ribs (so rolling rotation is visually clear)
     glPushMatrix();
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     glTranslatef(0.0f, -0.12f, 0.0f);
@@ -40,6 +44,9 @@ void drawBusWheelAssembly(float x, float y, float z, bool leftSide) {
     glTranslatef(0.0f, 0.22f, 0.0f);
     setColor(kConcreteMid);
     shapes::cylinder(0.10f, 0.06f, 10, true);
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.012f, 0.0f, 0.42f, 0.025f, 0.045f);
+    drawBoxAt(0.0f, 0.012f, 0.0f, 0.045f, 0.025f, 0.42f);
     glPopMatrix();
 
     glPopMatrix();
@@ -399,11 +406,18 @@ void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim) {
         drawBoxAt(tx, 0.72f, -5.50f, 0.36f, 0.22f, 0.06f);
     }
 
-    // 23..26. Four wheel assemblies (hierarchical sub-assemblies)
-    drawBusWheelAssembly(-1.32f, 0.50f, 3.4f, true);
-    drawBusWheelAssembly(1.32f, 0.50f, 3.4f, false);
-    drawBusWheelAssembly(-1.32f, 0.50f, -3.3f, true);
-    drawBusWheelAssembly(1.32f, 0.50f, -3.3f, false);
+    // 23..26. Front steering axle assembly + four wheel assemblies (hierarchical sub-assemblies)
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(-1.14f, 0.50f, 3.4f);
+    glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
+    shapes::cylinder(0.045f, 2.28f, 8, true);  // front axle tie beam connecting steering knuckles
+    glPopMatrix();
+
+    drawBusWheelAssembly(-1.32f, 0.50f, 3.4f, true, doorAnim.frontSteerDeg, doorAnim.wheelSpinDeg);
+    drawBusWheelAssembly(1.32f, 0.50f, 3.4f, false, doorAnim.frontSteerDeg, doorAnim.wheelSpinDeg);
+    drawBusWheelAssembly(-1.32f, 0.50f, -3.3f, true, 0.0f, doorAnim.wheelSpinDeg);
+    drawBusWheelAssembly(1.32f, 0.50f, -3.3f, false, 0.0f, doorAnim.wheelSpinDeg);
 
     // Translucent front panoramic windshield & driver-side cab glass (drawn after opaque cockpit)
     glEnable(GL_BLEND);

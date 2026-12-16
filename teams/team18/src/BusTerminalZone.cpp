@@ -109,11 +109,10 @@ public:
                             {col.x + 0.5f, 4.8f, col.z + 0.5f});
         }
 
-        // Static Coach Buses at Bays 1 and 2
-        for (const auto& bus : kStaticBuses) {
-            ctx.addCollider({bus.x - 1.5f, 0.0f, bus.z - 5.6f},
-                            {bus.x + 1.5f, 3.4f, bus.z + 5.6f});
-        }
+        // Static Coach Bus parked at Bay 1 (Bus 2 travels dynamically along the Bezier loop)
+        const auto& parkedBus = kStaticBuses[0];
+        ctx.addCollider({parkedBus.x - 1.5f, 0.0f, parkedBus.z - 5.6f},
+                        {parkedBus.x + 1.5f, 3.4f, parkedBus.z + 5.6f});
 
         // Stylized Trees
         for (const auto& tree : kStylizedTrees) {
@@ -125,7 +124,14 @@ public:
         ctx.addCollider({kBarrierX - 2.6f, 0.0f, kBarrierZ - 0.6f},
                         {kBarrierX - 1.7f, 1.3f, kBarrierZ + 0.6f});
 
-        ctx.log("initialized team18 Bus Terminal on plot " + ctx.plot().id);
+        const auto continuity = verifyRouteContinuity();
+        bool allC1Ok = true;
+        for (const auto& r : continuity) {
+            allC1Ok = allC1Ok && r.passed;
+        }
+        ctx.log("initialized team18 Bus Terminal on plot " + ctx.plot().id + " (route len " +
+                std::to_string(static_cast<int>(computeTotalRouteLength())) + " m, C1=" +
+                (allC1Ok ? "PASS" : "FAIL") + ")");
     }
 
     void update(const Frame& frame) override {
@@ -134,12 +140,28 @@ public:
 
     void draw(const Context& ctx) const override {
         glCallList(staticExteriorList_);
-        for (int i = 0; i < kBusCount; ++i) {
-            const BusDoorRampState& bus = anim_.buses[static_cast<std::size_t>(i)];
-            drawCoachBus(kStaticBuses[i],
-                         {bus.door.currentValue, bus.ramp.currentValue, bus.rampTiltDeg, bus.steeringWheelDeg});
-        }
+
+        // Parked Bus 1 at Bay 1
+        const BusDoorRampState& bus1 = anim_.buses[0];
+        drawCoachBus(kStaticBuses[0],
+                     {bus1.door.currentValue, bus1.ramp.currentValue, bus1.rampTiltDeg,
+                      bus1.steeringWheelDeg, 0.0f, 0.0f});
+
+        // Moving Bus 2 following the 4-segment C1 cubic Bezier route
+        const BusDoorRampState& bus2 = anim_.buses[1];
+        BusPlacement movingBus = kStaticBuses[1];
+        movingBus.x = anim_.busPos.x;
+        movingBus.y = anim_.busPos.y;
+        movingBus.z = anim_.busPos.z;
+        movingBus.yawDeg = anim_.busYawDeg;
+        drawCoachBus(movingBus,
+                     {bus2.door.currentValue, bus2.ramp.currentValue, bus2.rampTiltDeg,
+                      bus2.steeringWheelDeg, anim_.busWheelSpinDeg, anim_.busFrontSteerDeg});
+
         drawBusLaneBoomBarrier(anim_.barrierAngleDeg);
+        if (anim_.showBezierPath) {
+            drawBezierRouteOverlay();
+        }
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
                                   ctx.frame().daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
                                   anim_.conveyorRollerDeg);
@@ -151,10 +173,13 @@ public:
 
     void onKey(int key) override {
         // Keys '1' / '2': toggle Bus 1 / Bus 2 passenger door and boarding ramp independently.
+        // Key 'b': toggle cubic Bezier route, control polygon, and control point markers.
         if (key == '1') {
             requestBusDoorToggle(anim_, 0);
         } else if (key == '2') {
             requestBusDoorToggle(anim_, 1);
+        } else if (key == 'b') {
+            toggleBezierVisualization(anim_);
         }
     }
 
