@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <vector>
 
+#include "TerminalAnimation.h"
 #include "TerminalTypes.h"
 
 namespace team18 {
@@ -711,6 +713,93 @@ void drawDepartureBoard(GLuint departTex) {
     glPopMatrix();
 }
 
+// Static baggage conveyor frame, side guide rails, intake hood, and X-ray scanner arch
+// placed in the west-rear concourse (x in [-9.85, -3.75], z = -5.40 in TerminalRoot space).
+void drawBaggageConveyorFrame() {
+    constexpr float kZ = -5.40f;
+    constexpr float kBedY = 0.34f;
+
+    glPushMatrix();
+    glTranslatef(0.0f, kInteriorFloorY, kZ);
+
+    // 1. Twin support leg pedestals at start, mid, and end
+    setColor(kSteelDark);
+    for (const float lx : {-9.40f, -6.80f, -4.20f}) {
+        drawBoxAt(lx, 0.0f, -0.38f, 0.10f, kBedY, 0.10f);
+        drawBoxAt(lx, 0.0f, 0.38f, 0.10f, kBedY, 0.10f);
+        drawBoxAt(lx, 0.08f, 0.0f, 0.08f, 0.06f, 0.80f);
+    }
+
+    // 2. Main steel conveyor deck bed & dark rubber belt base
+    setColor(kConcreteMid);
+    drawBoxAt(-6.75f, kBedY, 0.0f, 5.70f, 0.07f, 0.96f);
+    setColor({0.14f, 0.15f, 0.18f});
+    drawBoxAt(-6.75f, kBedY + 0.07f, 0.0f, 5.50f, 0.025f, 0.82f);
+
+    // 3. Raised side guide rails along z = +-0.46
+    setColor(kSteelDark);
+    drawBoxAt(-6.75f, kBedY + 0.07f, -0.46f, 5.70f, 0.10f, 0.05f);
+    drawBoxAt(-6.75f, kBedY + 0.07f, 0.46f, 5.70f, 0.10f, 0.05f);
+
+    // 4. Intake drop-in hood (left end: x in [-9.85, -9.00]) shrouds belt/luggage entry
+    setColor(kSteelDark);
+    drawBoxAt(-9.82f, kBedY, 0.0f, 0.06f, 0.68f, 1.02f);         // closed left end plate
+    drawBoxAt(-9.425f, kBedY, -0.48f, 0.85f, 0.68f, 0.06f);      // back side wall
+    drawBoxAt(-9.425f, kBedY, 0.48f, 0.85f, 0.68f, 0.06f);       // front side wall
+    setColor(kTransitBlue);
+    drawBoxAt(-9.425f, kBedY + 0.68f, 0.0f, 0.86f, 0.08f, 1.04f); // top hood cap
+    setColor({0.10f, 0.11f, 0.13f});
+    drawBoxAt(-9.01f, kBedY + 0.28f, 0.0f, 0.02f, 0.40f, 0.86f); // dark rubber strip curtain
+
+    // 5. X-ray baggage scanner tunnel (right end: x in [-4.75, -3.75])
+    setColor(kConcreteLight);
+    drawBoxAt(-3.78f, kBedY, 0.0f, 0.06f, 0.86f, 1.06f);         // closed right end plate
+    drawBoxAt(-4.25f, kBedY, -0.50f, 1.00f, 0.86f, 0.06f);       // back scanner wall
+    drawBoxAt(-4.25f, kBedY, 0.50f, 1.00f, 0.86f, 0.06f);        // front scanner wall
+    setColor(kTransitBlue);
+    drawBoxAt(-4.25f, kBedY + 0.86f, 0.0f, 1.02f, 0.12f, 1.08f); // scanner housing crown
+    setColor(kTransitOrange);
+    drawBoxAt(-4.25f, kBedY + 0.98f, 0.0f, 0.42f, 0.07f, 0.24f); // top indicator beacon
+    setColor({0.10f, 0.11f, 0.13f});
+    drawBoxAt(-4.74f, kBedY + 0.30f, 0.0f, 0.02f, 0.56f, 0.90f); // entry rubber curtain
+
+    glPopMatrix();
+}
+
+// Reusable multi-part luggage piece standing on y = 0 (belt top surface).
+void drawLuggagePiece(int variant) {
+    struct LuggageSpec {
+        float w, h, d;
+        Rgb body;
+        Rgb accent;
+    };
+    static constexpr LuggageSpec kSpecs[4] = {
+        {0.46f, 0.34f, 0.32f, kTransitBlue, kTransitOrange},
+        {0.40f, 0.28f, 0.28f, kTransitOrange, kSteelDark},
+        {0.52f, 0.26f, 0.34f, {0.26f, 0.29f, 0.34f}, kMarkingYellow},
+        {0.44f, 0.32f, 0.30f, kWoodWarm, kSteelDark},
+    };
+    const LuggageSpec& spec = kSpecs[variant % 4];
+
+    // 1. Main suitcase shell (raised 0.03 m on corner casters)
+    setColor(spec.body);
+    drawBoxAt(0.0f, 0.03f, 0.0f, spec.w, spec.h, spec.d);
+
+    // 2. Central luggage strap / bumper band
+    setColor(spec.accent);
+    drawBoxAt(0.0f, 0.025f, 0.0f, 0.07f, spec.h + 0.015f, spec.d + 0.015f);
+
+    // 3. Carry handle on top face
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.03f + spec.h, 0.0f, 0.16f, 0.045f, 0.04f);
+
+    // 4 & 5. Side telescopic handle rails & bottom roller wheels
+    for (const float wx : {-spec.w * 0.34f, spec.w * 0.34f}) {
+        drawBoxAt(wx, 0.0f, -spec.d * 0.34f, 0.04f, 0.03f, 0.04f);
+        drawBoxAt(wx, 0.0f, spec.d * 0.34f, 0.04f, 0.03f, 0.04f);
+    }
+}
+
 }  // namespace
 
 InteriorTextures createInteriorTextures(Context& ctx) {
@@ -914,6 +1003,60 @@ void drawTerminalInterior(const InteriorTextures& textures) {
     drawVendingMachine();
     drawWaitingLounge();
     drawDepartureBoard(textures.departBoard);
+    drawBaggageConveyorFrame();
+}
+
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
+    constexpr float kZ = -5.40f;
+    constexpr float kBeltTopY = kInteriorFloorY + 0.435f;
+    constexpr int kBeltSlats = 18;
+    constexpr int kLuggageCount = 4;
+
+    // 1. Rotating cylindrical drive rollers at both belt ends (around local Z axle)
+    setColor(kConcreteMid);
+    for (const float rx : {kConveyorBeltStartX, kConveyorBeltEndX}) {
+        glPushMatrix();
+        glTranslatef(rx, kInteriorFloorY + 0.36f, kZ);
+        glRotatef(rollerAngleDeg, 0.0f, 0.0f, 1.0f);
+        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+        glTranslatef(0.0f, -0.41f, 0.0f);
+        shapes::cylinder(kConveyorRollerRadiusM, 0.82f, 10, true);
+        glPopMatrix();
+    }
+
+    // 2. Continuous moving belt cleats travelling from -9.45 m to -4.05 m
+    const float slatSpacing = kConveyorBeltLengthM / static_cast<float>(kBeltSlats);
+    for (int i = 0; i < kBeltSlats; ++i) {
+        const float x = kConveyorBeltStartX +
+                        std::fmod(beltOffsetM + slatSpacing * static_cast<float>(i), kConveyorBeltLengthM);
+        setColor(i % 3 == 0 ? kTransitOrange : kSteelDark);
+        drawBoxAt(x, kBeltTopY, kZ, 0.04f, 0.012f, 0.80f);
+    }
+
+    // 3. Synchronized luggage pieces riding on the moving belt
+    const float bagSpacing = kConveyorBeltLengthM / static_cast<float>(kLuggageCount);
+    for (int k = 0; k < kLuggageCount; ++k) {
+        const float relX = std::fmod(beltOffsetM + bagSpacing * static_cast<float>(k), kConveyorBeltLengthM);
+        const float worldX = kConveyorBeltStartX + relX;
+
+        // Smooth scale envelope inside the opaque intake hood & scanner tunnel so wraparound has zero pop.
+        float shroudScale = 1.0f;
+        if (relX < 0.35f) {
+            shroudScale = std::clamp(relX / 0.35f, 0.0f, 1.0f);
+        } else if (relX > kConveyorBeltLengthM - 0.35f) {
+            shroudScale = std::clamp((kConveyorBeltLengthM - relX) / 0.35f, 0.0f, 1.0f);
+        }
+        if (shroudScale <= 0.02f) {
+            continue;
+        }
+
+        glPushMatrix();
+        glTranslatef(worldX, kBeltTopY + 0.012f, kZ);
+        glRotatef((k % 2 == 0) ? 5.0f : -6.0f, 0.0f, 1.0f, 0.0f);
+        glScalef(shroudScale, shroudScale, shroudScale);
+        drawLuggagePiece(k);
+        glPopMatrix();
+    }
 }
 
 }  // namespace team18

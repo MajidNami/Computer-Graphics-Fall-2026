@@ -65,24 +65,21 @@ void drawRoadSignPost(float x, float z, float yawDeg, GLuint texId, const Rgb& a
     glPopMatrix();
 }
 
-void drawSwingDoorLeaf(float centerX, float hingeX, float hingeZ, float angleDeg, bool glassPass) {
-    glPushMatrix();
-    glTranslatef(hingeX, 0.0f, hingeZ);            // T(p): move hinge back to pivot location
-    glRotatef(angleDeg, 0.0f, 1.0f, 0.0f);         // R: swing door outward around hinge edge
-    glTranslatef(-hingeX, 0.0f, -hingeZ);          // T(-p): bring door hinge to origin
+// Draws a single sliding glass door leaf preserving the Phase 1 steel frame, orange push bar,
+// and translucent glazing appearance, translated symmetrically along its +/-X track at doorZ.
+void drawSlidingDoorLeaf(float centerX, float doorZ, bool glassPass) {
     if (glassPass) {
         glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.36f);
-        drawBoxAt(centerX, 0.12f, hingeZ, 2.02f, 2.60f, 0.05f);
+        drawBoxAt(centerX, 0.12f, doorZ, 2.16f, 2.60f, 0.05f);
     } else {
         setColor(kSteelDark);
-        drawBoxAt(centerX, 0.04f, hingeZ, 2.10f, 0.08f, 0.08f);
-        drawBoxAt(centerX, 2.72f, hingeZ, 2.10f, 0.08f, 0.08f);
-        drawBoxAt(hingeX + (centerX > hingeX ? 0.04f : -0.04f), 0.04f, hingeZ, 0.08f, 2.76f, 0.08f);
-        drawBoxAt(centerX + (centerX > hingeX ? 1.01f : -1.01f), 0.04f, hingeZ, 0.08f, 2.76f, 0.08f);
+        drawBoxAt(centerX, 0.04f, doorZ, 2.28f, 0.08f, 0.08f);
+        drawBoxAt(centerX, 2.72f, doorZ, 2.28f, 0.08f, 0.08f);
+        drawBoxAt(centerX - 1.10f, 0.04f, doorZ, 0.08f, 2.76f, 0.08f);
+        drawBoxAt(centerX + 1.10f, 0.04f, doorZ, 0.08f, 2.76f, 0.08f);
         setColor(kTransitOrange);
-        drawBoxAt(centerX, 1.15f, hingeZ, 2.06f, 0.12f, 0.11f);
+        drawBoxAt(centerX, 1.15f, doorZ, 2.24f, 0.12f, 0.11f);
     }
-    glPopMatrix();
 }
 
 // Level 2B under TerminalRoot: cantilevered 2nd story, panoramic bays, mullions, and parapet.
@@ -234,21 +231,18 @@ void drawTerminalGroundShell() {
         }
     }
 
-    // Level 3 leaves: open front & rear entrance portal frames
+    // Level 3 leaves: open front & rear entrance portal frames + overhead sliding door track rails
     setColor(kSteelDark);
     for (const float pz : {7.68f, -7.68f}) {
         drawBoxAt(-2.50f, 0.0f, pz, 0.40f, 3.25f, 0.44f);
         drawBoxAt(2.50f, 0.0f, pz, 0.40f, 3.25f, 0.44f);
         drawBoxAt(0.0f, kTerminalDoorH, pz, 5.40f, 0.30f, 0.44f);
     }
+    for (const float tz : {7.96f, -7.96f}) {
+        drawBoxAt(0.0f, 2.82f, tz, 9.20f, 0.12f, 0.14f);  // overhead sliding track housing
+    }
 
-    // Level 3 leaves: Pivot Rotation #1 - Front & rear glass swing doors (frames & push bars).
-    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, 7.90f, -kTerminalDoorOpenDeg, false);
-    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, 7.90f, kTerminalDoorOpenDeg, false);
-    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, -7.90f, kTerminalDoorOpenDeg, false);
-    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, -7.90f, -kTerminalDoorOpenDeg, false);
-
-    // Translucent glass pass for curtain windows and swing doors (drawn after opaque interior).
+    // Translucent glass pass for static curtain windows (drawn after opaque interior).
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
@@ -257,14 +251,32 @@ void drawTerminalGroundShell() {
         drawBoxAt(wx, kTerminalWinMinY + 0.07f, 7.72f, 5.12f, kTerminalWinMaxY - kTerminalWinMinY - 0.14f, 0.06f);
         drawBoxAt(wx, kTerminalWinMinY + 0.07f, -7.72f, 5.12f, kTerminalWinMaxY - kTerminalWinMinY - 0.14f, 0.06f);
     }
-    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, 7.90f, -kTerminalDoorOpenDeg, true);
-    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, 7.90f, kTerminalDoorOpenDeg, true);
-    drawSwingDoorLeaf(-1.25f, -kTerminalDoorHalfW, -7.90f, kTerminalDoorOpenDeg, true);
-    drawSwingDoorLeaf(1.25f, kTerminalDoorHalfW, -7.90f, -kTerminalDoorOpenDeg, true);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
 
     glPopMatrix();
+}
+
+void drawTerminalSlidingDoors(float slideMeters) {
+    // Symmetrical lateral sliding along +/-X on tracks at z = +7.96 (front) and z = -7.96 (rear).
+    // Closed centerX = +-1.15 m (2 cm clearance at x = 0); open slides outward to +-3.30 m.
+    const float leftCenterX = -1.15f - slideMeters;
+    const float rightCenterX = 1.15f + slideMeters;
+
+    for (const float tz : {7.96f, -7.96f}) {
+        drawSlidingDoorLeaf(leftCenterX, tz, false);
+        drawSlidingDoorLeaf(rightCenterX, tz, false);
+    }
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    for (const float tz : {7.96f, -7.96f}) {
+        drawSlidingDoorLeaf(leftCenterX, tz, true);
+        drawSlidingDoorLeaf(rightCenterX, tz, true);
+    }
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
 }
 
 void drawTerminalUpperHierarchy() {
@@ -406,23 +418,26 @@ void drawGroundAndCirculation(const PlotInfo& plot) {
 }
 
 void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint interiorList, GLuint groundShellList,
-                               GLuint upperList, float daylight) {
+                               GLuint upperList, float daylight, float terminalDoorSlideM, float conveyorOffsetM,
+                               float conveyorRollerDeg) {
     // Level 1 (Root): TerminalRoot frame in plot-local space
     glPushMatrix();
     glTranslatef(kTerminalCenterX, kTerminalPlinthY, kTerminalCenterZ);
 
-    // Level 2A: Ground-floor interior + open shell illuminated by local interior lights
+    // Level 2A: Ground-floor interior, moving conveyor, open shell, and animated sliding glass doors
     enableInteriorLighting(daylight);
     if (interiorList != 0) {
         glCallList(interiorList);
     } else {
         drawTerminalInterior(interiorTextures);
     }
+    drawDynamicBaggageConveyor(conveyorOffsetM, conveyorRollerDeg);
     if (groundShellList != 0) {
         glCallList(groundShellList);
     } else {
         drawTerminalGroundShell();
     }
+    drawTerminalSlidingDoors(terminalDoorSlideM);
     disableInteriorLighting();
 
     // Level 2B..2D: Plinth, 2nd floor, entrance canopy, and penthouse
@@ -618,7 +633,8 @@ void drawTerminalSignPylon() {
     glPopMatrix();
 }
 
-void drawBusLaneBoomBarrier() {
+void drawBusLaneBoomBarrier(float barrierAngleDeg) {
+    // Barrier root in plot-local space: (kBarrierX, kAsphaltY, kBarrierZ) = (26.2, 0.02, 14.0).
     glPushMatrix();
     glTranslatef(kBarrierX, kAsphaltY, kBarrierZ);
 
@@ -638,15 +654,17 @@ void drawBusLaneBoomBarrier() {
     shapes::cylinder(0.12f, 0.50f, 10, true);
     glPopMatrix();
 
-    // 4. Pivot Rotation #3 - Boom barrier arm raised +35 deg around hinge p = (-2.2, 0.95, 0.0).
+    // 4. Pivot Rotation around base hinge p = (-2.2, 0.95, 0.0) in barrier-local coordinates.
+    //    Transform chain (OpenGL postmultiplies): T(p) * Rz(barrierAngleDeg) * T(-p).
+    //    0 deg = horizontal (closed across entry lane), +78 deg = raised (open).
     {
         const float px = -2.2f;
         const float py = 0.95f;
         const float pz = 0.0f;
         glPushMatrix();
-        glTranslatef(px, py, pz);                  // T(p)
-        glRotatef(35.0f, 0.0f, 0.0f, 1.0f);        // R: lift arm around Z axis
-        glTranslatef(-px, -py, -pz);               // T(-p)
+        glTranslatef(px, py, pz);                         // T(p): move hinge back to pedestal
+        glRotatef(barrierAngleDeg, 0.0f, 0.0f, 1.0f);     // Rz: raise/lower arm around Z axle
+        glTranslatef(-px, -py, -pz);                      // T(-p): shift hinge to origin
         for (int s = 0; s < 6; ++s) {
             setColor(s % 2 == 0 ? Rgb{0.88f, 0.20f, 0.18f} : kMarkingWhite);
             drawBoxAt(-1.8f + 0.72f * static_cast<float>(s), 0.91f, 0.0f, 0.70f, 0.08f, 0.08f);

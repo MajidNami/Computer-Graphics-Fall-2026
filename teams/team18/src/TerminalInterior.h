@@ -33,4 +33,7 @@ void disableInteriorLighting();
 // Draws interior floor, ceiling, ceiling light fixtures, trim, furniture, signage, and clerks.
 void drawTerminalInterior(const InteriorTextures& textures);
 
+// Draws the moving conveyor belt slats, rotating end rollers, and synchronized luggage pieces.
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg);
+
 }  // namespace team18
