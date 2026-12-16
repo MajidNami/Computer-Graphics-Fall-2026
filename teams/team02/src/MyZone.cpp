@@ -127,16 +127,21 @@ constexpr float kCafeCounterWidth = 7.0f;
 constexpr float kCafeCounterTopWidth = 7.4f;
 constexpr float kCafeCounterTopDepth = 1.45f;
 
-// Outdoor tables (offset from the cafe centre). Front row on the terrace,
-// second row on the east patio; the cross walkway ends at the cafe centre.
+// Cafe tables (offset from the cafe centre): two inside on the floor slab,
+// four outside on the terrace.
 struct TableSpec {
     float dx;
+    float y;    // height of the floor the table stands on
     float dz;
 };
+constexpr float kCafeTerraceTableZ = kCafeHalfD + 4.0f;
+constexpr float kCafeIndoorTableX  = 4.2f;
+constexpr float kCafeIndoorTableZ  = 1.8f;
 constexpr TableSpec kCafeTables[] = {
-    {-10.0f, kCafeHalfD + 4.0f}, {-7.0f, kCafeHalfD + 4.0f}, {-4.0f, kCafeHalfD + 4.0f},
-    {  4.0f, kCafeHalfD + 4.0f}, { 7.0f, kCafeHalfD + 4.0f}, {10.0f, kCafeHalfD + 4.0f},
-    {  4.0f, kCafeHalfD + 8.5f}, { 7.0f, kCafeHalfD + 8.5f}, {10.0f, kCafeHalfD + 8.5f},
+    {-kCafeIndoorTableX, kCafeSlab, kCafeIndoorTableZ},
+    { kCafeIndoorTableX, kCafeSlab, kCafeIndoorTableZ},
+    {-7.0f, 0.0f, kCafeTerraceTableZ}, {-4.0f, 0.0f, kCafeTerraceTableZ},
+    { 4.0f, 0.0f, kCafeTerraceTableZ}, { 7.0f, 0.0f, kCafeTerraceTableZ},
 };
 constexpr float kCafeChairOffsetZ   = 1.45f;
 constexpr float kCafeTerraceWidth   = 24.0f;
@@ -144,6 +149,43 @@ constexpr float kPlanForecourtWidth = 12.0f;
 
 // Warm LED strip above the counter.
 constexpr float kCafeLedZ = kCafeCounterZ + 1.0f;
+
+// ---- Counter items (cafe frame) --------------------------------------------
+constexpr float kCounterTopY     = 1.58f;   // top surface of the counter
+constexpr float kCoffeeMachineX  = -2.4f;
+constexpr float kCradleX         =  0.0f;
+constexpr float kLavaLampX       =  2.4f;
+
+// Newton's cradle.
+constexpr int   kCradleBalls     = 5;
+constexpr float kCradleBallR     = 0.08f;
+constexpr float kCradleStringLen = 0.45f;
+constexpr float kCradleBarY      = 0.66f;   // pivot height above the counter
+constexpr float kCradleHalfW     = 0.70f;
+constexpr float kCradleHalfD     = 0.20f;
+constexpr float kCradleSwingDeg  = 35.0f;
+constexpr float kCradleSwingSec  = 1.0f;    // from one raised end to the other
+
+// Lava lamp.
+constexpr int   kLavaBubbles     = 6;
+constexpr float kLavaBaseH       = 0.22f;
+constexpr float kLavaGlassR      = 0.16f;
+constexpr float kLavaGlassH      = 0.70f;
+constexpr float kLavaBubbleR     = 0.055f;
+constexpr float kLavaRiseSec     = 7.0f;    // bottom to top
+
+// Aquarium against the left wall (its long side runs along z).
+constexpr float kTankW        = 0.80f;      // x
+constexpr float kTankL        = 2.20f;      // z, fits between the two paintings
+constexpr float kTankH        = 1.00f;
+constexpr float kTankStandH   = 0.80f;
+constexpr float kTankX        = -kCafeHalfW + kCafeWallT + kTankW * 0.5f + 0.05f;
+constexpr float kTankZ        = 0.0f;
+constexpr float kTankBaseY    = kCafeSlab + kTankStandH;   // bottom of the water
+constexpr float kFishSwimHalf = 0.70f;      // swim distance either side of centre
+constexpr float kFishTurnHalf = 0.08f;      // width of the turning loop
+constexpr float kTailWagDeg   = 25.0f;
+constexpr float kTailWagHz    = 2.0f;
 
 // ---- Park benches ---------------------------------------------------------
 constexpr float kBenchHalfW   = 0.9f;    // half length of the seat
@@ -233,6 +275,22 @@ constexpr int   kTrilobiteSegments = 11;
 
 struct Rgb {
     float r, g, b;
+};
+
+// One fish: lane in the tank, loop period, starting phase and colour.
+struct FishSpec {
+    float x, y;        // offset from the tank centre / height above its floor
+    float periodSec;   // there and back again
+    float phaseRad;
+    float scale;
+    Rgb   color;
+};
+constexpr FishSpec kFish[] = {
+    { 0.10f, 0.30f,  9.0f, 0.0f, 1.0f, {0.98f, 0.50f, 0.10f}},
+    {-0.12f, 0.48f, 12.0f, 2.1f, 0.8f, {0.98f, 0.85f, 0.15f}},
+    { 0.02f, 0.66f,  8.0f, 4.0f, 0.9f, {0.90f, 0.20f, 0.25f}},
+    {-0.08f, 0.78f, 11.0f, 1.0f, 0.7f, {0.25f, 0.55f, 0.95f}},
+    { 0.14f, 0.56f, 14.0f, 5.2f, 0.7f, {0.95f, 0.95f, 0.95f}},
 };
 
 // Crystals and rocks are chosen per case by index.
@@ -899,6 +957,218 @@ void drawCafeChair() {
 
     glColor3f(0.75f, 0.72f, 0.66f);
     boxAt(0.0f, 1.20f, -0.32f, 0.72f, 0.78f, 0.12f);       // back
+}
+
+// ===========================================================================
+// Cafe counter items and aquarium (origin: bottom centre of each item)
+// ===========================================================================
+
+// Espresso machine, front faces +z.
+void drawCoffeeMachine() {
+    glColor3f(0.70f, 0.72f, 0.76f);
+    boxAt(0.0f, 0.04f, 0.0f, 0.80f, 0.08f, 0.60f);       // drip tray
+    boxAt(0.0f, 0.68f, 0.0f, 0.80f, 0.24f, 0.60f);       // top head
+    glColor3f(0.55f, 0.10f, 0.10f);
+    boxAt(0.0f, 0.32f, -0.19f, 0.80f, 0.48f, 0.22f);     // back body
+
+    glColor3f(0.12f, 0.12f, 0.14f);
+    boxAt(0.0f, 0.085f, 0.08f, 0.60f, 0.01f, 0.36f);     // grille
+    boxAt(0.0f, 0.51f, 0.08f, 0.20f, 0.10f, 0.20f);      // group head
+    boxAt(0.0f, 0.44f, 0.08f, 0.05f, 0.05f, 0.05f);      // spout
+    for (int side = -1; side <= 1; side += 2) {          // knobs
+        boxAt(side * 0.24f, 0.68f, 0.32f, 0.09f, 0.09f, 0.04f);
+    }
+    glColor3f(0.20f, 0.90f, 0.35f);
+    boxAt(0.0f, 0.68f, 0.31f, 0.05f, 0.05f, 0.02f);      // power light
+
+    glColor3f(0.96f, 0.96f, 0.94f);                      // cup under the spout
+    glPushMatrix();
+    glTranslatef(0.0f, 0.09f, 0.08f);
+    shapes::cylinder(0.08f, 0.14f, 10);
+    glColor3f(0.30f, 0.17f, 0.08f);
+    glTranslatef(0.0f, 0.142f, 0.0f);
+    shapes::disk(0.065f, 10);                            // coffee
+    glPopMatrix();
+}
+
+// Ease in and out: slow at u = 0 and u = 1, fastest at u = 0.5.
+float easeInOutSine(float u) {
+    return 0.5f - 0.5f * std::cos(kPi * u);
+}
+
+// Fixed frame of the Newton's cradle.
+void drawCradleFrame() {
+    glColor3f(0.20f, 0.14f, 0.10f);
+    boxAt(0.0f, 0.03f, 0.0f, 2.0f * kCradleHalfW + 0.12f, 0.06f, 0.54f);
+    glColor3f(0.75f, 0.77f, 0.82f);
+    for (int z = -1; z <= 1; z += 2) {
+        boxAt(0.0f, kCradleBarY, z * kCradleHalfD, 2.0f * kCradleHalfW, 0.035f, 0.035f);
+        for (int x = -1; x <= 1; x += 2) {
+            boxAt(x * kCradleHalfW, kCradleBarY * 0.5f, z * kCradleHalfD,
+                  0.035f, kCradleBarY, 0.035f);
+        }
+    }
+}
+
+// The swinging part. One eased value goes from the left apex (-A) to the right
+// apex (+A) and back; only the end ball on that side leaves the row.
+void drawCradleBalls(float time) {
+    const float phase = std::fmod(time / kCradleSwingSec, 2.0f);
+    const float u = (phase < 1.0f) ? phase : 2.0f - phase;
+    const float swing = kCradleSwingDeg * (2.0f * easeInOutSine(u) - 1.0f);
+
+    for (int i = 0; i < kCradleBalls; ++i) {
+        float angle = 0.0f;
+        if (i == 0)                angle = std::min(swing, 0.0f);
+        if (i == kCradleBalls - 1) angle = std::max(swing, 0.0f);
+
+        glPushMatrix();
+        glTranslatef((i - (kCradleBalls - 1) * 0.5f) * 2.0f * kCradleBallR,
+                     kCradleBarY, 0.0f);                  // pivot
+        glRotatef(angle, 0.0f, 0.0f, 1.0f);
+
+        glDisable(GL_LIGHTING);
+        glColor3f(0.15f, 0.15f, 0.17f);
+        glBegin(GL_LINES);                                // V-shaped strings
+        for (int z = -1; z <= 1; z += 2) {
+            glVertex3f(0.0f, 0.0f, z * kCradleHalfD);
+            glVertex3f(0.0f, -kCradleStringLen, 0.0f);
+        }
+        glEnd();
+        glEnable(GL_LIGHTING);
+
+        glColor3f(0.82f, 0.84f, 0.90f);
+        glTranslatef(0.0f, -kCradleStringLen, 0.0f);
+        shapes::sphere(kCradleBallR, 10, 6);
+        glPopMatrix();
+    }
+}
+
+// Metal base, cap and the two pools of wax.
+void drawLavaLampBody() {
+    glColor3f(0.62f, 0.64f, 0.70f);
+    shapes::cylinder(0.22f, 0.10f, 14);
+    shapes::cylinder(0.17f, kLavaBaseH, 14);
+    glPushMatrix();
+    glTranslatef(0.0f, kLavaBaseH + kLavaGlassH, 0.0f);
+    shapes::cylinder(0.17f, 0.06f, 14);
+    shapes::cone(0.12f, 0.18f, 14);
+    glPopMatrix();
+
+    glDisable(GL_LIGHTING);                               // glowing wax
+    glColor3f(1.0f, 0.38f, 0.12f);
+    for (float y : {kLavaBaseH + 0.03f, kLavaBaseH + kLavaGlassH - 0.02f}) {
+        glPushMatrix();
+        glTranslatef(0.0f, y, 0.0f);
+        glScalef(1.0f, 0.45f, 1.0f);
+        shapes::sphere(0.13f, 10, 5);
+        glPopMatrix();
+    }
+    glEnable(GL_LIGHTING);
+}
+
+// Bubbles rise from the lower pool into the upper one. They are smallest at
+// both ends (hidden in the wax), so restarting at the bottom is not visible.
+void drawLavaBubbles(float time) {
+    glDisable(GL_LIGHTING);
+    glColor3f(1.0f, 0.50f, 0.15f);
+    for (int i = 0; i < kLavaBubbles; ++i) {
+        const float f = std::fmod(time / kLavaRiseSec + static_cast<float>(i) / kLavaBubbles,
+                                  1.0f);
+        const float size = 0.4f + 0.6f * std::sin(kPi * f);
+        const float wobble = 2.0f * kPi * f + i * 2.4f;
+
+        glPushMatrix();
+        glTranslatef(0.05f * std::sin(wobble),
+                     kLavaBaseH + 0.04f + f * (kLavaGlassH - 0.08f),
+                     0.05f * std::cos(wobble));
+        shapes::sphere(kLavaBubbleR * size * (i % 2 == 0 ? 1.0f : 0.75f), 8, 5);
+        glPopMatrix();
+    }
+    glEnable(GL_LIGHTING);
+}
+
+// Cabinet, gravel, plants, rocks and the tank frame (all fixed).
+void drawAquariumStatic() {
+    const float floorY = kTankStandH;
+
+    glColor3f(0.20f, 0.15f, 0.12f);
+    boxAt(0.0f, kTankStandH * 0.5f, 0.0f, kTankW, kTankStandH, kTankL);
+    glColor3f(0.76f, 0.66f, 0.45f);
+    boxAt(0.0f, floorY + 0.05f, 0.0f, kTankW - 0.06f, 0.09f, kTankL - 0.06f);
+
+    glColor3f(0.15f, 0.58f, 0.28f);                       // water plants
+    for (int i = 0; i < 7; ++i) {
+        glPushMatrix();
+        glTranslatef(-0.24f + 0.05f * (i % 3), floorY + 0.09f, -0.90f + i * 0.30f);
+        shapes::cone(0.05f, 0.30f + 0.10f * (i % 3), 6);
+        glPopMatrix();
+    }
+    glColor3f(0.45f, 0.44f, 0.42f);                       // rocks
+    for (int i = -1; i <= 1; i += 2) {
+        glPushMatrix();
+        glTranslatef(0.10f, floorY + 0.12f, i * 0.55f);
+        glScalef(1.0f, 0.6f, 1.4f);
+        shapes::sphere(0.12f, 6, 4);
+        glPopMatrix();
+    }
+
+    glColor3f(0.10f, 0.11f, 0.13f);                       // corner posts and top rim
+    const float topY = floorY + kTankH;
+    for (int x = -1; x <= 1; x += 2) {
+        boxAt(x * kTankW * 0.5f, topY, 0.0f, 0.05f, 0.06f, kTankL + 0.05f);
+        boxAt(0.0f, topY, x * kTankL * 0.5f, kTankW + 0.05f, 0.06f, 0.05f);
+        for (int z = -1; z <= 1; z += 2) {
+            boxAt(x * kTankW * 0.5f, floorY + kTankH * 0.5f, z * kTankL * 0.5f,
+                  0.04f, kTankH, 0.04f);
+        }
+    }
+}
+
+// One fish, head towards +z. tailDeg swings the tail about its joint.
+void drawFish(const Rgb& color, float tailDeg) {
+    glColor3f(color.r, color.g, color.b);
+    glPushMatrix();
+    glScalef(0.045f, 0.075f, 0.13f);
+    shapes::sphere(1.0f, 8, 5);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef(0.0f, 0.0f, -0.11f);                     // tail joint
+    glRotatef(tailDeg, 0.0f, 1.0f, 0.0f);
+    glNormal3f(1.0f, 0.0f, 0.0f);
+    glBegin(GL_TRIANGLES);
+    glVertex3f(0.0f,  0.00f,  0.00f);
+    glVertex3f(0.0f, -0.07f, -0.10f);
+    glVertex3f(0.0f,  0.07f, -0.10f);
+    glEnd();
+    glPopMatrix();
+
+    glColor3f(0.05f, 0.05f, 0.06f);
+    for (int side = -1; side <= 1; side += 2) {
+        boxAt(side * 0.04f, 0.015f, 0.07f, 0.012f, 0.022f, 0.022f);
+    }
+}
+
+// Each fish swims a long thin loop: mostly left and right, with a smooth turn
+// at each end. It always faces its direction of travel.
+void drawSwimmingFish(float time) {
+    int i = 0;
+    for (const FishSpec& f : kFish) {
+        const float a = 2.0f * kPi * time / f.periodSec + f.phaseRad;
+        const float dx =  kFishTurnHalf * std::cos(a);    // derivative of x
+        const float dz = -kFishSwimHalf * std::sin(a);    // derivative of z
+
+        glPushMatrix();
+        glTranslatef(f.x + kFishTurnHalf * std::sin(a),
+                     kTankStandH + f.y,
+                     kFishSwimHalf * std::cos(a));
+        glRotatef(std::atan2(dx, dz) / kDegToRad, 0.0f, 1.0f, 0.0f);
+        glScalef(f.scale, f.scale, f.scale);
+        drawFish(f.color, kTailWagDeg * std::sin(2.0f * kPi * kTailWagHz * time + i));
+        glPopMatrix();
+        ++i;
+    }
 }
 
 // ===========================================================================
@@ -1831,6 +2101,7 @@ public:
         addBenchColliders(ctx);
         addPlanetariumColliders(ctx);
         addCafeColliders(ctx);
+        addAquariumCollider(ctx);
         addMuseumColliders(ctx);
         addStairColliders(ctx);
         addBotanicalColliders(ctx);
@@ -1838,14 +2109,19 @@ public:
         ctx.log("hello from " + ctx.teamId() + " on plot " + ctx.plot().id);
     }
 
-    void update(const Frame&) override {}
+    void update(const Frame& frame) override {
+        animTime_ = static_cast<float>(frame.time);
+    }
 
-    void reset() override {}
+    void reset() override {
+        animTime_ = 0.0f;
+    }
 
     void onKey(int) override {}
 
     void draw(const Context&) const override {
         glCallList(scenery_);
+        drawCafeAnimations();
     }
 
 private:
@@ -1894,8 +2170,6 @@ private:
         // Museum forecourt, in front of its steps.
         flatAt(layout_.museumX, kPlazaY,
                layout_.museumZ + kMuseumHalfD + 3.0f, 14.0f, 6.0f);
-        // East patio for the second row of tables.
-        flatAt(layout_.cafeX + 7.5f, kPlazaY, kRowZ + kForecourtZ + 5.0f, 9.0f, 6.0f);
     }
 
     // One tree geometry, many placements (data in kTrees).
@@ -2091,6 +2365,7 @@ private:
         drawCafeFront();
         drawCafeAwning();
         drawCafeCounter();
+        drawCafeDecor();
         drawLedStrip(0.0f, kCafeWallTop - 0.17f, kCafeLedZ, kCafeCounterWidth);
         drawCafeSeating();
         drawCafePaintings();
@@ -2206,11 +2481,74 @@ private:
               kCafeCounterTopWidth, 0.16f, kCafeCounterTopDepth);
     }
 
+    // Fixed parts of the counter items and the aquarium (in the display list).
+    void drawCafeDecor() const {
+        glPushMatrix();
+        glTranslatef(kCoffeeMachineX, kCounterTopY, kCafeCounterZ);
+        drawCoffeeMachine();
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(kCradleX, kCounterTopY, kCafeCounterZ);
+        drawCradleFrame();
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(kLavaLampX, kCounterTopY, kCafeCounterZ);
+        drawLavaLampBody();
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(kTankX, kCafeSlab, kTankZ);
+        drawAquariumStatic();
+        glPopMatrix();
+    }
+
+    // Moving parts, drawn every frame. Solid things first, then the glass and
+    // water so that the bubbles and fish show through them.
+    void drawCafeAnimations() const {
+        glPushMatrix();
+        glTranslatef(layout_.cafeX, 0.0f, kRowZ);
+
+        glPushMatrix();
+        glTranslatef(kCradleX, kCounterTopY, kCafeCounterZ);
+        drawCradleBalls(animTime_);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(kLavaLampX, kCounterTopY, kCafeCounterZ);
+        drawLavaBubbles(animTime_);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(kTankX, kCafeSlab, kTankZ);
+        drawSwimmingFish(animTime_);
+        glPopMatrix();
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+
+        glColor4f(0.60f, 0.35f, 0.85f, 0.28f);             // lamp glass
+        glPushMatrix();
+        glTranslatef(kLavaLampX, kCounterTopY + kLavaBaseH, kCafeCounterZ);
+        shapes::cylinder(kLavaGlassR, kLavaGlassH, 14, false);
+        glPopMatrix();
+
+        glColor4f(0.35f, 0.70f, 0.95f, 0.22f);             // aquarium water
+        boxAt(kTankX, kTankBaseY + 0.10f + (kTankH - 0.18f) * 0.5f, kTankZ,
+              kTankW - 0.06f, kTankH - 0.18f, kTankL - 0.06f);
+
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        glPopMatrix();
+    }
+
     // One table geometry and one chair geometry, placed from data (kCafeTables).
     void drawCafeSeating() const {
         for (const TableSpec& t : kCafeTables) {
             glPushMatrix();
-            glTranslatef(t.dx, 0.0f, t.dz);
+            glTranslatef(t.dx, t.y, t.dz);
             drawCafeTable();
 
             // Two chairs, one each side, both facing the table.
@@ -2681,6 +3019,13 @@ private:
                          cz + kCafeCounterZ + kCafeCounterTopDepth * 0.5f});
     }
 
+    void addAquariumCollider(Context& ctx) const {
+        const float x = layout_.cafeX + kTankX;
+        const float z = kRowZ + kTankZ;
+        ctx.addCollider({x - kTankW * 0.5f, 0.0f, z - kTankL * 0.5f},
+                        {x + kTankW * 0.5f, kTankBaseY + kTankH, z + kTankL * 0.5f});
+    }
+
     // Axis-aligned box around a rectangle turned by yawDeg (museum frame).
     void addMuseumBox(Context& ctx, float cx, float cz, float hx, float hz,
                       float yawDeg, float height, float bottom = 0.0f) const {
@@ -2791,6 +3136,7 @@ private:
 
     Layout layout_;
     GLuint scenery_ = 0;
+    float animTime_ = 0.0f;   // seconds; changed only in update() and reset()
     GLuint paintings_[kPaintingCount] = {};
     GLuint signTextures_[kSignImageCount] = {};
     std::vector<BenchSpec> benches_;
