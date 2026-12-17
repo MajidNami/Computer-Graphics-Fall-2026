@@ -36,7 +36,7 @@ void drawTerminalInterior(const InteriorTextures& textures);
 // Reusable compiled OpenGL display lists for animated concourse conveyor components.
 struct InteriorDynamicLists {
     GLuint conveyorRoller = 0;  // cylindrical drive roller (reused 2x/frame)
-    GLuint conveyorSlat = 0;    // single belt cleat at origin (uses caller color, reused 18x/frame)
+    GLuint conveyorSlat = 0;    // single belt cleat at origin (uses caller color, reused 8x/frame)
     GLuint luggage[4]{};        // 4 multi-part suitcase variants
 };
 

@@ -17,7 +17,7 @@ struct TerminalDynamicLists {
     GLuint slidingDoorOpaque = 0;  // steel door frame + orange push bar (reused 4x/frame)
     GLuint slidingDoorGlass = 0;   // glazed door pane (inherits caller color/alpha, reused 4x/frame)
     GLuint barrierBase = 0;        // concrete curb, pedestal, and hinge cap
-    GLuint barrierArm = 0;         // 6-segment striped boom arm
+    GLuint barrierArm = 0;         // 4-segment striped boom arm
 };
 
 // Compiles reusable sliding-door and boom-barrier sub-assemblies during Zone::init().

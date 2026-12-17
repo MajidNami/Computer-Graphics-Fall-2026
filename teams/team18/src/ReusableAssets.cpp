@@ -4,6 +4,7 @@
 
 #include <citylab/CityLab.h>
 
+#include "CustomShapes.h"
 #include "TerminalAnimation.h"
 
 namespace team18 {
@@ -164,33 +165,22 @@ void drawBusSteeringWheel() {
 }
 
 void drawBusDriverCockpitStatic() {
-    // Placed in Bus Root space on the +X (left-hand driver) side of the hollowed front cab
-    // (floor y = 1.30, z in [3.65, 5.45]).
-    // 1. Cockpit rubber floor mat
-    setColor({0.14f, 0.15f, 0.18f});
-    drawBoxAt(0.0f, 1.30f, 4.55f, 2.56f, 0.02f, 1.72f);
-
-    // 2. Front dashboard console & glowing instrument cluster
+    // Placed in Bus Root space on the +X (left-hand driver) side of the hollowed front cab.
+    // 1. Front dashboard console & glowing instrument cluster
     setColor(kSteelDark);
-    drawBoxAt(0.66f, 1.32f, 5.14f, 1.22f, 0.58f, 0.42f);   // main dash body
-    setColor(kConcreteMid);
-    drawBoxAt(0.66f, 1.90f, 5.15f, 1.24f, 0.05f, 0.40f);   // upper dash cowl
-    setColor(kSteelDark);
-    drawBoxAt(0.72f, 1.95f, 5.12f, 0.52f, 0.13f, 0.28f);   // instrument binnacle hood
+    drawBoxAt(0.66f, 1.30f, 5.14f, 1.22f, 0.65f, 0.42f);   // main dash body + cowl
     setColor({0.22f, 0.78f, 0.94f});
-    drawBoxAt(0.72f, 1.96f, 4.97f, 0.44f, 0.09f, 0.02f);   // illuminated gauge panel
+    drawBoxAt(0.72f, 1.95f, 5.04f, 0.48f, 0.11f, 0.16f);   // illuminated gauge panel
 
-    // Side farebox & transit switch console
+    // Side farebox console
     setColor(kConcreteMid);
-    drawBoxAt(0.16f, 1.32f, 4.92f, 0.24f, 0.54f, 0.30f);
-    setColor(kTransitOrange);
-    drawBoxAt(0.16f, 1.86f, 4.92f, 0.18f, 0.03f, 0.22f);
+    drawBoxAt(0.16f, 1.30f, 4.92f, 0.24f, 0.58f, 0.30f);
 
-    // 3. Driver's seat (pedestal, cushion, angled backrest, headrest) at x = +0.72, z = 4.18
+    // 2. Driver's seat (pedestal, cushion, angled backrest) at x = +0.72, z = 4.18
     setColor(kSteelDark);
     glPushMatrix();
-    glTranslatef(0.72f, 1.32f, 4.18f);
-    shapes::cylinder(0.075f, 0.34f, 10, true);
+    glTranslatef(0.72f, 1.30f, 4.18f);
+    shapes::cylinder(0.075f, 0.36f, 6, true);
     glPopMatrix();
 
     setColor(kTransitBlue);
@@ -199,17 +189,15 @@ void drawBusDriverCockpitStatic() {
     glTranslatef(0.72f, 1.76f, 4.00f);
     glRotatef(-10.0f, 1.0f, 0.0f, 0.0f);                   // recline backrest toward -Z
     setColor(kTransitBlue);
-    drawBoxAt(0.0f, 0.0f, 0.0f, 0.46f, 0.56f, 0.09f);      // backrest
-    setColor(kTransitOrange);
-    drawBoxAt(0.0f, 0.58f, 0.0f, 0.24f, 0.16f, 0.08f);     // headrest
+    drawBoxAt(0.0f, 0.0f, 0.0f, 0.46f, 0.64f, 0.09f);      // backrest
     glPopMatrix();
 
-    // 4. Static steering column shaft (animated wheel attaches at tip)
+    // 3. Static steering column shaft (animated wheel attaches at tip)
     glPushMatrix();
     glTranslatef(0.72f, 1.80f, 4.94f);
     glRotatef(-38.0f, 1.0f, 0.0f, 0.0f);
     setColor(kSteelDark);
-    shapes::cylinder(0.028f, 0.40f, 10, true);
+    shapes::cylinder(0.028f, 0.40f, 6, false);
     glPopMatrix();
 }
 
@@ -254,35 +242,29 @@ void drawBusStaticNeutralGeometry() {
     drawBoxAt(0.0f, 0.32f, 5.52f, 2.76f, 0.32f, 0.22f);
     drawBoxAt(0.0f, 0.32f, -5.52f, 2.76f, 0.32f, 0.22f);
 
-    // 8. Rear window + 9..18. Side window bays on the rear passenger cabin (z <= 3.575)
+    // 8. Rear window + panoramic side window strips on the rear passenger cabin (z <= 3.575)
     setColor(kGlassTint);
     drawBoxAt(0.0f, 1.65f, -5.49f, 2.30f, 0.95f, 0.06f);
-    for (int i = 0; i < 5; ++i) {
-        const float wz = -3.6f + 1.8f * static_cast<float>(i);
-        const float d = (i < 4) ? 1.45f : 0.85f;
-        const float zPos = (i < 4) ? wz : 3.15f;
-        drawBoxAt(1.40f, 1.55f, zPos, 0.04f, 1.05f, d);
-        drawBoxAt(-1.40f, 1.55f, zPos, 0.04f, 1.05f, d);
-    }
+    drawBoxAt(1.40f, 1.55f, -0.45f, 0.04f, 1.05f, 8.10f);
+    drawBoxAt(-1.40f, 1.55f, -0.45f, 0.04f, 1.05f, 8.10f);
 
     // Curbside passenger doorway frame & lower stepwell backing (z in [3.93, 5.21], x = -1.40)
     setColor(kSteelDark);
     drawBoxAt(-1.38f, 0.42f, 4.56f, 0.04f, 0.88f, 1.20f);   // lower stepwell riser (keeps upper cab open)
     drawBoxAt(-1.395f, 0.40f, 4.57f, 0.07f, 0.06f, 1.28f);  // doorway bottom sill
-    drawBoxAt(-1.395f, 2.54f, 4.57f, 0.07f, 0.08f, 1.28f);  // doorway top lintel
     drawBoxAt(-1.395f, 0.46f, 3.97f, 0.07f, 2.08f, 0.08f);  // doorway rear jamb
     drawBoxAt(-1.395f, 0.46f, 5.18f, 0.07f, 2.08f, 0.06f);  // doorway front jamb
 
-    // Static driver cockpit assembly (floor, dash, farebox, seat, column shaft)
+    // Static driver cockpit assembly (dash, farebox, seat, column shaft)
     drawBusDriverCockpitStatic();
 
-    // 19 & 20. Front headlights (non-uniform scale on spheres)
+    // 19 & 20. Front headlights (smooth low-poly icosahedron)
     setColor(kLampGlow);
     for (const float hx : {-0.98f, 0.98f}) {
         glPushMatrix();
         glTranslatef(hx, 0.80f, 5.49f);
         glScalef(0.22f, 0.14f, 0.08f);
-        shapes::sphere(1.0f, 8, 6);
+        drawSmoothIcoSphere(1.0f);
         glPopMatrix();
     }
 
@@ -297,7 +279,7 @@ void drawBusStaticNeutralGeometry() {
     glPushMatrix();
     glTranslatef(-1.14f, 0.50f, 3.4f);
     glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
-    shapes::cylinder(0.045f, 2.28f, 8, true);
+    shapes::cylinder(0.045f, 2.28f, 6, false);
     glPopMatrix();
 }
 
@@ -337,7 +319,7 @@ void drawPlatformColumn(float radialScale) {
     glPushMatrix();
     glTranslatef(0.0f, 0.45f, 0.0f);
     glScalef(radialScale, 1.0f, radialScale);
-    shapes::cylinder(0.22f, 2.75f, 12, true);
+    shapes::cylinder(0.22f, 2.75f, 6, false);
     glPopMatrix();
 
     // 3. Decorative collar ring
@@ -345,7 +327,7 @@ void drawPlatformColumn(float radialScale) {
     glPushMatrix();
     glTranslatef(0.0f, 3.15f, 0.0f);
     glScalef(radialScale, 1.0f, radialScale);
-    shapes::cylinder(0.28f, 0.20f, 12, true);
+    shapes::cylinder(0.28f, 0.20f, 6, false);
     glPopMatrix();
 
     // 4 & 5. Two angled Y-struts reaching front (-z / +z) to support the canopy
@@ -354,7 +336,7 @@ void drawPlatformColumn(float radialScale) {
         glPushMatrix();
         glTranslatef(0.0f, 3.25f, 0.0f);
         glRotatef(dir * 38.0f, 1.0f, 0.0f, 0.0f);  // non-Y axis rotation
-        shapes::cylinder(0.12f, 1.85f, 10, true);
+        shapes::cylinder(0.12f, 1.85f, 6, false);
         glPopMatrix();
     }
 
@@ -364,22 +346,22 @@ void drawPlatformColumn(float radialScale) {
 }
 
 void drawTransitLamp() {
-    // 1. Hexagonal/octagonal concrete base plinth
+    // 1. Hexagonal concrete base plinth
     setColor(kConcreteMid);
-    shapes::cylinder(0.26f, 0.45f, 8, true);
+    shapes::cylinder(0.26f, 0.45f, 6, true);
 
     // 2. Main steel mast
     setColor(kSteelDark);
     glPushMatrix();
     glTranslatef(0.0f, 0.45f, 0.0f);
-    shapes::cylinder(0.09f, 4.55f, 10, true);
+    shapes::cylinder(0.09f, 4.55f, 6, false);
     glPopMatrix();
 
     // 3. Cantilever bracket arm reaching toward +z (non-Y rotation)
     glPushMatrix();
     glTranslatef(0.0f, 4.95f, 0.0f);
     glRotatef(75.0f, 1.0f, 0.0f, 0.0f);
-    shapes::cylinder(0.06f, 1.35f, 8, true);
+    shapes::cylinder(0.06f, 1.35f, 6, false);
     glPopMatrix();
 
     // 4. Luminaire housing hood
@@ -392,22 +374,23 @@ void drawTransitLamp() {
 }
 
 void drawStylizedTree() {
-    // 1. Square raised planter curb
+    // 1. Square raised planter curb & planar soil bed
     setColor(kConcreteLight);
     drawBoxAt(0.0f, 0.0f, 0.0f, 2.2f, 0.30f, 2.2f);
 
-    // 2. Soil bed
-    setColor(kTrunkBrown);
-    drawBoxAt(0.0f, 0.30f, 0.0f, 1.9f, 0.06f, 1.9f);
-
-    // 3. Trunk
     setColor(kTrunkBrown);
     glPushMatrix();
-    glTranslatef(0.0f, 0.35f, 0.0f);
-    shapes::cylinder(0.20f, 2.15f, 10, true);
+    glTranslatef(0.0f, 0.305f, 0.0f);
+    shapes::plane(1.9f, 1.9f);
     glPopMatrix();
 
-    // 4, 5, 6. Three layered foliage clusters (non-uniform scales on leaf nodes)
+    // 3. Trunk
+    glPushMatrix();
+    glTranslatef(0.0f, 0.30f, 0.0f);
+    shapes::cylinder(0.20f, 2.20f, 6, false);
+    glPopMatrix();
+
+    // 4, 5, 6. Three layered foliage clusters (smooth 12-face spheres with non-uniform scales)
     setColor(kLeafGreenA);
     glPushMatrix();
     glTranslatef(0.0f, 3.05f, 0.0f);
@@ -436,21 +419,18 @@ void drawWaitingBenchUnit() {
     drawBoxAt(-0.85f, 0.0f, 0.0f, 0.18f, 0.42f, 0.56f);
     drawBoxAt(0.85f, 0.0f, 0.0f, 0.18f, 0.42f, 0.56f);
 
-    // 3, 4, 5. Three wooden seat slats
+    // 3. Wooden contoured seat deck
     setColor(kWoodWarm);
-    for (int i = 0; i < 3; ++i) {
-        const float z = -0.16f + 0.16f * static_cast<float>(i);
-        drawBoxAt(0.0f, 0.42f, z, 2.10f, 0.06f, 0.12f);
-    }
+    drawBoxAt(0.0f, 0.42f, 0.0f, 2.10f, 0.06f, 0.46f);
 
-    // 6. Angled backrest (non-Y rotation)
+    // 4. Angled backrest (non-Y rotation)
     glPushMatrix();
     glTranslatef(0.0f, 0.72f, -0.25f);
     glRotatef(-14.0f, 1.0f, 0.0f, 0.0f);
     shapes::box(2.10f, 0.38f, 0.06f);
     glPopMatrix();
 
-    // 7. Central metal armrest divider
+    // 5. Central metal armrest divider
     setColor(kSteelDark);
     drawBoxAt(0.0f, 0.48f, -0.02f, 0.06f, 0.22f, 0.48f);
 }

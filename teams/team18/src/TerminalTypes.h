@@ -219,14 +219,12 @@ constexpr BenchPlacement kWaitingBenches[5] = {
     {17.8f, kPlazaY, kWaitPavilionZ, 0.0f, 0.95f},
 };
 
-// 6 waiting seat bench rows (3 seats each) in the east waiting lounge, facing -z.
-constexpr BenchPlacement kInteriorBenchRows[6] = {
-    {6.2f, kInteriorFloorY, -3.2f, 180.0f, 1.00f},
-    {10.2f, kInteriorFloorY, -3.2f, 180.0f, 1.00f},
-    {6.2f, kInteriorFloorY, -0.2f, 180.0f, 1.00f},
-    {10.2f, kInteriorFloorY, -0.2f, 180.0f, 1.00f},
-    {6.2f, kInteriorFloorY, 2.8f, 180.0f, 1.00f},
-    {10.2f, kInteriorFloorY, 2.8f, 180.0f, 1.00f},
+// 4 waiting seat bench rows (3 seats each) in the east waiting lounge, facing -z.
+constexpr BenchPlacement kInteriorBenchRows[4] = {
+    {6.6f, kInteriorFloorY, -2.2f, 180.0f, 1.00f},
+    {10.4f, kInteriorFloorY, -2.2f, 180.0f, 1.00f},
+    {6.6f, kInteriorFloorY, 1.8f, 180.0f, 1.00f},
+    {10.4f, kInteriorFloorY, 1.8f, 180.0f, 1.00f},
 };
 
 // 2 static coach buses parked at Boarding Bays 1 and 2.

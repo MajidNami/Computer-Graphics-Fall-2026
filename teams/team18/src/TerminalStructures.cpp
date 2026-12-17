@@ -43,7 +43,7 @@ void drawRoadSignPost(float x, float z, float yawDeg, GLuint texId, const Rgb& a
     setColor(kSteelDark);
     glPushMatrix();
     glTranslatef(0.0f, 0.14f, 0.0f);
-    shapes::cylinder(0.075f, 2.55f, 10, true);
+    shapes::cylinder(0.075f, 2.55f, 6, true);
     glPopMatrix();
 
     // Sign backing cabinet & top accent bar
@@ -115,14 +115,14 @@ void drawBarrierBaseGeometry() {
     glPushMatrix();
     glTranslatef(-2.2f, 0.95f, 0.25f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    shapes::cylinder(0.12f, 0.50f, 10, true);
+    shapes::cylinder(0.12f, 0.50f, 6, true);
     glPopMatrix();
 }
 
 void drawBarrierArmGeometry() {
-    for (int s = 0; s < 6; ++s) {
+    for (int s = 0; s < 4; ++s) {
         setColor(s % 2 == 0 ? Rgb{0.88f, 0.20f, 0.18f} : kMarkingWhite);
-        drawBoxAt(-1.8f + 0.72f * static_cast<float>(s), 0.91f, 0.0f, 0.70f, 0.08f, 0.08f);
+        drawBoxAt(-1.65f + 1.08f * static_cast<float>(s), 0.91f, 0.0f, 1.06f, 0.08f, 0.08f);
     }
 }
 
@@ -152,24 +152,16 @@ void drawTerminalSecondFloor() {
     setColor(kTransitBlue);
     drawBoxAt(0.0f, kTerminalSecondH - 0.45f, 0.0f, 32.8f, 0.48f, 16.4f);
 
-    // Level 3 leaves: 6 front panoramic upper-story windows
+    // Level 3 leaves: panoramic upper-story front and rear window ribbons
     setColor(kGlassTint);
-    for (int i = 0; i < 6; ++i) {
-        const float wx = -12.5f + 5.0f * static_cast<float>(i);
-        drawBoxAt(wx, 0.85f, 7.62f, 4.0f, 2.15f, 0.08f);
-    }
+    drawBoxAt(0.0f, 0.85f, 7.62f, 29.0f, 2.15f, 0.08f);
+    drawBoxAt(0.0f, 0.85f, -7.62f, 26.8f, 2.15f, 0.08f);
 
     // Level 3 leaves: 5 vertical architectural steel mullions between upper bays
     setColor(kSteelDark);
     for (int i = 0; i < 5; ++i) {
         const float mx = -10.0f + 5.0f * static_cast<float>(i);
         drawBoxAt(mx, 0.55f, 7.68f, 0.30f, 2.75f, 0.22f);
-    }
-
-    // Level 3 leaves: 4 rear upper-story windows facing the boarding platform
-    setColor(kGlassTint);
-    for (const float wx : {-11.0f, -4.0f, 4.0f, 11.0f}) {
-        drawBoxAt(wx, 0.85f, -7.62f, 4.8f, 2.15f, 0.08f);
     }
 
     glPopMatrix();
@@ -273,13 +265,12 @@ void drawTerminalGroundShell() {
         drawBoxAt(px, 0.0f, 7.85f, 0.90f, kTerminalGroundH, 0.45f);
     }
 
-    // Level 3 leaves: curtain window mullions & perimeter frames (2 front, 2 rear)
+    // Level 3 leaves: curtain window mullions & sills (2 front, 2 rear)
     setColor(kSteelDark);
     for (const float wz : {7.66f, -7.66f}) {
         for (const float wx : {-10.5f, 10.5f}) {
             drawBoxAt(wx, kTerminalWinMinY, wz, 5.20f, 0.07f, 0.34f);
             drawBoxAt(wx, kTerminalWinMaxY - 0.07f, wz, 5.20f, 0.07f, 0.34f);
-            drawBoxAt(wx, 2.65f, wz, 5.20f, 0.07f, 0.14f);
             drawBoxAt(wx, kTerminalWinMinY, wz, 0.09f, kTerminalWinMaxY - kTerminalWinMinY, 0.14f);
         }
     }
@@ -683,14 +674,14 @@ void drawTerminalSignPylon() {
     glPushMatrix();
     glTranslatef(0.0f, 5.85f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    shapes::torus(0.55f, 0.10f, 14, 8);
+    shapes::torus(0.55f, 0.10f, 10, 4);
     glPopMatrix();
 
     setColor(kLampGlow);
     glPushMatrix();
     glTranslatef(0.0f, 5.85f, 0.0f);
     glScalef(0.28f, 0.35f, 0.22f);  // non-uniform scale
-    shapes::sphere(1.0f, 10, 6);
+    drawSmoothIcoSphere(1.0f);
     glPopMatrix();
 
     glPopMatrix();
@@ -736,7 +727,7 @@ void drawVehicleAccessSigns(const InteriorTextures& textures) {
 
 void drawDecorativeFountain() {
     constexpr float kTwoPi = 6.28318530717958647692f;
-    constexpr int kSlices = 16;
+    constexpr int kSlices = 10;
     constexpr float kBaseStepH = 0.14f;
     constexpr float kWallTopY = 0.48f;
     constexpr float kOuterWallR = 1.82f;
@@ -745,7 +736,7 @@ void drawDecorativeFountain() {
     glPushMatrix();
     glTranslatef(kFountainX, kPlazaY, kFountainZ);
 
-    // 1. Outer stepped octagonal/hexadecagonal plinth base (r = 1.95 m, y = 0 .. 0.14 m)
+    // 1. Outer stepped decagonal plinth base (r = 1.95 m, y = 0 .. 0.14 m)
     setColor(kConcreteMid);
     shapes::cylinder(kFountainOuterRadius, kBaseStepH, kSlices, true);
 
@@ -797,46 +788,46 @@ void drawDecorativeFountain() {
     setColor(kTransitBlue);
     glPushMatrix();
     glTranslatef(0.0f, kWallTopY - 0.07f, 0.0f);
-    shapes::cylinder(kOuterWallR + 0.025f, 0.06f, kSlices, true);
+    shapes::cylinder(kOuterWallR + 0.025f, 0.06f, kSlices, false);
     glPopMatrix();
 
     // 5. Central multi-tier fountain pedestal, upper catch bowl, and spray nozzle
     setColor(kConcreteMid);
     glPushMatrix();
     glTranslatef(0.0f, 0.18f, 0.0f);
-    shapes::cylinder(0.46f, 0.28f, 12, true);
+    shapes::cylinder(0.46f, 0.28f, 8, true);
     glPopMatrix();
 
     setColor(kConcreteLight);
     glPushMatrix();
     glTranslatef(0.0f, 0.46f, 0.0f);
-    shapes::cylinder(0.24f, 0.52f, 12, true);
+    shapes::cylinder(0.24f, 0.52f, 8, false);
     glPopMatrix();
 
     // Upper catch-basin bowl + transit accent ring
     setColor(kConcreteLight);
     glPushMatrix();
     glTranslatef(0.0f, 0.98f, 0.0f);
-    shapes::cylinder(0.62f, 0.14f, 14, true);
+    shapes::cylinder(0.62f, 0.14f, 8, true);
     glPopMatrix();
 
     setColor(kTransitBlue);
     glPushMatrix();
     glTranslatef(0.0f, 1.07f, 0.0f);
-    shapes::cylinder(0.645f, 0.05f, 14, true);
+    shapes::cylinder(0.645f, 0.05f, 8, false);
     glPopMatrix();
 
     // Upper finial & brass/orange spray nozzle tip at y_local = 1.48 m (kFountainNozzleLocalY)
     setColor(kSteelDark);
     glPushMatrix();
     glTranslatef(0.0f, 1.12f, 0.0f);
-    shapes::cylinder(0.14f, 0.24f, 10, true);
+    shapes::cylinder(0.14f, 0.24f, 6, true);
     glPopMatrix();
 
     setColor(kTransitOrange);
     glPushMatrix();
     glTranslatef(0.0f, 1.36f, 0.0f);
-    shapes::cylinder(0.085f, kFountainNozzleLocalY - 1.36f, 10, true);
+    shapes::cylinder(0.085f, kFountainNozzleLocalY - 1.36f, 6, true);
     glPopMatrix();
 
     // 6. Translucent shallow water pool discs (lower basin + upper catch bowl)

@@ -479,30 +479,35 @@ void drawBezierRouteOverlay() {
 }
 
 void drawFountainParticles(const TerminalAnimState& state) {
-    // Render all active droplets in a single batched GL_TRIANGLES call using low-poly
-    // unit icosahedrons (20 faces = 60 verts/particle => 115 * 60 = 6,900 verts total)
-    // with per-vertex unit spherical normals so GL_SMOOTH produces round water droplets.
+    // Render all active droplets in a single batched GL_TRIANGLES call using a low-poly
+    // 12-face smooth gyroelongated unit sphere (8 unit vertices, 12 faces = 36 verts/droplet
+    // => 104 * 36 = 3,744 verts total) with exact unit spherical normals for smooth shading.
     struct UnitVec3 {
         float x;
         float y;
         float z;
     };
-    constexpr float kPhi = 1.6180339887498948482f;
-    // Normalized golden-ratio coordinates: a = 1 / sqrt(1 + phi^2), b = phi / sqrt(1 + phi^2)
-    constexpr float kA = 0.5257311121191336060f;
-    constexpr float kB = 0.8506508083520399322f;
-    static_assert(kPhi > 1.6f, "Golden ratio check");
+    constexpr float kY = 1.0f / 3.0f;
+    // sqrt(8) / 3 = 0.9428090415820634f; split along 0/120/240 deg and 60/180/300 deg
+    constexpr float kR = 0.9428090415820634f;
+    constexpr float kHalfR = 0.4714045207910317f;       // kR * cos(60 deg)
+    constexpr float kSin60R = 0.8164965809277260f;      // kR * sin(60 deg)
 
-    static constexpr std::array<UnitVec3, 12> kIcoVerts{{
-        {-kA,  kB,  0.0f}, { kA,  kB,  0.0f}, {-kA, -kB,  0.0f}, { kA, -kB,  0.0f},
-        { 0.0f, -kA,  kB}, { 0.0f,  kA,  kB}, { 0.0f, -kA, -kB}, { 0.0f,  kA, -kB},
-        { kB,  0.0f, -kA}, { kB,  0.0f,  kA}, {-kB,  0.0f, -kA}, {-kB,  0.0f,  kA},
+    static constexpr std::array<UnitVec3, 8> kDropVerts{{
+        {   0.0f,  1.0f,      0.0f},   // 0: north pole
+        {     kR,    kY,      0.0f},   // 1: upper 0 deg
+        {-kHalfR,    kY, -kSin60R},   // 2: upper 120 deg
+        {-kHalfR,    kY,  kSin60R},   // 3: upper 240 deg
+        { kHalfR,   -kY, -kSin60R},   // 4: lower 60 deg
+        {    -kR,   -kY,      0.0f},   // 5: lower 180 deg
+        { kHalfR,   -kY,  kSin60R},   // 6: lower 300 deg
+        {   0.0f, -1.0f,      0.0f},   // 7: south pole
     }};
-    static constexpr std::array<std::array<int, 3>, 20> kIcoFaces{{
-        {{0, 11, 5}}, {{0, 5, 1}},  {{0, 1, 7}},   {{0, 7, 10}}, {{0, 10, 11}},
-        {{1, 5, 9}},  {{5, 11, 4}}, {{11, 10, 2}}, {{10, 7, 6}}, {{7, 1, 8}},
-        {{3, 9, 4}},  {{3, 4, 2}},  {{3, 2, 6}},   {{3, 6, 8}},  {{3, 8, 9}},
-        {{4, 9, 5}},  {{2, 4, 11}}, {{6, 2, 10}},  {{8, 6, 7}},  {{9, 8, 1}},
+    static constexpr std::array<std::array<int, 3>, 12> kDropFaces{{
+        {{0, 1, 2}}, {{0, 2, 3}}, {{0, 3, 1}},
+        {{1, 4, 2}}, {{4, 5, 2}}, {{2, 5, 3}},
+        {{5, 6, 3}}, {{3, 6, 1}}, {{6, 4, 1}},
+        {{7, 5, 4}}, {{7, 6, 5}}, {{7, 4, 6}},
     }};
 
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -552,9 +557,9 @@ void drawFountainParticles(const TerminalAnimState& state) {
         const float cy = p.pos.y;
         const float cz = p.pos.z;
 
-        for (const auto& face : kIcoFaces) {
+        for (const auto& face : kDropFaces) {
             for (int corner = 0; corner < 3; ++corner) {
-                const UnitVec3& n = kIcoVerts[static_cast<std::size_t>(face[static_cast<std::size_t>(corner)])];
+                const UnitVec3& n = kDropVerts[static_cast<std::size_t>(face[static_cast<std::size_t>(corner)])];
                 glNormal3f(n.x, n.y, n.z);
                 glVertex3f(cx + radius * n.x, cy + radius * n.y, cz + radius * n.z);
             }

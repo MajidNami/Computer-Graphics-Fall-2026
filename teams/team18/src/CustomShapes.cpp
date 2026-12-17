@@ -222,7 +222,7 @@ void drawLatheWaterTank(float scale) {
         {0.38f, 1.92f}, {0.20f, 2.02f}, {0.22f, 2.15f}, {0.00f, 2.18f},
     };
     constexpr int kCount = static_cast<int>(sizeof(kProfile) / sizeof(kProfile[0]));
-    constexpr int kSlices = 20;  // 680 vertices total
+    constexpr int kSlices = 12;  // 504 triangulated vertices
 
     glPushMatrix();
     glScalef(scale, scale, scale);
@@ -306,6 +306,64 @@ void drawLatheWaterTank(float scale) {
     glEnd();
 
     glPopMatrix();
+}
+
+void drawSmoothIcoSphere(float radius) {
+    constexpr float kA = 0.5257311121191336060f;
+    constexpr float kB = 0.8506508083520399322f;
+    static constexpr float kVerts[12][3] = {
+        {-kA,  kB,  0.0f}, { kA,  kB,  0.0f}, {-kA, -kB,  0.0f}, { kA, -kB,  0.0f},
+        { 0.0f, -kA,  kB}, { 0.0f,  kA,  kB}, { 0.0f, -kA, -kB}, { 0.0f,  kA, -kB},
+        { kB,  0.0f, -kA}, { kB,  0.0f,  kA}, {-kB,  0.0f, -kA}, {-kB,  0.0f,  kA},
+    };
+    static constexpr int kFaces[20][3] = {
+        {0, 11, 5}, {0, 5, 1},  {0, 1, 7},   {0, 7, 10}, {0, 10, 11},
+        {1, 5, 9},  {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8},
+        {3, 9, 4},  {3, 4, 2},  {3, 2, 6},   {3, 6, 8},  {3, 8, 9},
+        {4, 9, 5},  {2, 4, 11}, {6, 2, 10},  {8, 6, 7},  {9, 8, 1},
+    };
+    glBegin(GL_TRIANGLES);
+    for (const auto& f : kFaces) {
+        for (int c = 0; c < 3; ++c) {
+            const float* n = kVerts[f[c]];
+            glNormal3fv(n);
+            glVertex3f(radius * n[0], radius * n[1], radius * n[2]);
+        }
+    }
+    glEnd();
+}
+
+void drawSmoothLowPolySphere(float radius) {
+    constexpr float kY = 1.0f / 3.0f;
+    constexpr float kR = 0.9428090415820634f;       // sqrt(8) / 3
+    constexpr float kHalfR = 0.4714045207910317f;   // kR * cos(60 deg)
+    constexpr float kSin60R = 0.8164965809277260f;  // kR * sin(60 deg)
+
+    static constexpr float kVerts[8][3] = {
+        {   0.0f,  1.0f,      0.0f},
+        {     kR,    kY,      0.0f},
+        {-kHalfR,    kY, -kSin60R},
+        {-kHalfR,    kY,  kSin60R},
+        { kHalfR,   -kY, -kSin60R},
+        {    -kR,   -kY,      0.0f},
+        { kHalfR,   -kY,  kSin60R},
+        {   0.0f, -1.0f,      0.0f},
+    };
+    static constexpr int kFaces[12][3] = {
+        {0, 1, 2}, {0, 2, 3}, {0, 3, 1},
+        {1, 4, 2}, {4, 5, 2}, {2, 5, 3},
+        {5, 6, 3}, {3, 6, 1}, {6, 4, 1},
+        {7, 5, 4}, {7, 6, 5}, {7, 4, 6},
+    };
+    glBegin(GL_TRIANGLES);
+    for (const auto& f : kFaces) {
+        for (int c = 0; c < 3; ++c) {
+            const float* n = kVerts[f[c]];
+            glNormal3fv(n);
+            glVertex3f(radius * n[0], radius * n[1], radius * n[2]);
+        }
+    }
+    glEnd();
 }
 
 }  // namespace team18

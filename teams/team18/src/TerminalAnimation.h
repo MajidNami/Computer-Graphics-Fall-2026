@@ -52,7 +52,7 @@ constexpr float kConveyorSpeedMps = 0.85f;
 constexpr float kConveyorRollerRadiusM = 0.08f;
 
 // Stage 3 decorative fountain particle system constants (fixed-capacity pool, physical units).
-constexpr int kFountainPoolSize = 115;  // maintains >= 100 active icosahedrons (~6,900 verts, +3,540 net)
+constexpr int kFountainPoolSize = 104;  // maintains >= 100 active smooth 12-face droplets (3,744 verts)
 constexpr std::uint32_t kFountainSeed = 18062026u;
 constexpr glm::vec3 kFountainGravity{0.0f, -9.81f, 0.0f};
 constexpr glm::vec3 kFountainWind{0.25f, 0.0f, -0.12f};
