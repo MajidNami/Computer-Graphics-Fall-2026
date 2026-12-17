@@ -421,6 +421,18 @@ constexpr float kLandingX1 = kStairX + kStairHoleHalf;
 constexpr float kLandingZ0 = -0.95f;
 constexpr float kLandingZ1 =  0.35f;
 
+// ---- Phase 2: proximity doors ----------------------------------------------
+constexpr float kDoorOpenDist      = 10.0f;  // viewer closer than this: open (m)
+constexpr float kDoorCloseDist     = 11.0f;  // farther than this: close (m)
+constexpr float kDoorMoveSec       = 1.2f;   // fully closed <-> fully open (s)
+constexpr float kDoorSensorHeight  = 4.0f;   // ignores a viewer on an upper floor (m)
+constexpr float kPlanDoorThickness = 0.06f;
+
+constexpr float kSlideTravel    = 2.3f;      // how far each museum leaf moves (m)
+constexpr float kSlideZ         = kMuseumHalfD + 0.14f;  // just in front of the wall
+constexpr float kSlideFrameW    = 0.10f;
+constexpr float kSlideFrameD    = 0.06f;
+
 enum class Plant { Cactus, Tropical, Flower, Carnivorous };
 
 struct BedSpec {
@@ -733,6 +745,21 @@ void drawDoorLeaves(float doorWidth, float doorHeight, float openDeg) {
         shapes::box(leafW, doorHeight, 0.06f);
         glPopMatrix();
     }
+}
+
+// Frame of one sliding glass leaf; origin at its bottom centre. handleSide
+// (-1 or 1) is the edge that meets the other leaf.
+void drawSlidingFrame(float w, float h, int handleSide) {
+    glColor3f(0.75f, 0.78f, 0.82f);
+    for (int side = -1; side <= 1; side += 2) {                 // stiles
+        boxAt(side * (w - kSlideFrameW) * 0.5f, h * 0.5f, 0.0f,
+              kSlideFrameW, h, kSlideFrameD);
+    }
+    for (float y : {kSlideFrameW * 0.5f, h - kSlideFrameW * 0.5f}) {   // rails
+        boxAt(0.0f, y, 0.0f, w - 2.0f * kSlideFrameW, kSlideFrameW, kSlideFrameD);
+    }
+    glColor3f(0.20f, 0.22f, 0.26f);
+    boxAt(handleSide * (w * 0.5f - 0.22f), 1.1f, 0.05f, 0.05f, 0.6f, 0.04f);
 }
 
 // HAND-MADE SHAPE 1: wedge (right triangular prism, 5 faces).
@@ -2216,6 +2243,44 @@ private:
     float p0_ = 0.0f, p1_ = 0.0f, v0_ = 0.0f, t_ = 1.0f, dur_ = 1.0f;
 };
 
+// ---- Proximity sensor and timing shared by the automatic doors --------------
+// open() runs from 0 (closed) to 1 (open) with ease in and out.
+class DoorMotion {
+public:
+    DoorMotion() { reset(); }
+
+    void place(float x, float y, float z) {      // bottom centre of the doorway
+        x_ = x;
+        y_ = y;
+        z_ = z;
+    }
+
+    void reset() {
+        amount_.set(0.0f);
+        wantOpen_ = false;
+    }
+
+    void update(float dt, const glm::vec3& eye) {
+        const float dist = std::hypot(eye.x - x_, eye.z - z_);
+        // Two distances, so the door does not flutter at the boundary.
+        const float limit = wantOpen_ ? kDoorCloseDist : kDoorOpenDist;
+        const bool near = dist < limit && eye.y < y_ + kDoorSensorHeight;
+        if (near != wantOpen_) {
+            wantOpen_ = near;
+            // Starts from the current position and speed: no jump on reversal.
+            amount_.moveTo(near ? 1.0f : 0.0f, kDoorMoveSec);
+        }
+        amount_.update(dt);
+    }
+
+    float open() const { return std::clamp(amount_.value(), 0.0f, 1.0f); }
+
+private:
+    EasedValue amount_;
+    bool  wantOpen_ = false;
+    float x_ = 0.0f, y_ = 0.0f, z_ = 0.0f;
+};
+
 // ---- Quadcopter and its controller -----------------------------------------
 //
 // Hierarchy:
@@ -2462,6 +2527,8 @@ public:
 
         benches_ = makeBenches(layout_);
         drone_.init(layout_);
+        planDoor_.place(layout_.planX, kFloorY, kRowZ + kWallRadius);
+        museumDoor_.place(layout_.museumX, kMuseumBase, layout_.museumZ + kSlideZ);
 
         // Everything that never moves goes into a display list, built once.
         scenery_ = glGenLists(1);
@@ -2488,12 +2555,16 @@ public:
         animTime_ = static_cast<float>(frame.time);
         electrons_.update(frame.dt);
         drone_.update(frame.dt);
+        planDoor_.update(frame.dt, frame.cameraPosition);
+        museumDoor_.update(frame.dt, frame.cameraPosition);
     }
 
     void reset() override {
         animTime_ = 0.0f;
         electrons_.reset();
         drone_.reset();
+        planDoor_.reset();
+        museumDoor_.reset();
     }
 
     void onKey(int key) override { drone_.press(key); }
@@ -2503,6 +2574,8 @@ public:
         drawCafeAnimations();
         electrons_.draw(layout_.atomX, layout_.atomZ);
         drone_.draw();
+        drawPlanetariumDoors();
+        drawMuseumDoors();            // glass, so drawn last
     }
 
 private:
@@ -2652,13 +2725,6 @@ private:
         }
         boxAt(0.0f, kWallTop - 0.175f, kWallRadius, 2.0f * pillarX + 0.4f, 0.35f, kWallThickness);
 
-        // Glass doors, hinged on their outer edges.
-        glColor3f(0.45f, 0.72f, 0.92f);
-        glPushMatrix();
-        glTranslatef(0.0f, kFloorY, kWallRadius);
-        drawDoorLeaves(2.0f * kPlanDoorHalfWidth, kPlanDoorHeight, kPlanDoorOpenDeg);
-        glPopMatrix();
-
         // Cantilevered canopy: the hand-made wedge, stretched by a
         // non-uniform scale (width, thickness 0.5, depth 2.6).
         const float canopyWidth  = 2.0f * pillarX + 1.0f;
@@ -2679,6 +2745,48 @@ private:
             shapes::cylinder(0.07f, kWallTop - 0.40f - 0.03f, 10);
             glPopMatrix();
         }
+    }
+
+    // Hinged pair: each leaf swings outwards about its outer edge, using
+    // T(p) * R * T(-p) inside drawDoorLeaves (see rotateAboutPoint).
+    void drawPlanetariumDoors() const {
+        glColor3f(0.45f, 0.72f, 0.92f);
+        glPushMatrix();
+        glTranslatef(layout_.planX, kFloorY, kRowZ + kWallRadius);
+        drawDoorLeaves(2.0f * kPlanDoorHalfWidth, kPlanDoorHeight,
+                       kPlanDoorOpenDeg * planDoor_.open());
+        glPopMatrix();
+    }
+
+    // Sliding pair: each leaf translates sideways, away from the centre.
+    void drawMuseumDoors() const {
+        const float leafW = kMuseumDoorW * 0.5f;
+        const float slide = kSlideTravel * museumDoor_.open();
+
+        glPushMatrix();
+        glTranslatef(layout_.museumX, kMuseumBase, layout_.museumZ + kSlideZ);
+
+        // Solid parts first: metal frame and handle of both leaves.
+        for (int side = -1; side <= 1; side += 2) {
+            glPushMatrix();
+            glTranslatef(side * (leafW * 0.5f + slide), 0.0f, 0.0f);
+            drawSlidingFrame(leafW, kMuseumDoorH, -side);
+            glPopMatrix();
+        }
+
+        // Then the see-through panes.
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glColor4f(0.55f, 0.82f, 1.0f, 0.30f);
+        for (int side = -1; side <= 1; side += 2) {
+            boxAt(side * (leafW * 0.5f + slide), kMuseumDoorH * 0.5f, 0.0f,
+                  leafW - 2.0f * kSlideFrameW, kMuseumDoorH - 2.0f * kSlideFrameW, 0.02f);
+        }
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+
+        glPopMatrix();
     }
 
     // Outer shell, inner screen and a small crown.
@@ -3029,17 +3137,17 @@ private:
         }
     }
 
-    // Steps, open glass doors, sloping canopy (the hand-made wedge) and posts.
+    // Steps, door track, sloping canopy (the hand-made wedge) and posts.
     void drawMuseumEntrance() const {
         glColor3f(0.56f, 0.57f, 0.59f);
         boxAt(0.0f, 0.12f, kMuseumHalfD + 0.65f, 7.0f, 0.24f, 1.0f);
         boxAt(0.0f, 0.06f, kMuseumHalfD + 1.35f, 7.0f, 0.12f, 0.7f);
 
-        glColor3f(0.45f, 0.72f, 0.92f);
-        glPushMatrix();
-        glTranslatef(0.0f, kMuseumBase, kMuseumWallZ);
-        drawDoorLeaves(kMuseumDoorW, kMuseumDoorH, kMuseumDoorOpenDeg);
-        glPopMatrix();
+        // Head rail and floor track of the sliding doors (fixed).
+        const float railW = kMuseumDoorW + 2.0f * kSlideTravel + 0.2f;
+        glColor3f(0.30f, 0.33f, 0.38f);
+        boxAt(0.0f, kMuseumBase + kMuseumDoorH + 0.11f, kSlideZ, railW, 0.20f, 0.18f);
+        boxAt(0.0f, kMuseumBase + 0.01f, kSlideZ, railW, 0.02f, 0.10f);
 
         const float canopyY = kMuseumBase + kMuseumDoorH + 0.5f;
         glColor3f(0.78f, 0.82f, 0.88f);
@@ -3530,6 +3638,8 @@ private:
     GLuint signTextures_[kSignImageCount] = {};
     std::vector<BenchSpec> benches_;
     Electrons electrons_;
+    DoorMotion planDoor_;
+    DoorMotion museumDoor_;
     Quadcopter drone_;
 };
 
