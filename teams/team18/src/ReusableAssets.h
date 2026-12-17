@@ -28,9 +28,30 @@ struct BusDoorAnim {
     float frontSteerDeg = 0.0f;     // Front wheel steering yaw around vertical kingpin +Y (deg)
 };
 
+// Reusable compiled OpenGL display lists shared across all coach bus instances.
+// Every dynamic transform (bus pose, wheel roll, front steer, steering wheel, door hinge, ramp)
+// remains outside the display lists so all Phase 2 animations and livery colors stay intact.
+struct BusDisplayLists {
+    GLuint staticSkirt = 0;    // lower chassis skirt (uses caller color)
+    GLuint staticBody = 0;     // cabin & front cowl panels (uses caller color)
+    GLuint staticNeutral = 0;  // opaque frame, windows, cockpit (except wheel), lights, axle
+    GLuint staticGlass = 0;    // translucent windshield & driver-side cab glass
+    GLuint wheelAssembly = 0;  // tire torus, rim, hub, cross-spokes (reused 8x/frame)
+    GLuint steeringWheel = 0;  // grip rim, alignment band, hub, spokes (reused 2x/frame)
+    GLuint doorFrame = 0;      // passenger door hinge post & frame rails (reused 2x/frame)
+    GLuint doorSkirt = 0;      // lower painted door skirt (uses caller color)
+    GLuint doorGlass = 0;      // translucent passenger door glass (reused 2x/frame)
+    GLuint rampThreshold = 0;  // fixed threshold deck inside door hinge (reused 2x/frame)
+    GLuint rampLeaf = 0;       // telescopic ramp deck, curbs, tactile lip (reused 2x/frame)
+};
+
+// Compiles reusable static bus sub-assemblies during Zone::init().
+BusDisplayLists buildBusDisplayLists();
+
 // Multi-part coach bus standing on y = 0, facing +z (length 11 m, width 2.8 m).
 // Includes 4-level hierarchical passenger door & telescopic boarding ramp on the -x curbside.
-void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim = {});
+void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim = {},
+                  const BusDisplayLists* lists = nullptr);
 
 // Convenience placement loops driven by data arrays in TerminalTypes.h.
 void drawAllReusableAssets(bool includeBuses = true);

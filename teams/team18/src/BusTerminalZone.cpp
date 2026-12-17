@@ -38,8 +38,15 @@ public:
         drawWaitingPavilion();
         drawTerminalSignPylon();
         drawVehicleAccessSigns(interiorTextures_);
+        drawDecorativeFountain();
         drawAllReusableAssets(false);
         glEndList();
+
+        busLists_ = buildBusDisplayLists();
+        terminalDynLists_ = buildTerminalDynamicLists();
+        interiorDynLists_ = buildInteriorDynamicLists();
+
+        prewarmDisplayLists();
 
         resetAnimations(anim_);
 
@@ -97,6 +104,10 @@ public:
         ctx.addCollider({kLandmarkX - 1.6f, 0.0f, kLandmarkZ - 0.9f},
                         {kLandmarkX + 1.6f, 6.5f, kLandmarkZ + 0.9f});
 
+        // East Arrival Plaza Decorative Fountain
+        ctx.addCollider({kFountainX - kFountainOuterRadius, 0.0f, kFountainZ - kFountainOuterRadius},
+                        {kFountainX + kFountainOuterRadius, 2.2f, kFountainZ + kFountainOuterRadius});
+
         // Roadside BUS ENTRY and BUS EXIT sign posts flanking the gate throat
         ctx.addCollider({kEntrySignX - 0.25f, 0.0f, kEntrySignZ - 0.25f},
                         {kEntrySignX + 0.25f, 3.0f, kEntrySignZ + 0.25f});
@@ -145,9 +156,10 @@ public:
         const BusDoorRampState& bus1 = anim_.buses[0];
         drawCoachBus(kStaticBuses[0],
                      {bus1.door.currentValue, bus1.ramp.currentValue, bus1.rampTiltDeg,
-                      bus1.steeringWheelDeg, 0.0f, 0.0f});
+                      bus1.steeringWheelDeg, 0.0f, 0.0f},
+                     &busLists_);
 
-        // Moving Bus 2 following the 4-segment C1 cubic Bezier route
+        // Moving Bus 2 following the 12-segment C1 cubic Bezier route
         const BusDoorRampState& bus2 = anim_.buses[1];
         BusPlacement movingBus = kStaticBuses[1];
         movingBus.x = anim_.busPos.x;
@@ -156,15 +168,17 @@ public:
         movingBus.yawDeg = anim_.busYawDeg;
         drawCoachBus(movingBus,
                      {bus2.door.currentValue, bus2.ramp.currentValue, bus2.rampTiltDeg,
-                      bus2.steeringWheelDeg, anim_.busWheelSpinDeg, anim_.busFrontSteerDeg});
+                      bus2.steeringWheelDeg, anim_.busWheelSpinDeg, anim_.busFrontSteerDeg},
+                     &busLists_);
 
-        drawBusLaneBoomBarrier(anim_.barrierAngleDeg);
+        drawBusLaneBoomBarrier(anim_.barrierAngleDeg, &terminalDynLists_);
         if (anim_.showBezierPath) {
             drawBezierRouteOverlay();
         }
         drawMainTerminalHierarchy(interiorTextures_, interiorList_, groundShellList_, upperTerminalList_,
                                   ctx.frame().daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
-                                  anim_.conveyorRollerDeg);
+                                  anim_.conveyorRollerDeg, &terminalDynLists_, &interiorDynLists_);
+        drawFountainParticles(anim_);
     }
 
     void reset() override {
@@ -184,11 +198,63 @@ public:
     }
 
 private:
+    void prewarmDisplayLists() const {
+        // Execute every compiled display list once during init() with color/depth writes masked
+        // (GL_NEVER depth test) so the OpenGL driver finishes GPU compilation and texture uploads
+        // before Frame 1 draw() timing starts.
+        glPushAttrib(GL_ALL_ATTRIB_BITS);
+        glDisable(GL_LIGHTING);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_NEVER);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDepthMask(GL_FALSE);
+
+        auto warm = [](GLuint id) {
+            if (id != 0) {
+                glCallList(id);
+            }
+        };
+
+        warm(interiorList_);
+        warm(groundShellList_);
+        warm(upperTerminalList_);
+        warm(staticExteriorList_);
+
+        warm(busLists_.staticSkirt);
+        warm(busLists_.staticBody);
+        warm(busLists_.staticNeutral);
+        warm(busLists_.staticGlass);
+        warm(busLists_.wheelAssembly);
+        warm(busLists_.steeringWheel);
+        warm(busLists_.doorFrame);
+        warm(busLists_.doorSkirt);
+        warm(busLists_.doorGlass);
+        warm(busLists_.rampThreshold);
+        warm(busLists_.rampLeaf);
+
+        warm(terminalDynLists_.slidingDoorOpaque);
+        warm(terminalDynLists_.slidingDoorGlass);
+        warm(terminalDynLists_.barrierBase);
+        warm(terminalDynLists_.barrierArm);
+
+        warm(interiorDynLists_.conveyorRoller);
+        warm(interiorDynLists_.conveyorSlat);
+        for (const GLuint luggageId : interiorDynLists_.luggage) {
+            warm(luggageId);
+        }
+
+        glFinish();
+        glPopAttrib();
+    }
+
     InteriorTextures interiorTextures_{};
     GLuint interiorList_ = 0;
     GLuint groundShellList_ = 0;
     GLuint upperTerminalList_ = 0;
     GLuint staticExteriorList_ = 0;
+    BusDisplayLists busLists_{};
+    TerminalDynamicLists terminalDynLists_{};
+    InteriorDynamicLists interiorDynLists_{};
     TerminalAnimState anim_{};
 };
 

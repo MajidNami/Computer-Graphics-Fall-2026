@@ -76,9 +76,11 @@ float evaluateHoldCycle(double timeSec, float cycleSec, float openStartSec, floa
     return closedVal;
 }
 
-// Arc-length table for smooth physical-speed parameterization without speed surging.
+// Arc-length table for approximately constant physical-speed movement along the Bezier loop.
+// Uses kStepsPerSeg = 256 uniform parameter intervals (257 sample points) per Bezier segment
+// -> 3,072 intervals (3,073 cumulative samples) across all 12 segments.
 struct RouteArcTable {
-    static constexpr int kStepsPerSeg = 64;
+    static constexpr int kStepsPerSeg = 256;
     static constexpr int kTotalSamples = kBusRouteSegmentCount * kStepsPerSeg;
     std::array<float, kTotalSamples + 1> cumLength{};
     float totalLength = 0.0f;
@@ -139,6 +141,59 @@ float computeSignedCurvature(const CubicBezierSegment& seg, float t) {
         return 0.0f;
     }
     return (deriv.y * second.x - deriv.x * second.y) / (speedSq * std::sqrt(speedSq));
+}
+
+glm::vec3 getFountainNozzleOrigin() {
+    return {kFountainX, kPlazaY + kFountainNozzleLocalY, kFountainZ};
+}
+
+void spawnFountainParticle(std::mt19937& rng, FountainParticle& p, float initialAge) {
+    constexpr float kTwoPi = 6.28318530717958647692f;
+    std::uniform_real_distribution<float> angleDist(0.0f, kTwoPi);
+    std::uniform_real_distribution<float> slopeDist(0.06f, 0.25f);
+    std::uniform_real_distribution<float> speedYDist(3.85f, 4.95f);
+    std::uniform_real_distribution<float> lifeDist(0.95f, 1.28f);
+    std::uniform_real_distribution<float> sizeDist(0.034f, 0.064f);
+
+    const float theta = angleDist(rng);
+    const float slope = slopeDist(rng);
+    const float vy = speedYDist(rng);
+    const float radialSpeed = vy * slope;
+
+    p.pos = getFountainNozzleOrigin();
+    p.vel = {radialSpeed * std::cos(theta), vy, radialSpeed * std::sin(theta)};
+    p.age = initialAge;
+    p.lifetime = lifeDist(rng);
+    p.baseSize = sizeDist(rng);
+    p.active = true;
+}
+
+void stepParticleEuler(FountainParticle& p, float stepDt) {
+    // Explicit Euler with gravity, gentle breeze/wind, and linear aerodynamic drag:
+    //   a(t) = g + wind - k_drag * v(t)
+    //   v(t + dt) = v(t) + a(t) * dt
+    //   x(t + dt) = x(t) + v(t) * dt
+    const glm::vec3 acc = kFountainGravity + kFountainWind - kFountainDragCoeff * p.vel;
+    const glm::vec3 prevVel = p.vel;
+    p.vel += acc * stepDt;
+    p.pos += prevVel * stepDt;
+    p.age += stepDt;
+}
+
+void advanceParticle(std::mt19937& rng, FountainParticle& p, float dt) {
+    if (!p.active || dt <= 0.0f) {
+        return;
+    }
+    constexpr float kWaterSurfaceY = kPlazaY + kFountainWaterLocalY;  // 0.455 m
+    const int subSteps = (dt <= 0.105f) ? 1 : std::max(2, static_cast<int>(std::ceil(dt / 0.05f)));
+    const float subDt = dt / static_cast<float>(subSteps);
+    for (int s = 0; s < subSteps; ++s) {
+        stepParticleEuler(p, subDt);
+        // Recycle immediately upon lifetime expiration OR collision with the fountain water surface.
+        if (p.age >= p.lifetime || p.pos.y <= kWaterSurfaceY) {
+            spawnFountainParticle(rng, p, 0.0f);
+        }
+    }
 }
 
 }  // namespace
@@ -249,6 +304,25 @@ void resetAnimations(TerminalAnimState& state) {
     state.terminalDoorSlideM = kGlassDoorClosedSlideM;
     state.conveyorOffsetM = 0.0f;
     state.conveyorRollerDeg = 0.0f;
+
+    // Reset fixed-capacity fountain particle pool and PRNG deterministically, staggering initial ages
+    // so >= 100 particles form a full continuous fountain plume immediately after F8 reset.
+    constexpr float kWaterSurfaceY = kPlazaY + kFountainWaterLocalY;
+    state.particleRng.seed(kFountainSeed);
+    for (int i = 0; i < kFountainPoolSize; ++i) {
+        FountainParticle& p = state.particles[static_cast<std::size_t>(i)];
+        spawnFountainParticle(state.particleRng, p, 0.0f);
+        const float targetAge =
+            ((static_cast<float>(i) + 0.5f) / static_cast<float>(kFountainPoolSize)) * 0.92f * p.lifetime;
+        const int preSteps = std::max(1, static_cast<int>(std::ceil(targetAge / 0.02f)));
+        const float preDt = targetAge / static_cast<float>(preSteps);
+        for (int s = 0; s < preSteps; ++s) {
+            stepParticleEuler(p, preDt);
+            if (p.age >= p.lifetime || p.pos.y <= kWaterSurfaceY) {
+                spawnFountainParticle(state.particleRng, p, 0.0f);
+            }
+        }
+    }
 }
 
 void requestBusDoorToggle(TerminalAnimState& state, int busIndex) {
@@ -283,23 +357,13 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
     }
 
     // 2. Stage 2 Moving Bus along the 12-segment street-aligned C1 cubic Bezier loop.
-    //    Advances along physical arc length with curvature-modulated speed so straightaways
-    //    cruise steadily and corners slow naturally with zero surging or end-of-turn snap.
+    //    Advances at constant translational speed kBusSpeedMps along the cumulative arc-length table.
     const RouteArcTable& arcTable = getRouteArcTable();
     if (dt > 0.0f && arcTable.totalLength > 1e-5f) {
-        const int subSteps = std::max(1, static_cast<int>(std::ceil(dt / 0.02f)));
-        const float subDt = dt / static_cast<float>(subSteps);
-        for (int s = 0; s < subSteps; ++s) {
-            const CubicBezierSegment& curSeg =
-                kBusRouteSegments[static_cast<std::size_t>(state.busSegmentIndex)];
-            const float kappa = computeSignedCurvature(curSeg, state.busSegmentT);
-            const float speedMps = kBusCruiseSpeedMps / (1.0f + kBusCornerSlowdown * std::fabs(kappa));
-            const float ds = speedMps * subDt;
-
-            state.busArcLengthM = std::fmod(state.busArcLengthM + ds, arcTable.totalLength);
-            state.busTravelledM += ds;
-            mapArcLengthToSegment(state.busArcLengthM, state.busSegmentIndex, state.busSegmentT);
-        }
+        const float ds = kBusSpeedMps * dt;
+        state.busArcLengthM = std::fmod(state.busArcLengthM + ds, arcTable.totalLength);
+        state.busTravelledM += ds;
+        mapArcLengthToSegment(state.busArcLengthM, state.busSegmentIndex, state.busSegmentT);
     }
 
     const CubicBezierSegment& activeSeg =
@@ -316,7 +380,8 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
     if (speedSq > 1e-8f) {
         state.busYawDeg = std::atan2(derivXZ.x, derivXZ.y) * (180.0f / kPi);
         const float steerRad = std::atan(kBusWheelbaseM * signedCurvature);
-        targetSteerDeg = std::clamp(steerRad * (180.0f / kPi), -kBusMaxSteerDeg, kBusMaxSteerDeg);
+        const float steerDeg = steerRad * (180.0f / kPi);
+        targetSteerDeg = std::clamp(steerDeg, -kBusMaxSteerDeg, kBusMaxSteerDeg);
     }
 
     // Track curvature smoothly across C1/G2 curves so road wheels and cockpit wheel return
@@ -350,6 +415,11 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
                                         360.0f);
     if (state.conveyorRollerDeg < 0.0f) {
         state.conveyorRollerDeg += 360.0f;
+    }
+
+    // 6. Stage 3 decorative fountain particle pool Euler integration & continuous respawning.
+    for (auto& p : state.particles) {
+        advanceParticle(state.particleRng, p, dt);
     }
 }
 
@@ -406,6 +476,99 @@ void drawBezierRouteOverlay() {
             glPopMatrix();
         }
     }
+}
+
+void drawFountainParticles(const TerminalAnimState& state) {
+    // Render all active droplets in a single batched GL_TRIANGLES call using a low-poly
+    // 12-face smooth gyroelongated unit sphere (8 unit vertices, 12 faces = 36 verts/droplet
+    // => 104 * 36 = 3,744 verts total) with exact unit spherical normals for smooth shading.
+    struct UnitVec3 {
+        float x;
+        float y;
+        float z;
+    };
+    constexpr float kY = 1.0f / 3.0f;
+    // sqrt(8) / 3 = 0.9428090415820634f; split along 0/120/240 deg and 60/180/300 deg
+    constexpr float kR = 0.9428090415820634f;
+    constexpr float kHalfR = 0.4714045207910317f;       // kR * cos(60 deg)
+    constexpr float kSin60R = 0.8164965809277260f;      // kR * sin(60 deg)
+
+    static constexpr std::array<UnitVec3, 8> kDropVerts{{
+        {   0.0f,  1.0f,      0.0f},   // 0: north pole
+        {     kR,    kY,      0.0f},   // 1: upper 0 deg
+        {-kHalfR,    kY, -kSin60R},   // 2: upper 120 deg
+        {-kHalfR,    kY,  kSin60R},   // 3: upper 240 deg
+        { kHalfR,   -kY, -kSin60R},   // 4: lower 60 deg
+        {    -kR,   -kY,      0.0f},   // 5: lower 180 deg
+        { kHalfR,   -kY,  kSin60R},   // 6: lower 300 deg
+        {   0.0f, -1.0f,      0.0f},   // 7: south pole
+    }};
+    static constexpr std::array<std::array<int, 3>, 12> kDropFaces{{
+        {{0, 1, 2}}, {{0, 2, 3}}, {{0, 3, 1}},
+        {{1, 4, 2}}, {{4, 5, 2}}, {{2, 5, 3}},
+        {{5, 6, 3}}, {{3, 6, 1}}, {{6, 4, 1}},
+        {{7, 5, 4}}, {{7, 6, 5}}, {{7, 4, 6}},
+    }};
+
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+
+    glBegin(GL_TRIANGLES);
+    for (const auto& p : state.particles) {
+        if (!p.active || p.lifetime <= 1e-5f) {
+            continue;
+        }
+        const float u = std::clamp(p.age / p.lifetime, 0.0f, 1.0f);
+
+        // Age-dependent droplet radius: compact jet -> round plume bead -> finer mist
+        const float sizeScale =
+            (u < 0.35f) ? (0.68f + 0.56f * (u / 0.35f)) : (1.24f - 0.54f * ((u - 0.35f) / 0.65f));
+        const float radius = p.baseSize * sizeScale;
+
+        // Age-dependent color (bright aerated white-cyan -> translucent sky blue) & alpha fade
+        float r = 0.88f;
+        float g = 0.96f;
+        float b = 1.00f;
+        if (u < 0.40f) {
+            const float k = u / 0.40f;
+            r = 0.88f + (0.58f - 0.88f) * k;
+            g = 0.96f + (0.84f - 0.96f) * k;
+            b = 1.00f + (0.98f - 1.00f) * k;
+        } else {
+            const float k = (u - 0.40f) / 0.60f;
+            r = 0.58f + (0.36f - 0.58f) * k;
+            g = 0.84f + (0.72f - 0.84f) * k;
+            b = 0.98f + (0.95f - 0.98f) * k;
+        }
+
+        float alpha = 0.92f;
+        if (u < 0.08f) {
+            alpha = 0.50f + 0.42f * (u / 0.08f);
+        } else if (u < 0.75f) {
+            alpha = 0.92f - 0.17f * ((u - 0.08f) / 0.67f);
+        } else {
+            alpha = 0.75f * (1.0f - (u - 0.75f) / 0.25f) + 0.06f * ((u - 0.75f) / 0.25f);
+        }
+        glColor4f(r, g, b, alpha);
+
+        const float cx = p.pos.x;
+        const float cy = p.pos.y;
+        const float cz = p.pos.z;
+
+        for (const auto& face : kDropFaces) {
+            for (int corner = 0; corner < 3; ++corner) {
+                const UnitVec3& n = kDropVerts[static_cast<std::size_t>(face[static_cast<std::size_t>(corner)])];
+                glNormal3f(n.x, n.y, n.z);
+                glVertex3f(cx + radius * n.x, cy + radius * n.y, cz + radius * n.z);
+            }
+        }
+    }
+    glEnd();
+
+    glDepthMask(GL_TRUE);
+    glPopAttrib();
 }
 
 }  // namespace team18

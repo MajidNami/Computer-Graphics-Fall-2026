@@ -33,7 +33,18 @@ void disableInteriorLighting();
 // Draws interior floor, ceiling, ceiling light fixtures, trim, furniture, signage, and clerks.
 void drawTerminalInterior(const InteriorTextures& textures);
 
+// Reusable compiled OpenGL display lists for animated concourse conveyor components.
+struct InteriorDynamicLists {
+    GLuint conveyorRoller = 0;  // cylindrical drive roller (reused 2x/frame)
+    GLuint conveyorSlat = 0;    // single belt cleat at origin (uses caller color, reused 8x/frame)
+    GLuint luggage[4]{};        // 4 multi-part suitcase variants
+};
+
+// Compiles reusable dynamic interior sub-assemblies during Zone::init().
+InteriorDynamicLists buildInteriorDynamicLists();
+
 // Draws the moving conveyor belt slats, rotating end rollers, and synchronized luggage pieces.
-void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg);
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg,
+                                const InteriorDynamicLists* lists = nullptr);
 
 }  // namespace team18

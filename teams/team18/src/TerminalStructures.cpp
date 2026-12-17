@@ -1,5 +1,7 @@
 #include "TerminalStructures.h"
 
+#include <cmath>
+
 #include "CustomShapes.h"
 #include "TerminalTypes.h"
 
@@ -41,7 +43,7 @@ void drawRoadSignPost(float x, float z, float yawDeg, GLuint texId, const Rgb& a
     setColor(kSteelDark);
     glPushMatrix();
     glTranslatef(0.0f, 0.14f, 0.0f);
-    shapes::cylinder(0.075f, 2.55f, 10, true);
+    shapes::cylinder(0.075f, 2.55f, 6, true);
     glPopMatrix();
 
     // Sign backing cabinet & top accent bar
@@ -65,21 +67,72 @@ void drawRoadSignPost(float x, float z, float yawDeg, GLuint texId, const Rgb& a
     glPopMatrix();
 }
 
-// Draws a single sliding glass door leaf preserving the Phase 1 steel frame, orange push bar,
-// and translucent glazing appearance, translated symmetrically along its +/-X track at doorZ.
-void drawSlidingDoorLeaf(float centerX, float doorZ, bool glassPass) {
+void drawSlidingDoorOpaqueGeometry() {
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.04f, 0.0f, 2.28f, 0.08f, 0.08f);
+    drawBoxAt(0.0f, 2.72f, 0.0f, 2.28f, 0.08f, 0.08f);
+    drawBoxAt(-1.10f, 0.04f, 0.0f, 0.08f, 2.76f, 0.08f);
+    drawBoxAt(1.10f, 0.04f, 0.0f, 0.08f, 2.76f, 0.08f);
+    setColor(kTransitOrange);
+    drawBoxAt(0.0f, 1.15f, 0.0f, 2.24f, 0.12f, 0.11f);
+}
+
+void drawSlidingDoorGlassGeometry() {
+    glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.36f);
+    drawBoxAt(0.0f, 0.12f, 0.0f, 2.16f, 2.60f, 0.05f);
+}
+
+void drawSlidingDoorLeaf(float centerX, float doorZ, bool glassPass, const TerminalDynamicLists* lists) {
+    glPushMatrix();
+    glTranslatef(centerX, 0.0f, doorZ);
     if (glassPass) {
-        glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.36f);
-        drawBoxAt(centerX, 0.12f, doorZ, 2.16f, 2.60f, 0.05f);
+        if (lists && lists->slidingDoorGlass != 0) {
+            glCallList(lists->slidingDoorGlass);
+        } else {
+            drawSlidingDoorGlassGeometry();
+        }
     } else {
-        setColor(kSteelDark);
-        drawBoxAt(centerX, 0.04f, doorZ, 2.28f, 0.08f, 0.08f);
-        drawBoxAt(centerX, 2.72f, doorZ, 2.28f, 0.08f, 0.08f);
-        drawBoxAt(centerX - 1.10f, 0.04f, doorZ, 0.08f, 2.76f, 0.08f);
-        drawBoxAt(centerX + 1.10f, 0.04f, doorZ, 0.08f, 2.76f, 0.08f);
-        setColor(kTransitOrange);
-        drawBoxAt(centerX, 1.15f, doorZ, 2.24f, 0.12f, 0.11f);
+        if (lists && lists->slidingDoorOpaque != 0) {
+            glCallList(lists->slidingDoorOpaque);
+        } else {
+            drawSlidingDoorOpaqueGeometry();
+        }
     }
+    glPopMatrix();
+}
+
+void drawBarrierBaseGeometry() {
+    // 1. Concrete control island curb
+    setColor(kConcreteMid);
+    drawBoxAt(-2.2f, 0.0f, 0.0f, 0.90f, 0.20f, 1.10f);
+
+    // 2. Barrier motor housing pedestal
+    setColor(kTransitOrange);
+    drawBoxAt(-2.2f, 0.20f, 0.0f, 0.48f, 0.95f, 0.48f);
+
+    // 3. Hinge cap cylinder
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(-2.2f, 0.95f, 0.25f);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    shapes::cylinder(0.12f, 0.50f, 6, true);
+    glPopMatrix();
+}
+
+void drawBarrierArmGeometry() {
+    for (int s = 0; s < 4; ++s) {
+        setColor(s % 2 == 0 ? Rgb{0.88f, 0.20f, 0.18f} : kMarkingWhite);
+        drawBoxAt(-1.65f + 1.08f * static_cast<float>(s), 0.91f, 0.0f, 1.06f, 0.08f, 0.08f);
+    }
+}
+
+template <typename Fn>
+GLuint compileList(Fn&& fn) {
+    const GLuint id = glGenLists(1);
+    glNewList(id, GL_COMPILE);
+    fn();
+    glEndList();
+    return id;
 }
 
 // Level 2B under TerminalRoot: cantilevered 2nd story, panoramic bays, mullions, and parapet.
@@ -99,24 +152,16 @@ void drawTerminalSecondFloor() {
     setColor(kTransitBlue);
     drawBoxAt(0.0f, kTerminalSecondH - 0.45f, 0.0f, 32.8f, 0.48f, 16.4f);
 
-    // Level 3 leaves: 6 front panoramic upper-story windows
+    // Level 3 leaves: panoramic upper-story front and rear window ribbons
     setColor(kGlassTint);
-    for (int i = 0; i < 6; ++i) {
-        const float wx = -12.5f + 5.0f * static_cast<float>(i);
-        drawBoxAt(wx, 0.85f, 7.62f, 4.0f, 2.15f, 0.08f);
-    }
+    drawBoxAt(0.0f, 0.85f, 7.62f, 29.0f, 2.15f, 0.08f);
+    drawBoxAt(0.0f, 0.85f, -7.62f, 26.8f, 2.15f, 0.08f);
 
     // Level 3 leaves: 5 vertical architectural steel mullions between upper bays
     setColor(kSteelDark);
     for (int i = 0; i < 5; ++i) {
         const float mx = -10.0f + 5.0f * static_cast<float>(i);
         drawBoxAt(mx, 0.55f, 7.68f, 0.30f, 2.75f, 0.22f);
-    }
-
-    // Level 3 leaves: 4 rear upper-story windows facing the boarding platform
-    setColor(kGlassTint);
-    for (const float wx : {-11.0f, -4.0f, 4.0f, 11.0f}) {
-        drawBoxAt(wx, 0.85f, -7.62f, 4.8f, 2.15f, 0.08f);
     }
 
     glPopMatrix();
@@ -220,13 +265,12 @@ void drawTerminalGroundShell() {
         drawBoxAt(px, 0.0f, 7.85f, 0.90f, kTerminalGroundH, 0.45f);
     }
 
-    // Level 3 leaves: curtain window mullions & perimeter frames (2 front, 2 rear)
+    // Level 3 leaves: curtain window mullions & sills (2 front, 2 rear)
     setColor(kSteelDark);
     for (const float wz : {7.66f, -7.66f}) {
         for (const float wx : {-10.5f, 10.5f}) {
             drawBoxAt(wx, kTerminalWinMinY, wz, 5.20f, 0.07f, 0.34f);
             drawBoxAt(wx, kTerminalWinMaxY - 0.07f, wz, 5.20f, 0.07f, 0.34f);
-            drawBoxAt(wx, 2.65f, wz, 5.20f, 0.07f, 0.14f);
             drawBoxAt(wx, kTerminalWinMinY, wz, 0.09f, kTerminalWinMaxY - kTerminalWinMinY, 0.14f);
         }
     }
@@ -257,23 +301,32 @@ void drawTerminalGroundShell() {
     glPopMatrix();
 }
 
-void drawTerminalSlidingDoors(float slideMeters) {
+TerminalDynamicLists buildTerminalDynamicLists() {
+    TerminalDynamicLists lists;
+    lists.slidingDoorOpaque = compileList(drawSlidingDoorOpaqueGeometry);
+    lists.slidingDoorGlass = compileList(drawSlidingDoorGlassGeometry);
+    lists.barrierBase = compileList(drawBarrierBaseGeometry);
+    lists.barrierArm = compileList(drawBarrierArmGeometry);
+    return lists;
+}
+
+void drawTerminalSlidingDoors(float slideMeters, const TerminalDynamicLists* lists) {
     // Symmetrical lateral sliding along +/-X on tracks at z = +7.96 (front) and z = -7.96 (rear).
     // Closed centerX = +-1.15 m (2 cm clearance at x = 0); open slides outward to +-3.30 m.
     const float leftCenterX = -1.15f - slideMeters;
     const float rightCenterX = 1.15f + slideMeters;
 
     for (const float tz : {7.96f, -7.96f}) {
-        drawSlidingDoorLeaf(leftCenterX, tz, false);
-        drawSlidingDoorLeaf(rightCenterX, tz, false);
+        drawSlidingDoorLeaf(leftCenterX, tz, false, lists);
+        drawSlidingDoorLeaf(rightCenterX, tz, false, lists);
     }
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     for (const float tz : {7.96f, -7.96f}) {
-        drawSlidingDoorLeaf(leftCenterX, tz, true);
-        drawSlidingDoorLeaf(rightCenterX, tz, true);
+        drawSlidingDoorLeaf(leftCenterX, tz, true, lists);
+        drawSlidingDoorLeaf(rightCenterX, tz, true, lists);
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
@@ -419,7 +472,8 @@ void drawGroundAndCirculation(const PlotInfo& plot) {
 
 void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint interiorList, GLuint groundShellList,
                                GLuint upperList, float daylight, float terminalDoorSlideM, float conveyorOffsetM,
-                               float conveyorRollerDeg) {
+                               float conveyorRollerDeg, const TerminalDynamicLists* terminalDynLists,
+                               const InteriorDynamicLists* interiorDynLists) {
     // Level 1 (Root): TerminalRoot frame in plot-local space
     glPushMatrix();
     glTranslatef(kTerminalCenterX, kTerminalPlinthY, kTerminalCenterZ);
@@ -431,13 +485,13 @@ void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint 
     } else {
         drawTerminalInterior(interiorTextures);
     }
-    drawDynamicBaggageConveyor(conveyorOffsetM, conveyorRollerDeg);
+    drawDynamicBaggageConveyor(conveyorOffsetM, conveyorRollerDeg, interiorDynLists);
     if (groundShellList != 0) {
         glCallList(groundShellList);
     } else {
         drawTerminalGroundShell();
     }
-    drawTerminalSlidingDoors(terminalDoorSlideM);
+    drawTerminalSlidingDoors(terminalDoorSlideM, terminalDynLists);
     disableInteriorLighting();
 
     // Level 2B..2D: Plinth, 2nd floor, entrance canopy, and penthouse
@@ -620,39 +674,29 @@ void drawTerminalSignPylon() {
     glPushMatrix();
     glTranslatef(0.0f, 5.85f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    shapes::torus(0.55f, 0.10f, 14, 8);
+    shapes::torus(0.55f, 0.10f, 10, 4);
     glPopMatrix();
 
     setColor(kLampGlow);
     glPushMatrix();
     glTranslatef(0.0f, 5.85f, 0.0f);
     glScalef(0.28f, 0.35f, 0.22f);  // non-uniform scale
-    shapes::sphere(1.0f, 10, 6);
+    drawSmoothIcoSphere(1.0f);
     glPopMatrix();
 
     glPopMatrix();
 }
 
-void drawBusLaneBoomBarrier(float barrierAngleDeg) {
+void drawBusLaneBoomBarrier(float barrierAngleDeg, const TerminalDynamicLists* lists) {
     // Barrier root in plot-local space: (kBarrierX, kAsphaltY, kBarrierZ) = (26.2, 0.02, 14.0).
     glPushMatrix();
     glTranslatef(kBarrierX, kAsphaltY, kBarrierZ);
 
-    // 1. Concrete control island curb
-    setColor(kConcreteMid);
-    drawBoxAt(-2.2f, 0.0f, 0.0f, 0.90f, 0.20f, 1.10f);
-
-    // 2. Barrier motor housing pedestal
-    setColor(kTransitOrange);
-    drawBoxAt(-2.2f, 0.20f, 0.0f, 0.48f, 0.95f, 0.48f);
-
-    // 3. Hinge cap cylinder
-    setColor(kSteelDark);
-    glPushMatrix();
-    glTranslatef(-2.2f, 0.95f, 0.25f);
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    shapes::cylinder(0.12f, 0.50f, 10, true);
-    glPopMatrix();
+    if (lists && lists->barrierBase != 0) {
+        glCallList(lists->barrierBase);
+    } else {
+        drawBarrierBaseGeometry();
+    }
 
     // 4. Pivot Rotation around base hinge p = (-2.2, 0.95, 0.0) in barrier-local coordinates.
     //    Transform chain (OpenGL postmultiplies): T(p) * Rz(barrierAngleDeg) * T(-p).
@@ -665,9 +709,10 @@ void drawBusLaneBoomBarrier(float barrierAngleDeg) {
         glTranslatef(px, py, pz);                         // T(p): move hinge back to pedestal
         glRotatef(barrierAngleDeg, 0.0f, 0.0f, 1.0f);     // Rz: raise/lower arm around Z axle
         glTranslatef(-px, -py, -pz);                      // T(-p): shift hinge to origin
-        for (int s = 0; s < 6; ++s) {
-            setColor(s % 2 == 0 ? Rgb{0.88f, 0.20f, 0.18f} : kMarkingWhite);
-            drawBoxAt(-1.8f + 0.72f * static_cast<float>(s), 0.91f, 0.0f, 0.70f, 0.08f, 0.08f);
+        if (lists && lists->barrierArm != 0) {
+            glCallList(lists->barrierArm);
+        } else {
+            drawBarrierArmGeometry();
         }
         glPopMatrix();
     }
@@ -678,6 +723,143 @@ void drawBusLaneBoomBarrier(float barrierAngleDeg) {
 void drawVehicleAccessSigns(const InteriorTextures& textures) {
     drawRoadSignPost(kEntrySignX, kEntrySignZ, 0.0f, textures.busEntrySign, {0.18f, 0.70f, 0.36f});
     drawRoadSignPost(kExitSignX, kExitSignZ, 0.0f, textures.busExitSign, kTransitOrange);
+}
+
+void drawDecorativeFountain() {
+    constexpr float kTwoPi = 6.28318530717958647692f;
+    constexpr int kSlices = 10;
+    constexpr float kBaseStepH = 0.14f;
+    constexpr float kWallTopY = 0.48f;
+    constexpr float kOuterWallR = 1.82f;
+    constexpr float kInnerWallR = kFountainPoolRadius;
+
+    glPushMatrix();
+    glTranslatef(kFountainX, kPlazaY, kFountainZ);
+
+    // 1. Outer stepped decagonal plinth base (r = 1.95 m, y = 0 .. 0.14 m)
+    setColor(kConcreteMid);
+    shapes::cylinder(kFountainOuterRadius, kBaseStepH, kSlices, true);
+
+    // 2. Dark tiled recessed basin floor (y = 0.14 .. 0.18 m)
+    setColor({0.16f, 0.28f, 0.38f});
+    glPushMatrix();
+    glTranslatef(0.0f, kBaseStepH, 0.0f);
+    shapes::cylinder(kInnerWallR + 0.02f, 0.04f, kSlices, true);
+    glPopMatrix();
+
+    // 3. Closed annular basin curb wall (outer face, top coping rim, inner pool wall)
+    glBegin(GL_QUADS);
+    for (int i = 0; i < kSlices; ++i) {
+        const float a0 = kTwoPi * static_cast<float>(i) / static_cast<float>(kSlices);
+        const float a1 = kTwoPi * static_cast<float>(i + 1) / static_cast<float>(kSlices);
+        const float c0 = std::cos(a0);
+        const float s0 = std::sin(a0);
+        const float c1 = std::cos(a1);
+        const float s1 = std::sin(a1);
+        const float nx = std::cos(0.5f * (a0 + a1));
+        const float nz = std::sin(0.5f * (a0 + a1));
+
+        // Outer basin wall (CCW outward)
+        setColor(kConcreteLight);
+        glNormal3f(nx, 0.0f, nz);
+        glVertex3f(kOuterWallR * c0, kBaseStepH, kOuterWallR * s0);
+        glVertex3f(kOuterWallR * c1, kBaseStepH, kOuterWallR * s1);
+        glVertex3f(kOuterWallR * c1, kWallTopY, kOuterWallR * s1);
+        glVertex3f(kOuterWallR * c0, kWallTopY, kOuterWallR * s0);
+
+        // Top stone coping rim (normal +Y)
+        glNormal3f(0.0f, 1.0f, 0.0f);
+        glVertex3f(kOuterWallR * c0, kWallTopY, kOuterWallR * s0);
+        glVertex3f(kOuterWallR * c1, kWallTopY, kOuterWallR * s1);
+        glVertex3f(kInnerWallR * c1, kWallTopY, kInnerWallR * s1);
+        glVertex3f(kInnerWallR * c0, kWallTopY, kInnerWallR * s0);
+
+        // Inner pool wall (CCW inward)
+        setColor(kConcreteMid);
+        glNormal3f(-nx, 0.0f, -nz);
+        glVertex3f(kInnerWallR * c1, kBaseStepH, kInnerWallR * s1);
+        glVertex3f(kInnerWallR * c0, kBaseStepH, kInnerWallR * s0);
+        glVertex3f(kInnerWallR * c0, kWallTopY, kInnerWallR * s0);
+        glVertex3f(kInnerWallR * c1, kWallTopY, kInnerWallR * s1);
+    }
+    glEnd();
+
+    // 4. Transit blue trim band around outer basin coping
+    setColor(kTransitBlue);
+    glPushMatrix();
+    glTranslatef(0.0f, kWallTopY - 0.07f, 0.0f);
+    shapes::cylinder(kOuterWallR + 0.025f, 0.06f, kSlices, false);
+    glPopMatrix();
+
+    // 5. Central multi-tier fountain pedestal, upper catch bowl, and spray nozzle
+    setColor(kConcreteMid);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.18f, 0.0f);
+    shapes::cylinder(0.46f, 0.28f, 8, true);
+    glPopMatrix();
+
+    setColor(kConcreteLight);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.46f, 0.0f);
+    shapes::cylinder(0.24f, 0.52f, 8, false);
+    glPopMatrix();
+
+    // Upper catch-basin bowl + transit accent ring
+    setColor(kConcreteLight);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.98f, 0.0f);
+    shapes::cylinder(0.62f, 0.14f, 8, true);
+    glPopMatrix();
+
+    setColor(kTransitBlue);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.07f, 0.0f);
+    shapes::cylinder(0.645f, 0.05f, 8, false);
+    glPopMatrix();
+
+    // Upper finial & brass/orange spray nozzle tip at y_local = 1.48 m (kFountainNozzleLocalY)
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.12f, 0.0f);
+    shapes::cylinder(0.14f, 0.24f, 6, true);
+    glPopMatrix();
+
+    setColor(kTransitOrange);
+    glPushMatrix();
+    glTranslatef(0.0f, 1.36f, 0.0f);
+    shapes::cylinder(0.085f, kFountainNozzleLocalY - 1.36f, 6, true);
+    glPopMatrix();
+
+    // 6. Translucent shallow water pool discs (lower basin + upper catch bowl)
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glColor4f(0.32f, 0.74f, 0.94f, 0.54f);
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int i = 0; i < kSlices; ++i) {
+        const float a0 = kTwoPi * static_cast<float>(i) / static_cast<float>(kSlices);
+        const float a1 = kTwoPi * static_cast<float>(i + 1) / static_cast<float>(kSlices);
+        const float c0 = std::cos(a0);
+        const float s0 = std::sin(a0);
+        const float c1 = std::cos(a1);
+        const float s1 = std::sin(a1);
+
+        // Lower basin water surface (y = kFountainWaterLocalY = 0.42 m, CCW normal +Y)
+        glVertex3f(0.0f, kFountainWaterLocalY, 0.0f);
+        glVertex3f(kInnerWallR * c1, kFountainWaterLocalY, kInnerWallR * s1);
+        glVertex3f(kInnerWallR * c0, kFountainWaterLocalY, kInnerWallR * s0);
+
+        // Upper bowl water surface (y = 1.125 m)
+        glVertex3f(0.0f, 1.125f, 0.0f);
+        glVertex3f(0.58f * c1, 1.125f, 0.58f * s1);
+        glVertex3f(0.58f * c0, 1.125f, 0.58f * s0);
+    }
+    glEnd();
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+
+    glPopMatrix();
 }
 
 }  // namespace team18

@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+#include "CustomShapes.h"
 #include "TerminalAnimation.h"
 #include "TerminalTypes.h"
 
@@ -187,21 +188,18 @@ private:
 // Reusable interior sub-assemblies
 // ---------------------------------------------------------------------------
 
-// Ceiling LED fixture with dark steel bezel and warm glowing diffuser panel.
+// Ceiling LED fixture with glowing diffuser panel.
 void drawCeilingLightFixture() {
-    setColor(kSteelDark);
-    drawBoxAt(0.0f, -0.05f, 0.0f, 1.85f, 0.05f, 0.58f);
     setColor(kLampGlow);
     setEmission(0.75f, 0.72f, 0.62f);
-    drawBoxAt(0.0f, -0.08f, 0.0f, 1.68f, 0.03f, 0.44f);
+    drawBoxAt(0.0f, -0.06f, 0.0f, 1.80f, 0.05f, 0.54f);
     clearEmission();
 }
 
 // Desktop POS computer monitor + keyboard standing on y = 0, screen facing +z.
 void drawCounterMonitor(GLuint screenTex) {
     setColor(kSteelDark);
-    drawBoxAt(0.0f, 0.0f, -0.04f, 0.22f, 0.03f, 0.16f);      // stand base
-    drawBoxAt(0.0f, 0.03f, -0.06f, 0.06f, 0.16f, 0.05f);     // stand neck
+    drawBoxAt(0.0f, 0.0f, -0.05f, 0.20f, 0.16f, 0.10f);      // base + neck
     drawBoxAt(0.0f, 0.14f, -0.03f, 0.52f, 0.34f, 0.04f);     // monitor housing
 
     glPushMatrix();
@@ -212,42 +210,34 @@ void drawCounterMonitor(GLuint screenTex) {
     // Compact keyboard & card reader on desk in front of monitor
     setColor(kSteelDark);
     drawBoxAt(-0.04f, 0.0f, 0.15f, 0.34f, 0.025f, 0.13f);
-    setColor(kConcreteMid);
-    drawBoxAt(-0.04f, 0.025f, 0.15f, 0.30f, 0.01f, 0.09f);
     setColor(kTransitOrange);
     drawBoxAt(0.22f, 0.0f, 0.16f, 0.09f, 0.045f, 0.11f);
 }
 
 // Multi-seat waiting bench row (3 contoured seats) standing on y = 0, facing +z.
 void drawTerminalBenchRow() {
-    // Twin floor-mounted steel pedestal legs + longitudinal crossbeam
+    // Twin floor-mounted steel pedestal legs
     setColor(kSteelDark);
     for (const float lx : {-0.78f, 0.78f}) {
-        drawBoxAt(lx, 0.0f, 0.02f, 0.10f, 0.04f, 0.46f);
-        drawBoxAt(lx, 0.04f, -0.02f, 0.08f, 0.34f, 0.08f);
-    }
-    drawBoxAt(0.0f, 0.36f, -0.02f, 2.02f, 0.06f, 0.08f);
-
-    // 3 ergonomic seats + armrests
-    for (int i = 0; i < 3; ++i) {
-        const float sx = -0.68f + 0.68f * static_cast<float>(i);
-        setColor(kTransitBlue);
-        drawBoxAt(sx, 0.42f, 0.02f, 0.56f, 0.06f, 0.44f);  // seat cushion
-
-        // Reclined backrest (non-Y rotation)
-        glPushMatrix();
-        glTranslatef(sx, 0.67f, -0.20f);
-        glRotatef(-12.0f, 1.0f, 0.0f, 0.0f);
-        setColor(kTransitBlue);
-        shapes::box(0.56f, 0.42f, 0.06f);
-        setColor(kTransitOrange);
-        drawBoxAt(0.0f, 0.21f, 0.0f, 0.56f, 0.05f, 0.065f);
-        glPopMatrix();
+        drawBoxAt(lx, 0.0f, 0.0f, 0.10f, 0.42f, 0.44f);
     }
 
-    // 4 metal armrest dividers
+    // Continuous ergonomic 3-seat cushion & reclined backrest
+    setColor(kTransitBlue);
+    drawBoxAt(0.0f, 0.42f, 0.02f, 2.04f, 0.06f, 0.44f);
+
+    glPushMatrix();
+    glTranslatef(0.0f, 0.67f, -0.20f);
+    glRotatef(-12.0f, 1.0f, 0.0f, 0.0f);
+    setColor(kTransitBlue);
+    shapes::box(2.04f, 0.42f, 0.06f);
+    setColor(kTransitOrange);
+    drawBoxAt(0.0f, 0.21f, 0.0f, 2.04f, 0.05f, 0.065f);
+    glPopMatrix();
+
+    // End armrest dividers
     setColor(kSteelDark);
-    for (const float ax : {-1.01f, -0.34f, 0.34f, 1.01f}) {
+    for (const float ax : {-1.01f, 1.01f}) {
         drawBoxAt(ax, 0.44f, 0.0f, 0.05f, 0.20f, 0.42f);
     }
 }
@@ -262,16 +252,11 @@ void drawStylizedPerson(bool seated, const Rgb& vestColor, float rightShoulderDe
         glPushMatrix();
         glTranslatef(side, hipY, 0.0f);
         if (seated) {
-            // Thigh extends horizontally forward (+z), shin drops vertically onto floor.
-            glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
             setColor(kUniformPants);
-            shapes::cylinder(0.075f, 0.38f, 8, true);
-            glTranslatef(0.0f, 0.38f, 0.0f);
-            glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-            glTranslatef(0.0f, -0.45f, 0.0f);
-            shapes::cylinder(0.065f, 0.45f, 8, true);
+            drawBoxAt(0.0f, -0.07f, 0.18f, 0.15f, 0.14f, 0.38f);
+            drawBoxAt(0.0f, -0.45f, 0.36f, 0.13f, 0.45f, 0.13f);
             setColor(kSteelDark);
-            drawBoxAt(0.0f, -0.08f, 0.05f, 0.11f, 0.08f, 0.22f);
+            drawBoxAt(0.0f, -0.53f, 0.42f, 0.13f, 0.08f, 0.22f);
         } else {
             setColor(kUniformPants);
             drawBoxAt(0.0f, -0.80f, 0.0f, 0.15f, 0.80f, 0.16f);
@@ -281,13 +266,11 @@ void drawStylizedPerson(bool seated, const Rgb& vestColor, float rightShoulderDe
         glPopMatrix();
     }
 
-    // Torso, uniform vest, collar, neck, and head
+    // Torso & uniform vest
     setColor(kUniformShirt);
     drawBoxAt(0.0f, hipY, 0.0f, 0.40f, 0.56f, 0.22f);
     setColor(vestColor);
     drawBoxAt(0.0f, hipY + 0.03f, 0.0f, 0.42f, 0.46f, 0.24f);
-    setColor(kTransitOrange);
-    drawBoxAt(0.11f, hipY + 0.32f, 0.125f, 0.08f, 0.06f, 0.015f);  // staff ID badge
 
     // Neck & stylized head
     setColor(kSkinTone);
@@ -374,26 +357,22 @@ void drawInteriorShellDetails(GLuint floorTileTex) {
         drawPlaneAt(sx, kInteriorFloorY + 0.008f, 0.0f, 0.14f, 15.0f);
     }
 
-    // 2. Interior ceiling slab & 6 recessed-style LED ceiling light fixtures
+    // 2. Interior ceiling slab & 4 LED ceiling light fixtures
     setColor(kInteriorCeiling);
     drawBoxAt(0.0f, kInteriorCeilingY, 0.0f, 31.0f, 0.06f, 15.0f);
-    for (const auto& light : kInteriorFixtures) {
-        glPushMatrix();
-        glTranslatef(light.x, kInteriorCeilingY, light.z);
-        drawCeilingLightFixture();
-        glPopMatrix();
+    for (const float lx : {-7.5f, 7.5f}) {
+        for (const float lz : {-3.5f, 3.5f}) {
+            glPushMatrix();
+            glTranslatef(lx, kInteriorCeilingY, lz);
+            drawCeilingLightFixture();
+            glPopMatrix();
+        }
     }
 
     // 3. Interior baseboards & transit blue wall accent bands on solid walls/piers
     setColor(kSteelDark);
     drawBoxAt(-15.46f, kInteriorFloorY, 0.0f, 0.08f, 0.16f, 15.0f);   // West wall baseboard
     drawBoxAt(15.46f, kInteriorFloorY, 0.0f, 0.08f, 0.16f, 15.0f);    // East wall baseboard
-    for (const float wz : {-7.46f, 7.46f}) {
-        drawBoxAt(-5.10f, kInteriorFloorY, wz, 5.60f, 0.16f, 0.08f);
-        drawBoxAt(5.10f, kInteriorFloorY, wz, 5.60f, 0.16f, 0.08f);
-        drawBoxAt(-14.30f, kInteriorFloorY, wz, 2.40f, 0.16f, 0.08f);
-        drawBoxAt(14.30f, kInteriorFloorY, wz, 2.40f, 0.16f, 0.08f);
-    }
 
     setColor(kTransitBlue);
     drawBoxAt(-15.46f, 3.65f, 0.0f, 0.06f, 0.12f, 15.0f);
@@ -415,29 +394,26 @@ void drawTicketCounterArea(const InteriorTextures& textures) {
     drawBoxAt(0.0f, 0.0f, -1.50f, 0.82f, 0.14f, 6.60f);       // toe kick
     setColor(kConcreteLight);
     drawBoxAt(0.0f, 0.14f, -1.50f, 0.80f, 0.86f, 6.60f);      // counter core
+    setColor(kTransitBlue);
+    drawBoxAt(0.41f, 0.18f, -1.50f, 0.04f, 0.64f, 6.20f);     // continuous blue front panel
     setColor(kTransitOrange);
     drawBoxAt(0.39f, 0.88f, -1.50f, 0.06f, 0.10f, 6.62f);     // orange waist accent
     setColor(kWoodWarm);
     drawBoxAt(0.10f, 1.00f, -1.50f, 1.10f, 0.08f, 6.72f);     // service countertop
 
-    // 3 individual counter bays, blue front panels, glass shields, and monitors
+    // 3 individual counter monitors and customer pass-through trays
     for (const float cz : kTicketCounterZ) {
-        setColor(kTransitBlue);
-        drawBoxAt(0.41f, 0.18f, cz, 0.04f, 0.64f, 1.85f);
-
-        // Countertop monitor + keyboard offset to one side so the clerk has a clear customer view
         glPushMatrix();
         glTranslatef(-0.04f, 1.08f, cz + 0.52f);
         glRotatef(-75.0f, 0.0f, 1.0f, 0.0f);
         drawCounterMonitor(textures.monitorScreen);
         glPopMatrix();
 
-        // Customer transaction pass-through tray
         setColor(kConcreteMid);
         drawBoxAt(0.44f, 1.08f, cz, 0.24f, 0.02f, 0.42f);
     }
 
-    // 4 divider posts + glazed customer shields + overhead "TICKETS" sign beam
+    // 4 divider posts + overhead "TICKETS" sign beam + continuous glass transaction screen
     setColor(kSteelDark);
     for (const float pz : {-4.75f, -2.60f, -0.40f, 1.75f}) {
         drawBoxAt(0.10f, 1.08f, pz, 0.12f, 1.56f, 0.12f);
@@ -454,14 +430,12 @@ void drawTicketCounterArea(const InteriorTextures& textures) {
     drawTexturedPanel(textures.ticketsSign, 3.20f, 0.52f, 0.48f);
     glPopMatrix();
 
-    // Translucent glass transaction screens above counter (open pass-through below y = 1.38)
+    // Translucent glass transaction screen above counter (open pass-through below y = 1.38)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
     glColor4f(kGlassTint.r, kGlassTint.g, kGlassTint.b, 0.32f);
-    for (const float cz : kTicketCounterZ) {
-        drawBoxAt(0.12f, 1.38f, cz, 0.04f, 0.96f, 1.98f);
-    }
+    drawBoxAt(0.12f, 1.38f, -1.50f, 0.04f, 0.96f, 6.40f);
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
 
@@ -511,7 +485,7 @@ void drawInformationDesk(const InteriorTextures& textures) {
     for (const float px : {-1.30f, 1.30f}) {
         glPushMatrix();
         glTranslatef(px, 0.90f, -0.05f);
-        shapes::cylinder(0.055f, 1.48f, 10, true);
+        shapes::cylinder(0.055f, 1.48f, 6, false);
         glPopMatrix();
     }
     setColor(kTransitBlue);
@@ -538,13 +512,10 @@ void drawInformationDesk(const InteriorTextures& textures) {
     glTranslatef(kInfoClerkX, kInteriorFloorY, kInfoClerkZ);
     setColor(kSteelDark);
     drawBoxAt(0.0f, 0.0f, 0.0f, 0.50f, 0.05f, 0.50f);       // 5-star base footprint
-    shapes::cylinder(0.045f, 0.43f, 8, true);                  // pedestal column
+    shapes::cylinder(0.045f, 0.43f, 6, false);                 // pedestal column
     setColor(kTransitBlue);
     drawBoxAt(0.0f, 0.43f, 0.0f, 0.48f, 0.08f, 0.46f);       // cushioned seat
-    setColor(kSteelDark);
-    drawBoxAt(0.0f, 0.45f, -0.25f, 0.08f, 0.48f, 0.06f);     // backrest post
-    setColor(kTransitBlue);
-    drawBoxAt(0.0f, 0.63f, -0.21f, 0.44f, 0.46f, 0.07f);     // backrest pad
+    drawBoxAt(0.0f, 0.51f, -0.21f, 0.44f, 0.58f, 0.07f);     // backrest pad
 
     drawStylizedPerson(true, kTransitBlue, -32.0f, -58.0f, -32.0f, -58.0f);
     glPopMatrix();
@@ -574,8 +545,6 @@ void drawAtmMachine(GLuint atmScreenTex) {
     // Card slot + contactless reader beside screen
     setColor(kTransitOrange);
     drawBoxAt(0.24f, 1.44f, 0.40f, 0.14f, 0.045f, 0.03f);
-    setColor(kSteelDark);
-    drawBoxAt(0.24f, 1.455f, 0.415f, 0.10f, 0.014f, 0.01f);
     setColor(kTransitBlue);
     drawBoxAt(0.24f, 1.28f, 0.40f, 0.13f, 0.10f, 0.02f);
 
@@ -585,14 +554,8 @@ void drawAtmMachine(GLuint atmScreenTex) {
     glRotatef(-22.0f, 1.0f, 0.0f, 0.0f);
     setColor(kSteelDark);
     shapes::box(0.74f, 0.06f, 0.26f);
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 4; ++c) {
-            setColor(c == 3 ? (r == 0 ? Rgb{0.82f, 0.22f, 0.20f} : r == 1 ? kTransitOrange : Rgb{0.20f, 0.72f, 0.32f})
-                            : kConcreteLight);
-            drawBoxAt(-0.16f + 0.09f * static_cast<float>(c), 0.03f, -0.05f + 0.05f * static_cast<float>(r),
-                      0.065f, 0.015f, 0.036f);
-        }
-    }
+    setColor(kConcreteLight);
+    drawBoxAt(-0.02f, 0.03f, 0.0f, 0.34f, 0.015f, 0.16f);
     glPopMatrix();
 
     // Cash dispenser slot & receipt tray
@@ -619,32 +582,25 @@ void drawVendingMachine() {
     setColor(kSteelDark);
     drawBoxAt(-0.16f, 0.56f, 0.34f, 0.84f, 1.24f, 0.24f);
 
-    // 4 visible product shelves with colorful drink cans & snack boxes
-    const Rgb itemColors[4][5] = {
-        {{0.86f, 0.22f, 0.20f}, kTransitOrange, {0.20f, 0.65f, 0.32f}, kTransitBlue, {0.92f, 0.76f, 0.18f}},
-        {kTransitBlue, {0.90f, 0.24f, 0.22f}, {0.92f, 0.76f, 0.18f}, kTransitOrange, {0.22f, 0.66f, 0.36f}},
-        {{0.92f, 0.76f, 0.18f}, kTransitBlue, {0.86f, 0.24f, 0.20f}, {0.22f, 0.66f, 0.36f}, kTransitOrange},
-        {kTransitOrange, {0.24f, 0.68f, 0.36f}, kTransitBlue, {0.88f, 0.22f, 0.20f}, {0.94f, 0.78f, 0.20f}},
+    // 4 visible product shelves with colorful drink & snack packs
+    const Rgb itemColors[4][2] = {
+        {{0.86f, 0.22f, 0.20f}, kTransitOrange},
+        {kTransitBlue, {0.92f, 0.76f, 0.18f}},
+        {{0.20f, 0.65f, 0.32f}, kTransitBlue},
+        {kTransitOrange, {0.86f, 0.24f, 0.20f}},
     };
     for (int shelf = 0; shelf < 4; ++shelf) {
         const float sy = 0.64f + 0.29f * static_cast<float>(shelf);
         setColor(kConcreteMid);
         drawBoxAt(-0.16f, sy, 0.36f, 0.80f, 0.025f, 0.20f);
-        for (int col = 0; col < 5; ++col) {
-            const float ix = -0.46f + 0.15f * static_cast<float>(col);
+        for (int col = 0; col < 2; ++col) {
+            const float ix = -0.32f + 0.32f * static_cast<float>(col);
             setColor(itemColors[shelf][col]);
-            if (shelf < 2) {
-                glPushMatrix();
-                glTranslatef(ix, sy + 0.025f, 0.38f);
-                shapes::cylinder(0.036f, 0.14f, 8, true);  // beverage can/bottle
-                glPopMatrix();
-            } else {
-                drawBoxAt(ix, sy + 0.025f, 0.38f, 0.09f, 0.15f, 0.08f);  // snack pack
-            }
+            drawBoxAt(ix, sy + 0.025f, 0.38f, 0.22f, 0.15f, 0.09f);
         }
     }
 
-    // Payment column (right side): digital display, bill slot, coin slot, keypad
+    // Payment column (right side): digital display, bill slot, keypad, coin return
     setColor(kConcreteMid);
     drawBoxAt(0.45f, 0.62f, 0.44f, 0.30f, 1.12f, 0.04f);
     setColor({0.14f, 0.72f, 0.92f});
@@ -653,15 +609,8 @@ void drawVendingMachine() {
     clearEmission();
     setColor(kTransitOrange);
     drawBoxAt(0.45f, 1.36f, 0.465f, 0.16f, 0.05f, 0.02f);   // bill acceptor
-    setColor(kSteelDark);
-    drawBoxAt(0.45f, 1.24f, 0.465f, 0.10f, 0.06f, 0.02f);   // coin slot
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 3; ++c) {
-            setColor(kConcreteLight);
-            drawBoxAt(0.38f + 0.07f * static_cast<float>(c), 0.94f + 0.065f * static_cast<float>(r), 0.465f,
-                      0.045f, 0.045f, 0.015f);
-        }
-    }
+    setColor(kConcreteLight);
+    drawBoxAt(0.45f, 0.96f, 0.465f, 0.18f, 0.20f, 0.015f);  // keypad panel
     setColor(kSteelDark);
     drawBoxAt(0.45f, 0.70f, 0.465f, 0.12f, 0.10f, 0.03f);   // coin return cup
 
@@ -722,9 +671,9 @@ void drawBaggageConveyorFrame() {
     glPushMatrix();
     glTranslatef(0.0f, kInteriorFloorY, kZ);
 
-    // 1. Twin support leg pedestals at start, mid, and end
+    // 1. Twin support leg pedestals at start and end
     setColor(kSteelDark);
-    for (const float lx : {-9.40f, -6.80f, -4.20f}) {
+    for (const float lx : {-9.40f, -4.20f}) {
         drawBoxAt(lx, 0.0f, -0.38f, 0.10f, kBedY, 0.10f);
         drawBoxAt(lx, 0.0f, 0.38f, 0.10f, kBedY, 0.10f);
         drawBoxAt(lx, 0.08f, 0.0f, 0.08f, 0.06f, 0.80f);
@@ -734,7 +683,7 @@ void drawBaggageConveyorFrame() {
     setColor(kConcreteMid);
     drawBoxAt(-6.75f, kBedY, 0.0f, 5.70f, 0.07f, 0.96f);
     setColor({0.14f, 0.15f, 0.18f});
-    drawBoxAt(-6.75f, kBedY + 0.07f, 0.0f, 5.50f, 0.025f, 0.82f);
+    drawPlaneAt(-6.75f, kBedY + 0.075f, 0.0f, 5.50f, 0.82f);
 
     // 3. Raised side guide rails along z = +-0.46
     setColor(kSteelDark);
@@ -781,23 +730,36 @@ void drawLuggagePiece(int variant) {
     };
     const LuggageSpec& spec = kSpecs[variant % 4];
 
-    // 1. Main suitcase shell (raised 0.03 m on corner casters)
+    // 1. Main suitcase shell
     setColor(spec.body);
-    drawBoxAt(0.0f, 0.03f, 0.0f, spec.w, spec.h, spec.d);
+    drawBoxAt(0.0f, 0.0f, 0.0f, spec.w, spec.h, spec.d);
 
     // 2. Central luggage strap / bumper band
     setColor(spec.accent);
-    drawBoxAt(0.0f, 0.025f, 0.0f, 0.07f, spec.h + 0.015f, spec.d + 0.015f);
+    drawBoxAt(0.0f, 0.0f, 0.0f, 0.07f, spec.h + 0.015f, spec.d + 0.015f);
 
     // 3. Carry handle on top face
     setColor(kSteelDark);
-    drawBoxAt(0.0f, 0.03f + spec.h, 0.0f, 0.16f, 0.045f, 0.04f);
+    drawBoxAt(0.0f, spec.h, 0.0f, 0.16f, 0.045f, 0.04f);
+}
 
-    // 4 & 5. Side telescopic handle rails & bottom roller wheels
-    for (const float wx : {-spec.w * 0.34f, spec.w * 0.34f}) {
-        drawBoxAt(wx, 0.0f, -spec.d * 0.34f, 0.04f, 0.03f, 0.04f);
-        drawBoxAt(wx, 0.0f, spec.d * 0.34f, 0.04f, 0.03f, 0.04f);
-    }
+void drawConveyorRollerGeometry() {
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    glTranslatef(0.0f, -0.41f, 0.0f);
+    shapes::cylinder(kConveyorRollerRadiusM, 0.82f, 6, false);
+}
+
+void drawConveyorSlatGeometry() {
+    drawBoxAt(0.0f, 0.0f, 0.0f, 0.04f, 0.012f, 0.80f);
+}
+
+template <typename Fn>
+GLuint compileList(Fn&& fn) {
+    const GLuint id = glGenLists(1);
+    glNewList(id, GL_COMPILE);
+    fn();
+    glEndList();
+    return id;
 }
 
 }  // namespace
@@ -1006,10 +968,20 @@ void drawTerminalInterior(const InteriorTextures& textures) {
     drawBaggageConveyorFrame();
 }
 
-void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
+InteriorDynamicLists buildInteriorDynamicLists() {
+    InteriorDynamicLists lists;
+    lists.conveyorRoller = compileList(drawConveyorRollerGeometry);
+    lists.conveyorSlat = compileList(drawConveyorSlatGeometry);
+    for (int k = 0; k < 4; ++k) {
+        lists.luggage[k] = compileList([k]() { drawLuggagePiece(k); });
+    }
+    return lists;
+}
+
+void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg, const InteriorDynamicLists* lists) {
     constexpr float kZ = -5.40f;
     constexpr float kBeltTopY = kInteriorFloorY + 0.435f;
-    constexpr int kBeltSlats = 18;
+    constexpr int kBeltSlats = 8;
     constexpr int kLuggageCount = 4;
 
     // 1. Rotating cylindrical drive rollers at both belt ends (around local Z axle)
@@ -1018,9 +990,11 @@ void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
         glPushMatrix();
         glTranslatef(rx, kInteriorFloorY + 0.36f, kZ);
         glRotatef(rollerAngleDeg, 0.0f, 0.0f, 1.0f);
-        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-        glTranslatef(0.0f, -0.41f, 0.0f);
-        shapes::cylinder(kConveyorRollerRadiusM, 0.82f, 10, true);
+        if (lists && lists->conveyorRoller != 0) {
+            glCallList(lists->conveyorRoller);
+        } else {
+            drawConveyorRollerGeometry();
+        }
         glPopMatrix();
     }
 
@@ -1030,7 +1004,14 @@ void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
         const float x = kConveyorBeltStartX +
                         std::fmod(beltOffsetM + slatSpacing * static_cast<float>(i), kConveyorBeltLengthM);
         setColor(i % 3 == 0 ? kTransitOrange : kSteelDark);
-        drawBoxAt(x, kBeltTopY, kZ, 0.04f, 0.012f, 0.80f);
+        if (lists && lists->conveyorSlat != 0) {
+            glPushMatrix();
+            glTranslatef(x, kBeltTopY, kZ);
+            glCallList(lists->conveyorSlat);
+            glPopMatrix();
+        } else {
+            drawBoxAt(x, kBeltTopY, kZ, 0.04f, 0.012f, 0.80f);
+        }
     }
 
     // 3. Synchronized luggage pieces riding on the moving belt
@@ -1054,7 +1035,11 @@ void drawDynamicBaggageConveyor(float beltOffsetM, float rollerAngleDeg) {
         glTranslatef(worldX, kBeltTopY + 0.012f, kZ);
         glRotatef((k % 2 == 0) ? 5.0f : -6.0f, 0.0f, 1.0f, 0.0f);
         glScalef(shroudScale, shroudScale, shroudScale);
-        drawLuggagePiece(k);
+        if (lists && lists->luggage[k] != 0) {
+            glCallList(lists->luggage[k]);
+        } else {
+            drawLuggagePiece(k);
+        }
         glPopMatrix();
     }
 }

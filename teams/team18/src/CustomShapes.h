@@ -15,4 +15,10 @@ void drawRoadArrow(float shaftWidth, float shaftLength, float headWidth, float h
 
 void drawLatheWaterTank(float scale = 1.0f);
 
+// Closed, counter-clockwise 20-face unit icosahedron scaled to radius with exact spherical normals.
+void drawSmoothIcoSphere(float radius);
+
+// Closed, counter-clockwise 12-face smooth gyroelongated sphere with exact unit spherical normals.
+void drawSmoothLowPolySphere(float radius);
+
 }  // namespace team18
