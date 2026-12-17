@@ -200,6 +200,62 @@ constexpr float kAtomBenchOffset = 6.2f; // from the atom centre, inside its pla
 constexpr float kOrbitRadius = 4.5f;
 constexpr float kAtomColliderHalf = 4.0f;
 
+// ---- Phase 2: electrons on the atom sculpture -------------------------------
+constexpr int   kElectronCount  = 3;
+constexpr float kNucleusY       = 7.5f;     // nucleus centre above the ground (m)
+constexpr float kOrbitTiltDeg   = 35.264f;  // tilt of every orbital plane
+constexpr float kOrbitSpacingDeg = 120.0f;  // azimuth between two orbital planes
+constexpr float kElectronRadius = 0.32f;
+constexpr float kElectronStartDeg[kElectronCount] = {0.0f, 120.0f, 240.0f};
+constexpr float kElectronSpeedDeg[kElectronCount] = {45.0f, 60.0f, 75.0f};  // degrees per second
+
+// ---- Phase 2: quadcopter and its controller (plot-local metres) -------------
+constexpr float kPadFx = -0.475f;           // landing pad, fractions of the half-size
+constexpr float kPadFz =  0.590f;
+constexpr float kPadRadius   = 1.8f;
+constexpr float kPadHeight   = 0.08f;
+
+constexpr float kConsoleDz     = 3.9f;      // console stands this far in front of the pad
+constexpr float kConsoleHalfW  = 0.60f;
+constexpr float kConsoleHalfD  = 0.35f;
+constexpr float kConsoleH      = 1.00f;
+constexpr float kConsoleTiltDeg = 25.0f;    // panel leans towards the visitor
+constexpr float kStickX        = 0.28f;     // joystick distance from the panel centre
+constexpr float kStickLen      = 0.20f;
+constexpr float kStickMaxDeg   = 32.0f;
+
+constexpr float kDroneBodyW    = 0.55f;
+constexpr float kDroneBodyH    = 0.18f;
+constexpr float kDroneArmLen   = 0.75f;
+constexpr float kDroneArmT     = 0.07f;
+constexpr float kDroneMotorR   = 0.09f;
+constexpr float kDroneMotorH   = 0.16f;
+constexpr float kDronePropLen  = 0.72f;
+constexpr float kDronePropW    = 0.08f;
+constexpr float kDroneGearH    = 0.28f;     // landing legs: body underside above the pad
+
+constexpr float kDroneHoverH     = 13.0f;   // climb (m); clears the atom and the trees
+constexpr float kDroneClimbSec   = 3.5f;    // take-off or landing (s)
+constexpr float kDroneMoveSec    = 1.6f;    // one horizontal step (s)
+constexpr float kDroneStep       = 4.0f;    // metres per key press
+constexpr float kDroneReturnSpeed = 4.0f;   // metres per second, flying home
+constexpr float kRotorSpinUpSec  = 1.2f;    // rotors start / stop (s)
+constexpr float kRotorSpeedDeg   = 900.0f;  // degrees per second at full power
+constexpr float kDroneTiltPerMps = 4.0f;    // body tilt, degrees per (m/s)
+constexpr float kDroneMaxTiltDeg = 20.0f;
+constexpr float kResponsePerSec  = 8.0f;    // how quickly tilt and sticks follow (1/s)
+
+// Flight area, fractions of the half-size: the front-left quarter of the plot.
+constexpr float kFlightMinFx = -0.85f, kFlightMaxFx = -0.05f;
+constexpr float kFlightMinFz =  0.34f, kFlightMaxFz =  0.84f;
+
+// Keys (w a s d q e belong to the camera).
+constexpr int kKeyTakeOff = 't';
+constexpr int kKeyForward = 'i';
+constexpr int kKeyBack    = 'k';
+constexpr int kKeyLeft    = 'j';
+constexpr int kKeyRight   = 'l';
+
 // ---- Science museum (local frame: origin at the centre of the footprint) ---
 // Two storeys. The long side faces the street (+z) and the entrance is in the
 // middle of it. Upper floor: botanical museum under a half-cylinder glass roof.
@@ -390,10 +446,10 @@ struct FamilyStyle {
     float aisleShift;  // single-row beds: move the row towards the aisle (m)
 };
 constexpr FamilyStyle kFamilyStyles[] = {
-    {2.10f, 2, 0.70f, 0.0f},   // Cactus
+    {2.45f, 2, 0.70f, 0.0f},   // Cactus
     {2.00f, 1, 1.50f, 0.3f},   // Tropical (wide crowns: keep them off the glass)
     {1.35f, 1, 0.35f, 0.0f},   // Flower (fewer instances to stay within the vertex budget)
-    {2.20f, 1, 0.50f, 0.0f},   // Carnivorous
+    {2.55f, 1, 0.50f, 0.0f},   // Carnivorous
 };
 constexpr float kBedEdgeZ = 0.45f;   // clear soil along the long sides
 
@@ -600,6 +656,18 @@ void boxAt(float x, float y, float z, float w, float h, float d) {
     glPopMatrix();
 }
 
+// An upright rectangle facing +z, centred at (x, y, z). 4 vertices instead of
+// a box's 24, for panels whose other faces can never be seen.
+void frontQuadAt(float x, float y, float z, float w, float h) {
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glVertex3f(x - w * 0.5f, y - h * 0.5f, z);
+    glVertex3f(x + w * 0.5f, y - h * 0.5f, z);
+    glVertex3f(x + w * 0.5f, y + h * 0.5f, z);
+    glVertex3f(x - w * 0.5f, y + h * 0.5f, z);
+    glEnd();
+}
+
 // A flat rectangle on the ground, centred at (x, z).
 void flatAt(float x, float y, float z, float w, float d) {
     glPushMatrix();
@@ -624,7 +692,7 @@ void rotateAboutPoint(float angleDeg, float ax, float ay, float az,
 // non-uniform scale does not distort anything else.
 void drawTree() {
     glColor3f(0.36f, 0.25f, 0.16f);
-    shapes::cylinder(0.15f, 1.8f, 6, false);
+    shapes::cylinder(0.15f, 1.8f, 4, false);
 
     glColor3f(0.20f, 0.45f, 0.22f);
     glPushMatrix();
@@ -792,7 +860,7 @@ void drawSeat() {
 
     // Pedestal and cushion.
     glColor3f(0.16f, 0.18f, 0.24f);
-    shapes::cylinder(0.16f, pedestalH, 6, false);
+    shapes::cylinder(0.16f, pedestalH, 4, false);
 
     glColor3f(0.10f, 0.22f, 0.45f);
     boxAt(0.0f, pedestalH + cushionH * 0.5f, 0.0f, 0.90f, cushionH, 0.85f);
@@ -821,7 +889,9 @@ void drawLensBall(float radius) {
             glRotatef(k * (360.0f / lensesPerRing), 0.0f, 1.0f, 0.0f);
             glRotatef(polar, 0.0f, 0.0f, 1.0f);
             glTranslatef(0.0f, radius - 0.03f, 0.0f);
-            shapes::cylinder(0.05f, 0.10f, 4);
+            shapes::cylinder(0.05f, 0.10f, 4, false);
+            glTranslatef(0.0f, 0.10f, 0.0f);       // outer cap only; the other is inside the ball
+            shapes::disk(0.05f, 4);
             glPopMatrix();
         }
     }
@@ -908,22 +978,18 @@ void drawLedStrip(float x, float y, float z, float length) {
     glEnable(GL_LIGHTING);
 }
 
-// One orbital ring and its electron (atom sculpture).
-void drawOrbit(float azimuth, float electronAngle) {
-    glPushMatrix();
-    glRotatef(azimuth, 0.0f, 1.0f, 0.0f);     // spin the orbital plane
-    glRotatef(35.264f, 1.0f, 0.0f, 0.0f);     // tilt it
+// Frame of orbital plane i: origin at the nucleus, the orbit lies in its xz-plane.
+void applyOrbitFrame(int i) {
+    glRotatef(i * kOrbitSpacingDeg, 0.0f, 1.0f, 0.0f);   // turn the orbital plane
+    glRotatef(kOrbitTiltDeg, 1.0f, 0.0f, 0.0f);          // tilt it
+}
 
+// One orbital ring. It never moves; its electron is drawn by class Electrons.
+void drawOrbitRing(int i) {
+    glPushMatrix();
+    applyOrbitFrame(i);
     glColor3f(0.78f, 0.81f, 0.85f);
     shapes::torus(kOrbitRadius, 0.07f, 28, 4);
-
-    glPushMatrix();
-    glRotatef(electronAngle, 0.0f, 1.0f, 0.0f);
-    glTranslatef(kOrbitRadius, 0.0f, 0.0f);
-    glColor3f(0.58f, 0.62f, 0.68f);
-    shapes::sphere(0.32f, 10, 6);
-    glPopMatrix();
-
     glPopMatrix();
 }
 
@@ -931,12 +997,12 @@ void drawOrbit(float azimuth, float electronAngle) {
 void drawCafeTable() {
     glColor3f(0.28f, 0.30f, 0.34f);
     shapes::cylinder(0.13f, 0.88f, 8, false);       // pedestal
-    shapes::cylinder(0.65f, 0.12f, 12);       // base
+    shapes::cylinder(0.65f, 0.12f, 8);        // base
 
     glColor3f(0.83f, 0.80f, 0.73f);
     glPushMatrix();
     glTranslatef(0.0f, 0.88f, 0.0f);
-    shapes::cylinder(0.85f, 0.12f, 16);       // top
+    shapes::cylinder(0.85f, 0.12f, 12);       // top
     glPopMatrix();
 }
 
@@ -1039,7 +1105,7 @@ void drawCradleBalls(float time) {
 
         glColor3f(0.82f, 0.84f, 0.90f);
         glTranslatef(0.0f, -kCradleStringLen, 0.0f);
-        shapes::sphere(kCradleBallR, 10, 6);
+        shapes::sphere(kCradleBallR, 8, 4);
         glPopMatrix();
     }
 }
@@ -1061,7 +1127,7 @@ void drawLavaLampBody() {
         glPushMatrix();
         glTranslatef(0.0f, y, 0.0f);
         glScalef(1.0f, 0.45f, 1.0f);
-        shapes::sphere(0.13f, 10, 5);
+        shapes::sphere(0.13f, 8, 3);
         glPopMatrix();
     }
     glEnable(GL_LIGHTING);
@@ -1082,7 +1148,7 @@ void drawLavaBubbles(float time) {
         glTranslatef(0.05f * std::sin(wobble),
                      kLavaBaseH + 0.04f + f * (kLavaGlassH - 0.08f),
                      0.05f * std::cos(wobble));
-        shapes::sphere(kLavaBubbleR * size * (i % 2 == 0 ? 1.0f : 0.75f), 8, 5);
+        shapes::sphere(kLavaBubbleR * size * (i % 2 == 0 ? 1.0f : 0.75f), 6, 3);
         glPopMatrix();
     }
     glEnable(GL_LIGHTING);
@@ -1322,8 +1388,8 @@ void drawCaseSolid(int index) {
     boxAt(0.0f, kCaseBaseH + 0.02f, 0.0f, kCaseW + 0.06f, 0.04f, kCaseD + 0.06f);
     boxAt(0.0f, capY, 0.0f, kCaseW + 0.06f, 0.08f, kCaseD + 0.06f);
     glColor3f(0.06f, 0.07f, 0.14f);                 // dark back panel
-    boxAt(0.0f, lipTop + kCaseGlassH * 0.5f, -kCaseD * 0.5f + 0.03f,
-          kCaseW, kCaseGlassH, 0.06f);
+    frontQuadAt(0.0f, lipTop + kCaseGlassH * 0.5f, -kCaseD * 0.5f + 0.06f,
+                kCaseW, kCaseGlassH);
     glColor3f(0.12f, 0.10f, 0.20f);                 // velvet riser
     boxAt(0.0f, lipTop + 0.08f, 0.0f, 1.9f, 0.16f, 0.7f);
 
@@ -1353,7 +1419,7 @@ void drawCaseSolid(int index) {
     // Glowing light bar, tinted by the crystal it lights.
     glDisable(GL_LIGHTING);
     glColor3f(0.5f * gem.r + 0.5f, 0.5f * gem.g + 0.5f, 0.5f * gem.b + 0.5f);
-    boxAt(0.0f, lipTop + kCaseGlassH - 0.08f, 0.10f, 1.9f, 0.04f, 0.04f);
+    frontQuadAt(0.0f, lipTop + kCaseGlassH - 0.08f, 0.12f, 1.9f, 0.04f);
     glEnable(GL_LIGHTING);
 }
 
@@ -1434,7 +1500,7 @@ void drawSolarSystem() {
 
     glDisable(GL_LIGHTING);                         // the sun glows
     glColor3f(1.0f, 0.82f, 0.25f);
-    shapes::sphere(kSunRadius, 14, 10);
+    shapes::sphere(kSunRadius, 12, 8);
     glEnable(GL_LIGHTING);
 
     glColor3f(0.35f, 0.37f, 0.42f);                 // sun wire
@@ -1453,14 +1519,14 @@ void drawSolarSystem() {
         const float a = p.phaseDeg * kDegToRad;
         glTranslatef(p.orbit * std::cos(a), 0.0f, p.orbit * std::sin(a));
         glColor3f(p.color.r, p.color.g, p.color.b);
-        shapes::sphere(p.radius, 8, 5);
+        shapes::sphere(p.radius, 8, 4);
 
         if (p.ring) {                               // tilted flat ring
             glPushMatrix();
             glRotatef(20.0f, 1.0f, 0.0f, 0.0f);
             glColor3f(0.85f, 0.78f, 0.60f);
             glTranslatef(0.0f, -0.01f, 0.0f);
-            shapes::cylinder(p.radius * 2.0f, 0.02f, 24);
+            shapes::cylinder(p.radius * 2.0f, 0.02f, 16);
             glPopMatrix();
         }
 
@@ -1624,7 +1690,7 @@ void drawTrilobite() {
     glPushMatrix();
     glTranslatef(0.0f, base + 0.1f, 1.3f);
     glScalef(1.15f, 0.38f, 0.9f);
-    shapes::sphere(1.0f, 10, 6);
+    shapes::sphere(1.0f, 8, 5);
     glPopMatrix();
 
     glColor3f(0.52f, 0.46f, 0.38f);                  // central ridge
@@ -1730,15 +1796,15 @@ void drawSpiralStair() {
 // Botanical museum: plants (origin at the foot of the plant)
 // ===========================================================================
 
-// HAND-MADE SHAPE 5: a long pointed leaf, 8 triangles. It starts at the origin,
+// HAND-MADE SHAPE 5: a long pointed leaf, 6 triangles. It starts at the origin,
 // grows towards +x, rises and then droops. Visible from both sides.
 void drawLeaf(float length, float width) {
-    const float xs[5] = {0.0f, 0.25f, 0.50f, 0.75f, 1.0f};
-    const float ys[5] = {0.0f, 0.16f, 0.20f, 0.12f, -0.08f};
-    const float ws[5] = {0.05f, 0.45f, 0.50f, 0.36f, 0.02f};
+    const float xs[4] = {0.0f, 0.33f, 0.70f, 1.0f};
+    const float ys[4] = {0.0f, 0.19f, 0.15f, -0.08f};
+    const float ws[4] = {0.05f, 0.50f, 0.40f, 0.02f};
     glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_TRIANGLE_STRIP);
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 4; ++i) {
         glVertex3f(xs[i] * length, ys[i] * length, -ws[i] * width);
         glVertex3f(xs[i] * length, ys[i] * length,  ws[i] * width);
     }
@@ -1860,7 +1926,11 @@ void drawFlytrap() {
             glColor3f(0.78f, 0.14f, 0.22f);
             boxAt(0.0f, 0.15f, 0.0f, 0.06f, 0.30f, 0.34f);
             glColor3f(0.85f, 0.95f, 0.60f);                  // tooth row, one bar
-            boxAt(0.0f, 0.34f, 0.0f, 0.025f, 0.12f, 0.22f);
+            glBegin(GL_QUADS);
+            glNormal3f(1.0f, 0.0f, 0.0f);
+            glVertex3f(0.0f, 0.28f,  0.11f);  glVertex3f(0.0f, 0.28f, -0.11f);
+            glVertex3f(0.0f, 0.40f, -0.11f);  glVertex3f(0.0f, 0.40f,  0.11f);
+            glEnd();
             glPopMatrix();
         }
         glPopMatrix();
@@ -1948,7 +2018,7 @@ void drawFountain() {
     shapes::cylinder(kFountainR, 0.45f, 24, false);
     glPushMatrix();
     glTranslatef(0.0f, 0.45f, 0.0f);
-    shapes::torus(kFountainR - 0.05f, 0.10f, 24, 6);          // rim
+    shapes::torus(kFountainR - 0.05f, 0.10f, 24, 4);          // rim
     glColor3f(0.20f, 0.55f, 0.80f);
     glTranslatef(0.0f, -0.03f, 0.0f);
     shapes::disk(kFountainR - 0.08f, 24);                      // water
@@ -2066,6 +2136,309 @@ void drawImageSign(GLuint texture, float w, float h, float legH, float tiltDeg) 
 }  // namespace
 
 // ===========================================================================
+// Phase 2 motions. Each one owns its state: update() changes it, draw() is
+// const and only reads it, reset() puts it back to the start (F8).
+// ===========================================================================
+
+// ---- Electrons going round the atom sculpture ------------------------------
+class Electrons {
+public:
+    Electrons() { reset(); }
+
+    void reset() {
+        for (int i = 0; i < kElectronCount; ++i) angleDeg_[i] = kElectronStartDeg[i];
+    }
+
+    void update(float dt) {
+        for (int i = 0; i < kElectronCount; ++i) {
+            // angle += angular speed * elapsed time: same speed at any frame rate.
+            angleDeg_[i] = std::fmod(angleDeg_[i] + kElectronSpeedDeg[i] * dt, 360.0f);
+        }
+    }
+
+    void draw(float atomX, float atomZ) const {
+        for (int i = 0; i < kElectronCount; ++i) {
+            glPushMatrix();
+            glTranslatef(atomX, kNucleusY, atomZ);              // to the nucleus
+            applyOrbitFrame(i);                                 // same frame as ring i
+            glRotatef(angleDeg_[i], 0.0f, 1.0f, 0.0f);          // go round the nucleus
+            glTranslatef(kOrbitRadius, 0.0f, 0.0f);             // out to the ring
+            glColor3f(0.20f, 0.70f, 0.95f);
+            shapes::sphere(kElectronRadius, 10, 6);
+            glPopMatrix();
+        }
+    }
+
+private:
+    float angleDeg_[kElectronCount];
+};
+
+// ---- A value that moves to a target over a fixed time, with easing ---------
+// Cubic Hermite interpolation from (position p0, velocity v0) to (p1, 0).
+// Starting from rest (v0 = 0) this is exactly lerp(p0, p1, 3u^2 - 2u^3), i.e.
+// smoothstep easing. If it is retargeted mid-motion, it keeps its current
+// position AND velocity, so nothing jumps or stops suddenly.
+class EasedValue {
+public:
+    void set(float value) {
+        p0_ = p1_ = value;
+        v0_ = 0.0f;
+        t_ = dur_ = 1.0f;
+    }
+    void moveTo(float target, float seconds) {
+        const float p = value();
+        const float v = velocity();
+        p0_ = p;
+        v0_ = v;
+        p1_ = target;
+        t_ = 0.0f;
+        dur_ = seconds;
+    }
+    void update(float dt) { t_ = std::min(t_ + dt, dur_); }
+
+    bool  done() const { return t_ >= dur_; }
+    float target() const { return p1_; }
+    float value() const {
+        const float u = t_ / dur_;
+        const float s = u * u * (3.0f - 2.0f * u);      // easing: slow - fast - slow
+        const float h = u * (1.0f - u) * (1.0f - u);    // carries the starting velocity
+        return p0_ + (p1_ - p0_) * s + v0_ * dur_ * h;
+    }
+    float velocity() const {
+        if (done()) return 0.0f;
+        const float u = t_ / dur_;
+        const float ds = 6.0f * u * (1.0f - u);
+        const float dh = (1.0f - u) * (1.0f - 3.0f * u);
+        return (p1_ - p0_) * ds / dur_ + v0_ * dh;
+    }
+
+private:
+    float p0_ = 0.0f, p1_ = 0.0f, v0_ = 0.0f, t_ = 1.0f, dur_ = 1.0f;
+};
+
+// ---- Quadcopter and its controller -----------------------------------------
+//
+// Hierarchy:
+//   level 1  body        T(position) * Rx(pitch) * Rz(roll)
+//   level 2  arm (x4)    Ry(45 + 90 i)
+//   level 3  motor       T(arm length, 0, 0)
+//   level 4  propeller   T(0, motor height, 0) * Ry(rotor angle)
+class Quadcopter {
+public:
+    void init(const Layout& l) {
+        padX_ = kPadFx * l.halfW;
+        padZ_ = kPadFz * l.halfD;
+        minX_ = kFlightMinFx * l.halfW;
+        maxX_ = kFlightMaxFx * l.halfW;
+        minZ_ = kFlightMinFz * l.halfD;
+        maxZ_ = kFlightMaxFz * l.halfD;
+        reset();
+    }
+
+    void reset() {
+        x_.set(padX_);
+        z_.set(padZ_);
+        height_.set(0.0f);
+        power_.set(0.0f);
+        flying_ = false;
+        rotorDeg_ = pitchDeg_ = rollDeg_ = liftStick_ = 0.0f;
+        keys_.clear();
+    }
+
+    // Only remembers the key; the state itself changes in update().
+    void press(int key) { keys_.push_back(key); }
+
+    void update(float dt) {
+        for (int key : keys_) handle(key);
+        keys_.clear();
+
+        // Rotors run while we want to fly, and until the drone has landed.
+        const bool onGround = height_.done() && height_.target() == 0.0f;
+        const float wantedPower = (flying_ || !onGround) ? 1.0f : 0.0f;
+        if (power_.target() != wantedPower) power_.moveTo(wantedPower, kRotorSpinUpSec);
+
+        if (flying_) {
+            // Climb only once the rotors are at full speed.
+            const bool rotorsReady = power_.done() && power_.target() == 1.0f;
+            if ((rotorsReady || !onGround) && height_.target() != kDroneHoverH) {
+                height_.moveTo(kDroneHoverH, kDroneClimbSec);
+            }
+        } else {
+            // Descend only once the drone is back above its pad.
+            const bool overPad = x_.done() && z_.done();
+            if (overPad && height_.target() != 0.0f) height_.moveTo(0.0f, kDroneClimbSec);
+        }
+
+        x_.update(dt);
+        z_.update(dt);
+        height_.update(dt);
+        power_.update(dt);
+        rotorDeg_ = std::fmod(rotorDeg_ + kRotorSpeedDeg * power_.value() * dt, 360.0f);
+
+        // The body leans into its motion; tilt and sticks follow smoothly.
+        const float follow = 1.0f - std::exp(-kResponsePerSec * dt);
+        pitchDeg_ += (tiltFor(z_.velocity()) - pitchDeg_) * follow;
+        rollDeg_  += (tiltFor(-x_.velocity()) - rollDeg_) * follow;
+        const float peakClimb = 1.5f * kDroneHoverH / kDroneClimbSec;
+        const float wantedLift = std::max(-1.0f, std::min(1.0f, height_.velocity() / peakClimb));
+        liftStick_ += (wantedLift - liftStick_) * follow;
+    }
+
+    float padX() const { return padX_; }
+    float padZ() const { return padZ_; }
+
+    // Parts that never move; these go into the scenery display list.
+    void drawStatic() const {
+        glPushMatrix();
+        glTranslatef(padX_, 0.0f, padZ_);
+        glColor3f(0.25f, 0.27f, 0.31f);
+        shapes::cylinder(kPadRadius, kPadHeight, 28, false);
+        glTranslatef(0.0f, kPadHeight, 0.0f);
+        shapes::disk(kPadRadius, 28);
+        glColor3f(0.98f, 0.78f, 0.12f);                  // a big "H"
+        boxAt(-0.55f, 0.01f, 0.0f, 0.22f, 0.02f, 1.8f);
+        boxAt( 0.55f, 0.01f, 0.0f, 0.22f, 0.02f, 1.8f);
+        boxAt( 0.0f,  0.01f, 0.0f, 0.88f, 0.02f, 0.22f);
+        glPopMatrix();
+
+        glPushMatrix();                                  // console stand
+        glTranslatef(padX_, 0.0f, padZ_ + kConsoleDz);
+        glColor3f(0.30f, 0.33f, 0.38f);
+        boxAt(0.0f, 0.04f, 0.0f, 2.0f * kConsoleHalfW, 0.08f, 2.0f * kConsoleHalfD);
+        boxAt(0.0f, kConsoleH * 0.5f, 0.0f, 0.40f, kConsoleH, 0.28f);
+        applyPanelFrame();
+        glColor3f(0.14f, 0.16f, 0.20f);
+        boxAt(0.0f, 0.0f, 0.0f, 2.0f * kConsoleHalfW, 0.10f, 2.0f * kConsoleHalfD);
+        glDisable(GL_LIGHTING);
+        glColor3f(0.20f, 0.75f, 0.90f);                  // screen
+        boxAt(0.0f, 0.06f, -0.14f, 0.34f, 0.02f, 0.22f);
+        glEnable(GL_LIGHTING);
+        glPopMatrix();
+    }
+
+    // Parts that move; drawn every frame.
+    void draw() const {
+        drawConsoleControls();
+
+        glPushMatrix();   // level 1: body
+        glTranslatef(x_.value(), kPadHeight + kDroneGearH + height_.value(), z_.value());
+        glRotatef(pitchDeg_, 1.0f, 0.0f, 0.0f);
+        glRotatef(rollDeg_, 0.0f, 0.0f, 1.0f);
+        drawBody();
+        for (int i = 0; i < 4; ++i) {
+            glPushMatrix();   // level 2: arm
+            glRotatef(45.0f + 90.0f * i, 0.0f, 1.0f, 0.0f);
+            glColor3f(0.20f, 0.22f, 0.26f);
+            boxAt(kDroneArmLen * 0.5f, kDroneBodyH * 0.5f, 0.0f,
+                  kDroneArmLen, kDroneArmT, kDroneArmT);
+
+            glPushMatrix();   // level 3: motor, at the end of the arm
+            glTranslatef(kDroneArmLen, kDroneBodyH * 0.5f, 0.0f);
+            glColor3f(0.65f, 0.68f, 0.72f);
+            shapes::cylinder(kDroneMotorR, kDroneMotorH, 8);
+
+            glPushMatrix();   // level 4: propeller, spinning on the motor axis
+            glTranslatef(0.0f, kDroneMotorH + 0.02f, 0.0f);
+            const float spinDir = (i % 2 == 0) ? 1.0f : -1.0f;  // neighbours counter-rotate
+            glRotatef(spinDir * rotorDeg_, 0.0f, 1.0f, 0.0f);
+            if (i < 2) glColor3f(0.95f, 0.35f, 0.12f);
+            else       glColor3f(0.08f, 0.09f, 0.11f);
+            shapes::box(kDronePropLen, 0.025f, kDronePropW);
+            glPopMatrix();
+
+            glPopMatrix();
+            glPopMatrix();
+        }
+        glPopMatrix();
+    }
+
+private:
+    void handle(int key) {
+        if (key == kKeyTakeOff) {
+            flying_ = !flying_;
+            if (!flying_) {   // fly home first; update() starts the descent after that
+                const float dist = std::hypot(x_.value() - padX_, z_.value() - padZ_);
+                const float sec = std::max(kDroneMoveSec, 1.5f * dist / kDroneReturnSpeed);
+                x_.moveTo(padX_, sec);
+                z_.moveTo(padZ_, sec);
+            }
+            return;
+        }
+        // Steering works only at cruising height, so it cannot fly into anything.
+        const bool cruising = flying_ && height_.done() && height_.target() == kDroneHoverH;
+        if (!cruising) return;
+        switch (key) {
+        case kKeyForward: step(z_, -kDroneStep, minZ_, maxZ_); break;
+        case kKeyBack:    step(z_,  kDroneStep, minZ_, maxZ_); break;
+        case kKeyLeft:    step(x_, -kDroneStep, minX_, maxX_); break;
+        case kKeyRight:   step(x_,  kDroneStep, minX_, maxX_); break;
+        default: break;
+        }
+    }
+
+    static void step(EasedValue& axis, float delta, float lo, float hi) {
+        const float target = std::max(lo, std::min(hi, axis.target() + delta));
+        if (target != axis.target()) axis.moveTo(target, kDroneMoveSec);
+    }
+
+    static float tiltFor(float speed) {
+        return std::max(-kDroneMaxTiltDeg, std::min(kDroneMaxTiltDeg, kDroneTiltPerMps * speed));
+    }
+
+    // Frame of the console's slanted top panel.
+    static void applyPanelFrame() {
+        glTranslatef(0.0f, kConsoleH + 0.10f, 0.0f);
+        glRotatef(kConsoleTiltDeg, 1.0f, 0.0f, 0.0f);
+    }
+
+    void drawBody() const {
+        glColor3f(0.92f, 0.93f, 0.95f);
+        boxAt(0.0f, kDroneBodyH * 0.5f, 0.0f, kDroneBodyW, kDroneBodyH, kDroneBodyW);
+        glColor3f(0.10f, 0.12f, 0.16f);                  // camera, marks the front (-z)
+        boxAt(0.0f, -0.07f, -0.20f, 0.16f, 0.14f, 0.16f);
+        for (int side = -1; side <= 1; side += 2) {      // landing gear
+            boxAt(side * 0.24f, -kDroneGearH * 0.5f, 0.0f, 0.04f, kDroneGearH, 0.04f);
+            boxAt(side * 0.24f, -kDroneGearH + 0.02f, 0.0f, 0.05f, 0.04f, 0.70f);
+        }
+    }
+
+    // Joysticks pivot about their base: left = climb, right = steering.
+    void drawConsoleControls() const {
+        glPushMatrix();
+        glTranslatef(padX_, 0.0f, padZ_ + kConsoleDz);
+        applyPanelFrame();
+        const float perTilt = kStickMaxDeg / kDroneMaxTiltDeg;
+        drawStick(-kStickX, -liftStick_ * kStickMaxDeg, 0.0f);
+        drawStick( kStickX, pitchDeg_ * perTilt, rollDeg_ * perTilt);
+        glDisable(GL_LIGHTING);
+        if (flying_) glColor3f(0.15f, 0.95f, 0.30f);     // status light
+        else         glColor3f(0.95f, 0.15f, 0.10f);
+        boxAt(0.0f, 0.07f, 0.20f, 0.10f, 0.04f, 0.10f);
+        glEnable(GL_LIGHTING);
+        glPopMatrix();
+    }
+
+    static void drawStick(float x, float pitchDeg, float rollDeg) {
+        glPushMatrix();
+        glTranslatef(x, 0.05f, 0.10f);                   // pivot on the panel
+        glRotatef(pitchDeg, 1.0f, 0.0f, 0.0f);
+        glRotatef(rollDeg, 0.0f, 0.0f, 1.0f);
+        glColor3f(0.70f, 0.72f, 0.76f);
+        shapes::cylinder(0.025f, kStickLen, 6, false);
+        glColor3f(0.95f, 0.35f, 0.12f);
+        boxAt(0.0f, kStickLen, 0.0f, 0.09f, 0.09f, 0.09f);
+        glPopMatrix();
+    }
+
+    float padX_ = 0.0f, padZ_ = 0.0f;
+    float minX_ = 0.0f, maxX_ = 0.0f, minZ_ = 0.0f, maxZ_ = 0.0f;
+    EasedValue x_, z_, height_, power_;
+    bool  flying_ = false;
+    float rotorDeg_ = 0.0f, pitchDeg_ = 0.0f, rollDeg_ = 0.0f, liftStick_ = 0.0f;
+    std::vector<int> keys_;
+};
+
+// ===========================================================================
 // The zone
 // ===========================================================================
 class MyZone : public Zone {
@@ -2088,6 +2461,7 @@ public:
         }
 
         benches_ = makeBenches(layout_);
+        drone_.init(layout_);
 
         // Everything that never moves goes into a display list, built once.
         scenery_ = glGenLists(1);
@@ -2097,6 +2471,7 @@ public:
 
         // What the visitor cannot walk through.
         addAtomCollider(ctx);
+        addConsoleCollider(ctx);
         addTreeColliders(ctx);
         addBenchColliders(ctx);
         addPlanetariumColliders(ctx);
@@ -2111,17 +2486,23 @@ public:
 
     void update(const Frame& frame) override {
         animTime_ = static_cast<float>(frame.time);
+        electrons_.update(frame.dt);
+        drone_.update(frame.dt);
     }
 
     void reset() override {
         animTime_ = 0.0f;
+        electrons_.reset();
+        drone_.reset();
     }
 
-    void onKey(int) override {}
+    void onKey(int key) override { drone_.press(key); }
 
     void draw(const Context&) const override {
         glCallList(scenery_);
         drawCafeAnimations();
+        electrons_.draw(layout_.atomX, layout_.atomZ);
+        drone_.draw();
     }
 
 private:
@@ -2136,6 +2517,7 @@ private:
         drawTrees();
         drawBenches();
         drawAtomLandmark();
+        drone_.drawStatic();
         drawPlanetarium();
         drawCafe();
         drawMuseum();
@@ -2213,11 +2595,11 @@ private:
         // Nucleus at the top of the support.
         glTranslatef(0.0f, 7.0f, 0.0f);
         glColor3f(0.83f, 0.85f, 0.88f);
-        shapes::sphere(1.15f, 16, 10);
+        shapes::sphere(1.15f, 14, 8);
 
         // Three orbital rings, 120 degrees apart.
-        for (int i = 0; i < 3; ++i) {
-            drawOrbit(i * 120.0f, i * 120.0f);
+        for (int i = 0; i < kElectronCount; ++i) {
+            drawOrbitRing(i);
         }
 
         glPopMatrix();
@@ -2915,6 +3297,13 @@ private:
                         {layout_.atomX + h, 8.0f, layout_.atomZ + h});
     }
 
+    void addConsoleCollider(Context& ctx) const {
+        const float x = drone_.padX();
+        const float z = drone_.padZ() + kConsoleDz;
+        ctx.addCollider({x - kConsoleHalfW, 0.0f, z - kConsoleHalfD},
+                        {x + kConsoleHalfW, kConsoleH + 0.3f, z + kConsoleHalfD});
+    }
+
     void addTreeColliders(Context& ctx) const {
         for (const TreeSpec& t : kTrees) {
             const float x = t.fx * layout_.halfW;
@@ -3140,6 +3529,8 @@ private:
     GLuint paintings_[kPaintingCount] = {};
     GLuint signTextures_[kSignImageCount] = {};
     std::vector<BenchSpec> benches_;
+    Electrons electrons_;
+    Quadcopter drone_;
 };
 
 }  // namespace team02
