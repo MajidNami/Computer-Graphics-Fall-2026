@@ -38,6 +38,34 @@ constexpr Enclosure kCoasterPen{12.5f, 22.5f, 5.0f};
 constexpr Enclosure kCarouselPen{9.0f, 9.0f, 4.0f};
 constexpr Enclosure kBumperPen{8.8f, 7.6f, 4.0f};
 constexpr float kFenceHeight = 1.4f;
+
+constexpr float kTrackHalfWidth = 10.2f;
+constexpr float kTrackHalfDepth = 20.0f;
+constexpr float kTrackLowY = 1.15f;
+constexpr float kBoardingBlendStart = 0.72f;
+constexpr float kBoardingBlendEnd = 0.90f;
+constexpr float kBoardingBlendWidth = kBoardingBlendEnd - kBoardingBlendStart;
+constexpr float kBoardingTrackZ = kTrackHalfDepth * (kBoardingBlendStart + kBoardingBlendWidth / 2);
+constexpr float kCoasterGroundY = 0.08f;
+constexpr float kStationBackZ = kBoardingTrackZ + 1.0f;
+constexpr float kStationDeckY = kTrackLowY + 0.075f;  // boarding height at the car floor
+constexpr float kStationHalfWidth = 4.2f;
+constexpr int kStationSteps = 3;
+constexpr float kStationStepDepth = 0.48f;
+constexpr float kStationStepWidth = 4.0f;
+constexpr float kStationFrontZ = kCoasterPen.halfDepth - 0.2f - kStationSteps * kStationStepDepth;
+constexpr float kStationDepth = kStationFrontZ - kStationBackZ;
+constexpr float kStationCenterZ = (kStationBackZ + kStationFrontZ) / 2;
+
+struct StationTread {
+    float z;
+    float height;
+};
+
+constexpr StationTread stationTread(int step) {
+    return {kStationFrontZ + (step + 0.5f) * kStationStepDepth,
+            kStationDeckY - (step + 1) * (kStationDeckY - kCoasterGroundY) / (kStationSteps + 1)};
+}
 // Layout grid for the park furniture
 constexpr float kLampX = 6.3f;         // lamp rows beside the main promenade
 constexpr float kLampSpacing = 18.0f;  // one lamp every 18 m, benches halfway between
@@ -478,18 +506,50 @@ void drawFerrisWheel() {
 }
 
 glm::vec3 trackPoint(float phase) {
-    const float hill = std::max(0.0f, (0.88f - std::sin(phase)) / 1.88f);
-    return {10.2f * std::cos(phase),
-            1.15f + 8.5f * std::pow(hill, 1.4f),
-            20 * std::sin(phase)};
+    const float sine = std::sin(phase);
+    const float hill = std::max(0.0f, (0.88f - sine) / 1.88f);
+    const float t = std::clamp((sine - kBoardingBlendStart) / kBoardingBlendWidth, 0.0f, 1.0f);
+    // Ease the front curve into a straight boarding segment with a continuous tangent.
+    const float z = kTrackHalfDepth * (std::min(sine, kBoardingBlendStart) +
+                                     kBoardingBlendWidth * t * (1 - 0.5f * t));
+    return {kTrackHalfWidth * std::cos(phase), kTrackLowY + 8.5f * std::pow(hill, 1.4f), z};
+}
+
+glm::vec3 trackTangent(float phase) {
+    constexpr float kSample = 0.001f;
+    return glm::normalize(trackPoint(phase + kSample) - trackPoint(phase - kSample));
 }
 
 glm::vec3 trackSide(float phase) {
-    return glm::normalize(glm::vec3(20 * std::cos(phase), 0, 10.2f * std::sin(phase)));
+    const glm::vec3 tangent = trackTangent(phase);
+    return glm::normalize(glm::vec3(tangent.z, 0, -tangent.x));
+}
+
+void drawCoasterStation() {
+    box(0, kStationDeckY / 2, kStationCenterZ, 2 * kStationHalfWidth, kStationDeckY, kStationDepth, kCream);
+    box(0, kStationDeckY + 0.01f, kStationBackZ + 0.12f, 2 * kStationHalfWidth, 0.02f, 0.12f, kGold);
+    for (int step = 0; step < kStationSteps; ++step) {
+        const StationTread tread = stationTread(step);
+        box(0, tread.height / 2, tread.z, kStationStepWidth, tread.height, kStationStepDepth, kCream);
+        box(0, tread.height + 0.01f, tread.z + 0.18f, kStationStepWidth, 0.02f, 0.08f, kTeal);
+    }
+
+    constexpr float kRoofBaseY = kStationDeckY + 2.85f;
+    constexpr float kRoofHalfDepth = 2.1f;
+    for (float side : {-3.85f, 3.85f})
+        for (float offset : {-1.35f, 1.35f})
+            cylinder(side, kStationDeckY, kStationCenterZ + offset, 0.14f, kRoofBaseY - kStationDeckY, kNavy, 8);
+    glPushMatrix();
+    glTranslatef(0, kRoofBaseY, kStationCenterZ);
+    glScalef(4.5f, 1.4f, kRoofHalfDepth);
+    drawPrismRoof();
+    glPopMatrix();
+    sign("CORAL RUN", 0, kRoofBaseY - 0.1f, kStationCenterZ + kRoofHalfDepth, 6);
 }
 
 void drawRollerCoaster() {
-    box(0, 0.04f, 0, 25, 0.08f, 45, {0.30f, 0.48f, 0.39f});
+    box(0, kCoasterGroundY / 2, 0, 2 * kCoasterPen.halfWidth, kCoasterGroundY,
+        2 * kCoasterPen.halfDepth, {0.30f, 0.48f, 0.39f});
     enclosure(kCoasterPen);
     for (int segment = 0; segment < kTrackSegments; ++segment) {
         const float phase = 2 * kPi * segment / kTrackSegments;
@@ -501,19 +561,24 @@ void drawRollerCoaster() {
         beam(point - 0.85f * side, point + 0.85f * side, 0.10f, kGold);
         beam(point - glm::vec3(0, 0.5f, 0), end - glm::vec3(0, 0.5f, 0), 0.22f, kNavy);
         if (segment % 3 == 0) {
-            for (float offset : {-1.1f, 1.1f}) {
+            // Narrow the support pairs under the boarding straight to clear the deck edge.
+            const float supportOffset = std::sin(phase) >= kBoardingBlendEnd ? 0.50f : 1.1f;
+            for (float offset : {-supportOffset, supportOffset}) {
                 const glm::vec3 top = point + offset * side;
-                cylinder(top.x, 0.08f, top.z, 0.45f, 0.25f, kCream, 8);
+                cylinder(top.x, kCoasterGroundY, top.z, 0.45f, 0.25f, kCream, 8);
                 beam({top.x, 0.3f, top.z}, top, 0.23f, kTeal);
             }
-            beam({point.x - side.x * 1.1f, 0.3f, point.z - side.z * 1.1f},
-                 point + side * 1.1f, 0.12f, kSteel);
+            beam({point.x - side.x * supportOffset, 0.3f, point.z - side.z * supportOffset},
+                 point + side * supportOffset, 0.12f, kSteel);
         }
     }
-    for (int car = 0; car < 4; ++car) {
-        const float phase = 1.28f + car * 0.18f;
+    constexpr int kTrainCars = 4;
+    constexpr float kCarSpacing = 1.95f;
+    for (int car = 0; car < kTrainCars; ++car) {
+        const float x = ((kTrainCars - 1) / 2.0f - car) * kCarSpacing;
+        const float phase = std::acos(x / kTrackHalfWidth);
         const glm::vec3 position = trackPoint(phase);
-        const glm::vec3 tangent = glm::normalize(trackPoint(phase + 0.001f) - position);
+        const glm::vec3 tangent = trackTangent(phase);
         glPushMatrix();
         glTranslatef(position.x, position.y, position.z);
         glRotatef(std::atan2(tangent.x, tangent.z) * 180 / kPi, 0, 1, 0);
@@ -527,18 +592,7 @@ void drawRollerCoaster() {
                 box(side, 0.1f, axle, 0.18f, 0.3f, 0.3f, kNavy);
         glPopMatrix();
     }
-    box(0, 0.45f, 18.5f, 7, 0.9f, 5, kCream);
-    box(0, 0.15f, 21.3f, 4, 0.3f, 0.6f, kCream);
-    box(0, 0.3f, 20.8f, 4, 0.6f, 0.4f, kCream);
-    for (float side : {-3.0f, 3.0f})
-        for (float depth : {16.5f, 20.5f})
-            cylinder(side, 0.36f, depth, 0.14f, 3.5f, kNavy, 8);
-    glPushMatrix();
-    glTranslatef(0, 3.86f, 18.5f);
-    glScalef(3.8f, 1.4f, 2.8f);
-    drawPrismRoof();
-    glPopMatrix();
-    sign("CORAL RUN", 0, 3.4f, 21.4f, 6);
+    drawCoasterStation();
 }
 
 void drawHorse() {
@@ -689,7 +743,12 @@ public:
                                   0.12f * scaleZ_, 0, outerFenceHeight);
 
         addBox(ctx, 0, kFountainZ * scaleZ_, 2.2f, 2.2f, 3.4f);                           // fountain
-        addBox(ctx, kCoasterX * scaleX_, kCoasterZ * scaleZ_ + 18.5f, 3.5f, 3.0f, 3.6f);  // coaster station
+        const float coasterX = kCoasterX * scaleX_, coasterZ = kCoasterZ * scaleZ_;
+        addBox(ctx, coasterX, coasterZ + kStationCenterZ, kStationHalfWidth, kStationDepth / 2, kStationDeckY);
+        for (int step = 0; step < kStationSteps; ++step) {
+            const StationTread tread = stationTread(step);
+            addBox(ctx, coasterX, coasterZ + tread.z, kStationStepWidth / 2, kStationStepDepth / 2, tread.height);
+        }
         for (int stall = 0; stall < kStalls; ++stall)                                     // food stalls
             addBox(ctx, (kStallX0 + stall * kStallSpacing) * scaleX_, kStallZ * scaleZ_, 2.2f, 1.75f, 3.6f);
         addBox(ctx, kTicketX * scaleX_, (kTicketZ + 0.3f) * scaleZ_, 2.3f, 2.05f, 3.6f);  // ticket stall
