@@ -15,36 +15,25 @@ namespace {
 constexpr float kHalfD = kLockerDepth * 0.5f;
 constexpr float kSlab = 0.3f;
 constexpr float kRoofY = 2.0f * kStorey + kSlab;
-constexpr float kDoorWidth = 1.2f, kDoorHeight = 2.2f, kDoorThickness = 0.06f;
-constexpr float kDoorOpenDeg = -70.0f;  // negative: the free edge swings out towards +z
+constexpr float kPavilionDoorWidth = 1.2f, kPavilionDoorHeight = 2.2f, kPavilionDoorThickness = 0.06f;
 constexpr int kSolarPanels = 6;
 
 // The door leaf in its own frame: centred on x, standing on y = 0.
 void doorLeaf() {
     setColor(palette::kDoor);
-    block(kDoorWidth, kDoorHeight, kDoorThickness);
+    block(kPavilionDoorWidth, kPavilionDoorHeight, kPavilionDoorThickness);
     setColor(palette::kSteel);  // handle near the free edge
-    blockAt({kDoorWidth * 0.5f - 0.12f, 1.0f, kDoorThickness}, 0.04f, 0.04f, 0.12f);
+    blockAt({kPavilionDoorWidth * 0.5f - 0.12f, 1.0f, kPavilionDoorThickness}, 0.04f, 0.04f, 0.12f);
 }
 
 void drawEntrance() {
     setColor(palette::kDarkOpening);  // the doorway behind the open leaf
-    blockAt({0.0f, 0.0f, kHalfD + 0.01f}, kDoorWidth, kDoorHeight, 0.02f);
+    blockAt({0.0f, 0.0f, kHalfD + 0.01f}, kPavilionDoorWidth, kPavilionDoorHeight, 0.02f);
     setColor(palette::kFrame);  // door frame
-    blockAt({0.0f, kDoorHeight, kHalfD + 0.03f}, kDoorWidth + 0.2f, 0.1f, 0.08f);
-
-    // The hinge is the left edge of the leaf: p = (-kDoorWidth / 2, 0, 0) in the leaf's frame.
-    const float hingeX = -kDoorWidth * 0.5f;
-    glPushMatrix();
-    glTranslatef(0.0f, 0.0f, kHalfD + kDoorThickness * 0.5f + 0.02f);  // the leaf's closed position
-    glTranslatef(hingeX, 0.0f, 0.0f);                                   // T(p)
-    glRotatef(kDoorOpenDeg, 0.0f, 1.0f, 0.0f);                          // R: swing open about the hinge
-    glTranslatef(-hingeX, 0.0f, 0.0f);                                  // T(-p)
-    doorLeaf();
-    glPopMatrix();
+    blockAt({0.0f, kPavilionDoorHeight, kHalfD + 0.03f}, kPavilionDoorWidth + 0.2f, 0.1f, 0.08f);
 
     setColor(palette::kAccentTeal);  // a canopy over the door
-    blockAt({0.0f, kDoorHeight + 0.4f, kHalfD + 0.9f}, 3.0f, 0.15f, 1.8f);
+    blockAt({0.0f, kPavilionDoorHeight + 0.4f, kHalfD + 0.9f}, 3.0f, 0.15f, 1.8f);
 }
 
 void drawSolarPanels() {
@@ -115,6 +104,19 @@ void drawLockerPavilion(const SiteLayout& site) {
         blockAt({0.0f, 0.0f, 0.0f}, 1.0f, 0.06f, 1.0f);  // drain tray
         glPopMatrix();
     }
+    glPopMatrix();
+}
+
+void drawLockerDoor(const SiteLayout& site, float openDeg) {
+    // The hinge is the left edge of the leaf: p = (-kPavilionDoorWidth / 2, 0, 0) in the leaf's frame.
+    const float hingeX = -kPavilionDoorWidth * 0.5f;
+    glPushMatrix();
+    applyPlacement(site.locker);
+    glTranslatef(0.0f, 0.0f, kHalfD + kPavilionDoorThickness * 0.5f + 0.02f);  // the leaf's closed position
+    glTranslatef(hingeX, 0.0f, 0.0f);                                           // T(p)
+    glRotatef(openDeg, 0.0f, 1.0f, 0.0f);                                       // R: swing open about the hinge
+    glTranslatef(-hingeX, 0.0f, 0.0f);                                          // T(-p)
+    doorLeaf();
     glPopMatrix();
 }
 
