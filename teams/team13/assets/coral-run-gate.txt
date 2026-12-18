@@ -1,0 +1,5 @@
+# Seconds after the train stops, boom angle in degrees.
+0.0 18
+1.5 70
+4.5 70
+6.0 18

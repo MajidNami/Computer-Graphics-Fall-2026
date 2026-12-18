@@ -1,5 +1,9 @@
 #include <citylab/CityLab.h>
 
+#include "CoasterPath.h"
+#include "FountainSpray.h"
+#include "RideMotion.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,9 +12,7 @@
 namespace team13 {
 namespace {
 using namespace citylab;
-constexpr float kPi = 3.141592654f;
 constexpr int kCabins = 12;
-constexpr int kTrackSegments = 48;
 constexpr int kTreeDepth = 3;  // recursion depth of the fractal tree
 constexpr float kWheelRadius = 11.5f;
 constexpr float kWheelHeight = 15.5f;
@@ -39,16 +41,9 @@ constexpr Enclosure kCarouselPen{9.0f, 9.0f, 4.0f};
 constexpr Enclosure kBumperPen{8.8f, 7.6f, 4.0f};
 constexpr float kFenceHeight = 1.4f;
 
-constexpr float kTrackHalfWidth = 10.2f;
-constexpr float kTrackHalfDepth = 20.0f;
-constexpr float kTrackLowY = 1.15f;
-constexpr float kBoardingBlendStart = 0.72f;
-constexpr float kBoardingBlendEnd = 0.90f;
-constexpr float kBoardingBlendWidth = kBoardingBlendEnd - kBoardingBlendStart;
-constexpr float kBoardingTrackZ = kTrackHalfDepth * (kBoardingBlendStart + kBoardingBlendWidth / 2);
 constexpr float kCoasterGroundY = 0.08f;
 constexpr float kStationBackZ = kBoardingTrackZ + 1.0f;
-constexpr float kStationDeckY = kTrackLowY + 0.075f;  // boarding height at the car floor
+constexpr float kStationDeckY = kBoardingTrackY + 0.075f;  // boarding height at the car floor
 constexpr float kStationHalfWidth = 4.2f;
 constexpr int kStationSteps = 3;
 constexpr float kStationStepDepth = 0.48f;
@@ -214,21 +209,22 @@ void drawBarrier(float openAngle) {
     glPopMatrix();
 }
 
-void enclosure(float halfWidth, float halfDepth, float opening) {
+void drawRideBoom(const Enclosure& pen, float angle) {
+    glPushMatrix();
+    glTranslatef(-pen.opening / 2 + 0.3f, 0, pen.halfDepth);
+    drawBarrier(angle);
+    glPopMatrix();
+}
+
+void enclosure(const Enclosure& pen, bool staticBoom = true) {
+    const auto [halfWidth, halfDepth, opening] = pen;
     fence(0, -halfDepth, halfWidth * 2);
     fence(-halfWidth, 0, halfDepth * 2, 90);
     fence(halfWidth, 0, halfDepth * 2, 90);
     const float length = halfWidth - opening / 2;
     fence(-(halfWidth + opening / 2) / 2, halfDepth, length);
     fence((halfWidth + opening / 2) / 2, halfDepth, length);
-    // Open boom barrier beside the entrance of every ride.
-    glPushMatrix();
-    glTranslatef(-opening / 2 + 0.3f, 0, halfDepth);
-    drawBarrier(70.0f);
-    glPopMatrix();
-}
-void enclosure(const Enclosure& pen) {
-    enclosure(pen.halfWidth, pen.halfDepth, pen.opening);
+    if (staticBoom) drawRideBoom(pen, 70.0f);
 }
 
 void drawTree() {
@@ -280,6 +276,7 @@ void drawFountain() {
     color(kCoral);
     shapes::sphere(0.8f, 10, 6);
     glPopMatrix();
+    cylinder(0, 3.32f, 0, 0.10f, FountainSpray::kNozzleHeightM - 3.32f, kGold, 8);
 }
 
 // A geometric alphabet keeps signage independent of fonts and textures.
@@ -458,7 +455,7 @@ void drawCabin(const glm::vec3& tint) {
     glPopMatrix();
 }
 
-void drawFerrisWheel() {
+void drawFerrisBase() {
     constexpr float kDeckHeight = 0.36f;
     box(0, kDeckHeight / 2, 0, 29, kDeckHeight, 12, kCream);
     enclosure(kWheelPen);
@@ -471,10 +468,14 @@ void drawFerrisWheel() {
         beam({-6, 3, depth}, {6, 3, depth}, 0.3f, kNavy);
     }
     beam({0, kWheelHeight, -3}, {0, kWheelHeight, 3}, 0.85f, kGold);
-    // Level 1: attraction; level 2: axle-relative wheel assembly.
-    glPushMatrix();
-    glTranslatef(0, kWheelHeight, 0);
-    glRotatef(8, 0, 0, 1);
+    constexpr float kSignY = 3.6f;
+    constexpr float kSignZ = 3.0f;
+    for (float x : {-4.0f, 4.0f})
+        cylinder(x, kDeckHeight, kSignZ - 0.18f, 0.14f, kSignY - kDeckHeight, kNavy, 8);
+    sign("SKY WHEEL", 0, kSignY, kSignZ, 9);
+}
+
+void drawFerrisRims() {
     for (float depth : {-0.75f, 0.75f}) {
         glPushMatrix();
         glTranslatef(0, 0, depth);
@@ -485,52 +486,57 @@ void drawFerrisWheel() {
         shapes::torus(kWheelRadius - 0.55f, 0.09f, 48, 4);
         glPopMatrix();
     }
-    for (int cabin = 0; cabin < kCabins; ++cabin) {
-        // Level 3: radial spoke frame; twelve inherit the wheel transform.
-        glPushMatrix();
-        glRotatef(cabin * 360.0f / kCabins, 0, 0, 1);
-        for (float depth : {-0.75f, 0.75f})
-            beam({0, 0, depth}, {0, kWheelRadius, depth}, 0.13f, kSteel);
-        beam({0, kWheelRadius, -0.9f}, {0, kWheelRadius, 0.9f}, 0.18f, kGold);
-        // Level 4: cabin pivot; counterrotation keeps the floor horizontal.
-        glPushMatrix();
-        glTranslatef(0, kWheelRadius, 0);
-        glRotatef(-8 - cabin * 360.0f / kCabins, 0, 0, 1);
-        beam({0, 0, 0}, {0, -1, 0}, 0.12f, kNavy);
-        glTranslatef(0, -1.8f, 0);
-        // Level 5: independently modelled cabin details, repeated twelve times.
-        drawCabin(cabin % 2 == 0 ? kCoral : kTeal);
-        glPopMatrix();
-        glPopMatrix();
-    }
     color(kGold);
     shapes::sphere(0.9f, 12, 8);
+}
+
+void drawFerrisSpoke() {
+    for (float depth : {-0.75f, 0.75f})
+        beam({0, 0, depth}, {0, kWheelRadius, depth}, 0.13f, kSteel);
+    beam({0, kWheelRadius, -0.9f}, {0, kWheelRadius, 0.9f}, 0.18f, kGold);
+}
+
+void drawSuspendedCabin(const glm::vec3& tint) {
+    beam({0, 0, 0}, {0, -1, 0}, 0.12f, kNavy);
+    glPushMatrix();
+    glTranslatef(0, -1.8f, 0);
+    drawCabin(tint);
     glPopMatrix();
-    constexpr float kSignY = 3.6f;
-    constexpr float kSignZ = 3.0f;
-    for (float x : {-4.0f, 4.0f})
-        cylinder(x, kDeckHeight, kSignZ - 0.18f, 0.14f, kSignY - kDeckHeight, kNavy, 8);
-    sign("SKY WHEEL", 0, kSignY, kSignZ, 9);
 }
 
-glm::vec3 trackPoint(float phase) {
-    const float sine = std::sin(phase);
-    const float hill = std::max(0.0f, (0.88f - sine) / 1.88f);
-    const float t = std::clamp((sine - kBoardingBlendStart) / kBoardingBlendWidth, 0.0f, 1.0f);
-    // Ease the front curve into a straight boarding segment with a continuous tangent.
-    const float z = kTrackHalfDepth * (std::min(sine, kBoardingBlendStart) +
-                                     kBoardingBlendWidth * t * (1 - 0.5f * t));
-    return {kTrackHalfWidth * std::cos(phase), kTrackLowY + 8.5f * std::pow(hill, 1.4f), z};
-}
-
-glm::vec3 trackTangent(float phase) {
-    constexpr float kSample = 0.001f;
-    return glm::normalize(trackPoint(phase + kSample) - trackPoint(phase - kSample));
-}
-
-glm::vec3 trackSide(float phase) {
-    const glm::vec3 tangent = trackTangent(phase);
+glm::vec3 trackSide(const glm::vec3& tangent) {
     return glm::normalize(glm::vec3(tangent.z, 0, -tangent.x));
+}
+
+std::array<glm::vec3, 4> railSection(const RailPose& pose, float lateral, float y, float halfSize) {
+    const glm::vec3 side = trackSide(pose.forward);
+    const glm::vec3 up = glm::cross(pose.forward, side);
+    const glm::vec3 center = pose.position + lateral * side + glm::vec3(0, y, 0);
+    return {center - halfSize * (side + up), center + halfSize * (side - up),
+            center + halfSize * (side + up), center + halfSize * (up - side)};
+}
+
+void drawRail(const CoasterPath& path, float lateral, float y, float halfSize, int subdivisions,
+              const glm::vec3& tint) {
+    auto previous = railSection(path.atParameter(0), lateral, y, halfSize);
+    color(tint);
+    glNormal3f(0, 1, 0);
+    glBegin(GL_QUADS);
+    // Closed rails have four longitudinal faces and no internal end caps.
+    for (int i = 1; i <= CoasterPath::kSegments * subdivisions; ++i) {
+        const auto next = railSection(path.atParameter(static_cast<float>(i) / subdivisions),
+                                      lateral, y, halfSize);
+        for (std::size_t edge = 0; edge < previous.size(); ++edge) {
+            const auto corner = (edge + 1) % previous.size();
+            const glm::vec3 normal = glm::normalize(
+                glm::cross(previous[corner] - previous[edge], next[edge] - previous[edge]));
+            glNormal3f(normal.x, normal.y, normal.z);
+            for (const auto& p : {previous[edge], previous[corner], next[corner], next[edge]})
+                glVertex3f(p.x, p.y, p.z);
+        }
+        previous = next;
+    }
+    glEnd();
 }
 
 void drawCoasterStation() {
@@ -555,22 +561,24 @@ void drawCoasterStation() {
     sign("CORAL RUN", 0, kRoofBaseY - 0.1f, kStationCenterZ + kRoofHalfDepth, 6);
 }
 
-void drawRollerCoaster() {
+void drawRollerCoaster(const CoasterPath& path) {
     box(0, kCoasterGroundY / 2, 0, 2 * kCoasterPen.halfWidth, kCoasterGroundY,
         2 * kCoasterPen.halfDepth, {0.30f, 0.48f, 0.39f});
-    enclosure(kCoasterPen);
+    enclosure(kCoasterPen, false);
+    constexpr int kRailSubdivisions = 6;
+    constexpr int kTieSubdivisions = 4;
+    for (float lateral : {-0.65f, 0.65f})
+        drawRail(path, lateral, 0, 0.08f, kRailSubdivisions, kCoral);
+    drawRail(path, 0, -0.5f, 0.11f, kTieSubdivisions, kNavy);
+    constexpr int kTrackSegments = CoasterPath::kSegments * kTieSubdivisions;
     for (int segment = 0; segment < kTrackSegments; ++segment) {
-        const float phase = 2 * kPi * segment / kTrackSegments;
-        const float next = 2 * kPi * (segment + 1) / kTrackSegments;
-        const glm::vec3 point = trackPoint(phase), end = trackPoint(next);
-        const glm::vec3 side = trackSide(phase), endSide = trackSide(next);
-        for (float rail : {-0.65f, 0.65f})
-            beam(point + rail * side, end + rail * endSide, 0.16f, kCoral);
+        const auto start = path.atParameter(static_cast<float>(segment) / kTieSubdivisions);
+        const glm::vec3 point = start.position;
+        const glm::vec3 side = trackSide(start.forward);
         beam(point - 0.85f * side, point + 0.85f * side, 0.10f, kGold);
-        beam(point - glm::vec3(0, 0.5f, 0), end - glm::vec3(0, 0.5f, 0), 0.22f, kNavy);
         if (segment % 3 == 0) {
             // Narrow the support pairs under the boarding straight to clear the deck edge.
-            const float supportOffset = std::sin(phase) >= kBoardingBlendEnd ? 0.50f : 1.1f;
+            const float supportOffset = point.z >= kBoardingTrackZ - 0.5f ? 0.50f : 1.1f;
             for (float offset : {-supportOffset, supportOffset}) {
                 const glm::vec3 top = point + offset * side;
                 cylinder(top.x, kCoasterGroundY, top.z, 0.45f, 0.25f, kCream, 8);
@@ -580,27 +588,50 @@ void drawRollerCoaster() {
                  point + side * supportOffset, 0.12f, kSteel);
         }
     }
-    constexpr int kTrainCars = 4;
-    constexpr float kCarSpacing = 1.95f;
-    for (int car = 0; car < kTrainCars; ++car) {
-        const float x = ((kTrainCars - 1) / 2.0f - car) * kCarSpacing;
-        const float phase = std::acos(x / kTrackHalfWidth);
-        const glm::vec3 position = trackPoint(phase);
-        const glm::vec3 tangent = trackTangent(phase);
-        glPushMatrix();
-        glTranslatef(position.x, position.y, position.z);
-        glRotatef(std::atan2(tangent.x, tangent.z) * 180 / kPi, 0, 1, 0);
-        glRotatef(-std::asin(tangent.y) * 180 / kPi, 1, 0, 0);
-        box(0, 0.4f, 0, 1.25f, 0.65f, 1.65f, car % 2 ? kGold : kCoral);
-        box(0, 0.9f, -0.55f, 1.1f, 0.7f, 0.22f, kNavy);
-        box(0, 0.82f, 0.3f, 1.25f, 0.08f, 0.1f, kSteel);
-        box(0, 0.25f, -0.9f, 0.12f, 0.12f, 0.3f, kSteel);
-        for (float side : {-0.7f, 0.7f})
-            for (float axle : {-0.5f, 0.5f})
-                box(side, 0.1f, axle, 0.18f, 0.3f, 0.3f, kNavy);
-        glPopMatrix();
-    }
     drawCoasterStation();
+}
+
+void drawCoasterCar(const glm::vec3& tint) {
+    box(0, 0.4f, 0, 1.25f, 0.65f, 1.65f, tint);
+    box(0, 0.9f, -0.55f, 1.1f, 0.7f, 0.22f, kNavy);
+    box(0, 0.82f, 0.3f, 1.25f, 0.08f, 0.1f, kSteel);
+    box(0, 0.25f, -0.9f, 0.12f, 0.12f, 0.3f, kSteel);
+    for (float side : {-0.7f, 0.7f})
+        for (float axle : {-0.5f, 0.5f})
+            box(side, 0.1f, axle, 0.18f, 0.3f, 0.3f, kNavy);
+}
+
+void drawCoasterPathProof(const CoasterPath& path) {
+    glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_POINT_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_DEPTH_TEST);
+    glLineWidth(3);
+    color({1.0f, 0.78f, 0.08f});
+    glBegin(GL_LINE_STRIP);
+    constexpr int kSamples = CoasterPath::kSegments * 12;
+    for (int sample = 0; sample <= kSamples; ++sample) {
+        const auto p = path.atParameter(sample / 12.0f).position;
+        glVertex3f(p.x, p.y, p.z);
+    }
+    glEnd();
+    color({0.18f, 0.83f, 1.0f});
+    for (const auto& segment : path.segments()) {
+        glBegin(GL_LINE_STRIP);
+        for (const auto& p : segment.control) glVertex3f(p.x, p.y, p.z);
+        glEnd();
+    }
+    glPointSize(8);
+    glBegin(GL_POINTS);
+    for (const auto& segment : path.segments())
+        for (const auto& p : segment.control) glVertex3f(p.x, p.y, p.z);
+    glEnd();
+    // Independent hand calculation of B(0.5) on segment 6, in the coaster's local frame.
+    glPushMatrix();
+    glTranslatef(-9.290625f, 5.459375f, -8.775f);
+    color(kGold);
+    shapes::sphere(0.32f, 8, 6);
+    glPopMatrix();
+    glPopAttrib();
 }
 
 void drawHorse() {
@@ -615,16 +646,31 @@ void drawHorse() {
     box(0, 2.48f, 0.64f, 0.25f, 0.3f, 0.16f, kGold);
 }
 
-void drawCarousel() {
+void drawCarouselBase() {
     cylinder(0, 0.04f, 0, 8.4f, 0.26f, kCream, 32);
+    enclosure(kCarouselPen);
+    constexpr float kSignY = 2.9f;
+    constexpr float kSignZ = 8.8f;
+    for (float x : {-2.7f, 2.7f})
+        cylinder(x, 0, kSignZ - 0.18f, 0.14f, kSignY, kNavy, 8);
+    sign("CAROUSEL", 0, kSignY, kSignZ, 6);
+}
+
+constexpr float kHorseRadius = 5.2f;
+constexpr float kHorseDeckY = 0.6f;
+
+void placeHorsePole(int horse) {
+    glRotatef(horse * 360.0f / kHorseCount, 0, 1, 0);
+    glTranslatef(kHorseRadius, kHorseDeckY, 0);
+}
+
+void drawCarouselFrame() {
     cylinder(0, 0.3f, 0, 7, 0.30f, kTeal, 32);
     cylinder(0, 0.6f, 0, 0.85f, 5, kGold);
-    for (int horse = 0; horse < 12; ++horse) {
+    for (int horse = 0; horse < kHorseCount; ++horse) {
         glPushMatrix();
-        glRotatef(horse * 30.0f, 0, 1, 0);
-        glTranslatef(5.2f, 0.6f, 0);
+        placeHorsePole(horse);
         cylinder(0, 0, 0, 0.065f, 4.9f, kGold, 8);
-        drawHorse();
         glPopMatrix();
     }
     for (int column = 0; column < 6; ++column) {
@@ -640,12 +686,6 @@ void drawCarousel() {
         const float phase = trim * kPi / 6;
         box(7.2f * std::cos(phase), 5.4f, 7.2f * std::sin(phase), 0.4f, 0.5f, 0.4f, kGold);
     }
-    enclosure(kCarouselPen);
-    constexpr float kSignY = 2.9f;
-    constexpr float kSignZ = 8.8f;
-    for (float x : {-2.7f, 2.7f})
-        cylinder(x, 0, kSignZ - 0.18f, 0.14f, kSignY, kNavy, 8);
-    sign("CAROUSEL", 0, kSignY, kSignZ, 6);
 }
 
 void drawFoodStall(const glm::vec3& accent, const std::string& label) {
@@ -670,18 +710,24 @@ void drawEntrance(float gateWidth) {
         box(side * post, 3.6f, 0, 0.9f, 7.2f, 1.1f, kTeal);
         box(side * post, 0.25f, 0, 1.4f, 0.5f, 1.6f, kNavy);
         cylinder(side * post, 7.2f, 0, 0.65f, 0.2f, kGold);
+    }
+    box(0, 7.3f, 0, post * 2 + 1, 0.5f, 1.2f, kCoral);
+    sign("AURORA PARK", 0, 8.1f, 0.1f, post * 2 - 1);
+}
+
+void drawGateLeaves(float gateWidth, float angle) {
+    const float post = gateWidth * 0.5f + 0.5f;
+    for (float side : {-1.0f, 1.0f}) {
         // Each leaf rotates around its fixed hinge endpoint, not its centre.
         glPushMatrix();
         const float pivot = side * post;
         glTranslatef(pivot, 0, 0);                 // T(p)
-        glRotatef(-side * 82, 0, 1, 0);            // R
+        glRotatef(-side * angle, 0, 1, 0);         // R
         glTranslatef(-pivot, 0, 0);                // T(-p)
         box(pivot - side * 1.1f, 1, 0, 2.2f, 1.5f, 0.12f, kGold);
         box(pivot - side * 1.1f, 1.1f, 0.08f, 1.7f, 0.9f, 0.08f, kTeal);
         glPopMatrix();
     }
-    box(0, 7.3f, 0, post * 2 + 1, 0.5f, 1.2f, kCoral);
-    sign("AURORA PARK", 0, 8.1f, 0.1f, post * 2 - 1);
 }
 
 void drawBumperPavilion() {
@@ -712,6 +758,31 @@ void drawBumperPavilion() {
     sign("BUMPER CARS", 0, 4.6f, 7.08f, 10);
 }
 
+class GeometryList {
+public:
+    ~GeometryList() {
+        if (id_ != 0) glDeleteLists(id_, 1);
+    }
+
+    template <typename Draw>
+    void compile(Draw geometry) {
+        id_ = glGenLists(1);
+        if (id_ == 0) return;
+        glNewList(id_, GL_COMPILE);
+        geometry();
+        glEndList();
+    }
+
+    template <typename Draw>
+    void draw(bool useLists, Draw geometry) const {
+        if (useLists && id_ != 0) glCallList(id_);
+        else geometry();
+    }
+
+private:
+    GLuint id_ = 0;
+};
+
 } // namespace
 
 class MyZone : public citylab::Zone {
@@ -722,18 +793,21 @@ public:
         scaleZ_ = plot.depth / 100.0f;
         scaleY_ = std::min(1.0f, plot.height / 32.0f);
         wheelScale_ = std::min({1.15f, scaleX_, scaleZ_});
-        scenery_ = glGenLists(1);
-        if (scenery_ != 0) {
-            glNewList(scenery_, GL_COMPILE);
-            drawPark(plot);
-            glEndList();
-        }
-        wheel_ = glGenLists(1);
-        if (wheel_ != 0) {
-            glNewList(wheel_, GL_COMPILE);
-            drawFerrisWheel();
-            glEndList();
-        }
+        coaster_.build();
+        if (!boom_.load(ctx.assetPath("assets/coral-run-gate.txt")))
+            ctx.log("Coral Run: using default boarding keyframes.");
+        reset();
+        scenery_.compile([&] { drawPark(plot); });
+        wheelBase_.compile(drawFerrisBase);
+        wheelRims_.compile(drawFerrisRims);
+        wheelSpoke_.compile(drawFerrisSpoke);
+        coralCabin_.compile([] { drawSuspendedCabin(kCoral); });
+        tealCabin_.compile([] { drawSuspendedCabin(kTeal); });
+        carouselFrame_.compile(drawCarouselFrame);
+        carouselHorse_.compile(drawHorse);
+        coralCar_.compile([] { drawCoasterCar(kCoral); });
+        goldCar_.compile([] { drawCoasterCar(kGold); });
+        coasterProof_.compile([&] { drawCoasterPathProof(coaster_); });
 
         addEnclosureColliders(ctx, kWheelX, kWheelZ, kWheelPen, wheelScale_);
         addEnclosureColliders(ctx, kCoasterX, kCoasterZ, kCoasterPen);
@@ -771,16 +845,36 @@ public:
         ctx.log("Aurora Park: four custom attractions, twelve upright cabins, open pedestrian promenades.");
     }
 
+    void update(const citylab::Frame& frame) override {
+        gate_.update(frame.dt, gateToggle_);
+        gateToggle_ = false;
+        wheelDegrees_ = kWheelStartDegrees + wrappedAngle(frame.time, kWheelDegreesPerSecond);
+        carouselDegrees_ = wrappedAngle(frame.time, kCarouselDegreesPerSecond);
+        for (int horse = 0; horse < kHorseCount; ++horse)
+            horseOffsets_[horse] = horseHeight(frame.time, horse);
+        updateCoaster(frame.time);
+        fountainSpray_.update(frame.dt);
+    }
+
     void draw(const citylab::Context& ctx) const override {
-        if (useLists_ && scenery_ != 0)
-            glCallList(scenery_);
-        else drawPark(ctx.plot());
+        scenery_.draw(useLists_, [&] { drawPark(ctx.plot()); });
         glPushMatrix();
         glTranslatef(kWheelX * scaleX_ + (shiftParent_ ? 3.0f : 0.0f), 0, kWheelZ * scaleZ_);
         glScalef(wheelScale_, wheelScale_ * scaleY_, wheelScale_);
-        if (useLists_ && wheel_ != 0)
-            glCallList(wheel_);
-        else drawFerrisWheel();
+        drawAnimatedWheel();
+        glPopMatrix();
+        glPushMatrix();
+        glTranslatef(kCarouselX * scaleX_, 0, kCarouselZ * scaleZ_);
+        drawAnimatedCarousel();
+        glPopMatrix();
+        glPushMatrix();
+        glTranslatef(0, 0, kGateZ * scaleZ_);
+        drawGateLeaves(ctx.plot().gateWidth, gate_.angle);
+        glPopMatrix();
+        drawAnimatedCoaster();
+        glPushMatrix();
+        glTranslatef(0, 0, kFountainZ * scaleZ_);
+        fountainSpray_.draw();
         glPopMatrix();
         if (showMath_) drawMathExample();
     }
@@ -790,14 +884,88 @@ public:
         if (key == 't') { showMath_ = true; swapOrder_ = !swapOrder_; }
         if (key == 'h') shiftParent_ = !shiftParent_;
         if (key == 'l') useLists_ = !useLists_;
+        if (key == 'g') gateToggle_ = !gateToggle_;
+        if (key == 'b') showCoasterPath_ = !showCoasterPath_;
     }
 
     void reset() override {
         showMath_ = swapOrder_ = shiftParent_ = false;
         useLists_ = true;
+        gate_ = {};
+        gateToggle_ = false;
+        showCoasterPath_ = false;
+        wheelDegrees_ = kWheelStartDegrees;
+        carouselDegrees_ = 0;
+        for (int horse = 0; horse < kHorseCount; ++horse)
+            horseOffsets_[horse] = horseHeight(0, horse);
+        updateCoaster(0);
+        fountainSpray_.reset();
     }
 
 private:
+    void drawAnimatedWheel() const {
+        wheelBase_.draw(useLists_, drawFerrisBase);
+        glPushMatrix();
+        glTranslatef(0, kWheelHeight, 0);
+        glRotatef(wheelDegrees_, 0, 0, 1);
+        wheelRims_.draw(useLists_, drawFerrisRims);
+        for (int cabin = 0; cabin < kCabins; ++cabin) {
+            const float spokeDegrees = cabin * 360.0f / kCabins;
+            glPushMatrix();
+            glRotatef(spokeDegrees, 0, 0, 1);
+            wheelSpoke_.draw(useLists_, drawFerrisSpoke);
+            glTranslatef(0, kWheelRadius, 0);
+            // The suspension rotates in its parent's frame to keep the cabin upright.
+            glRotatef(-wheelDegrees_ - spokeDegrees, 0, 0, 1);
+            if (cabin % 2 == 0) coralCabin_.draw(useLists_, [] { drawSuspendedCabin(kCoral); });
+            else tealCabin_.draw(useLists_, [] { drawSuspendedCabin(kTeal); });
+            glPopMatrix();
+        }
+        glPopMatrix();
+    }
+
+    void drawAnimatedCarousel() const {
+        glPushMatrix();
+        glRotatef(carouselDegrees_, 0, 1, 0);
+        carouselFrame_.draw(useLists_, drawCarouselFrame);
+        for (int horse = 0; horse < kHorseCount; ++horse) {
+            glPushMatrix();
+            placeHorsePole(horse);
+            glTranslatef(0, horseOffsets_[horse], 0);
+            carouselHorse_.draw(useLists_, drawHorse);
+            glPopMatrix();
+        }
+        glPopMatrix();
+    }
+
+    void updateCoaster(double seconds) {
+        const float cycle = static_cast<float>(std::fmod(seconds, coaster_.rideCycleSeconds()));
+        boomDegrees_ = boom_.angle(cycle);
+        const float center = coaster_.boardingDistance() + coaster_.travelDistance(cycle);
+        for (int car = 0; car < kCoasterCars; ++car) {
+            const float offset = (car - (kCoasterCars - 1) / 2.0f) * kCarSpacingM;
+            carPoses_[car] = coaster_.atDistance(center + offset);
+        }
+    }
+
+    void drawAnimatedCoaster() const {
+        glPushMatrix();
+        glTranslatef(kCoasterX * scaleX_, 0, kCoasterZ * scaleZ_);
+        drawRideBoom(kCoasterPen, boomDegrees_);
+        for (int car = 0; car < kCoasterCars; ++car) {
+            const auto& [position, forward] = carPoses_[car];
+            glPushMatrix();
+            glTranslatef(position.x, position.y, position.z);
+            glRotatef(std::atan2(forward.x, forward.z) * 180 / kPi, 0, 1, 0);
+            glRotatef(-std::asin(std::clamp(forward.y, -1.0f, 1.0f)) * 180 / kPi, 1, 0, 0);
+            if (car % 2 == 0) coralCar_.draw(useLists_, [] { drawCoasterCar(kCoral); });
+            else goldCar_.draw(useLists_, [] { drawCoasterCar(kGold); });
+            glPopMatrix();
+        }
+        if (showCoasterPath_) coasterProof_.draw(useLists_, [&] { drawCoasterPathProof(coaster_); });
+        glPopMatrix();
+    }
+
     void drawMathExample() const {
         glPushMatrix();
         glTranslatef(-25, 0.8f, 38);  // T(p0)
@@ -866,8 +1034,8 @@ private:
         glPushMatrix();
         glScalef(scaleX_, scaleY_, scaleZ_);  // only flat ground, paths and thin fences follow the plot size
         drawGround();
-        at(kCoasterX, kCoasterZ, [] { drawRollerCoaster(); });
-        at(kCarouselX, kCarouselZ, [] { drawCarousel(); });
+        at(kCoasterX, kCoasterZ, [&] { drawRollerCoaster(coaster_); });
+        at(kCarouselX, kCarouselZ, [] { drawCarouselBase(); });
         at(kBumperX, kBumperZ, [] { drawBumperPavilion(); });
         at(0, kGateZ, [&] { drawEntrance(plot.gateWidth); });
         drawFacilities();
@@ -985,8 +1153,20 @@ private:
         at(-kGardenX, 6.5f, [] { drawTree(); });
         for (float z : {-11.5f, 11.5f}) at(-kGardenX, z, [] { drawFlowerBed(); });
     }
-    GLuint scenery_ = 0;
-    GLuint wheel_ = 0;
+    GeometryList scenery_, wheelBase_, wheelRims_, wheelSpoke_;
+    GeometryList coralCabin_, tealCabin_, carouselFrame_, carouselHorse_;
+    GeometryList coralCar_, goldCar_, coasterProof_;
+    GateMotion gate_;
+    BoardingBoom boom_;
+    CoasterPath coaster_;
+    FountainSpray fountainSpray_;
+    std::array<RailPose, kCoasterCars> carPoses_{};
+    float boomDegrees_ = 18.0f;
+    bool showCoasterPath_ = false;
+    bool gateToggle_ = false;
+    float wheelDegrees_ = kWheelStartDegrees;
+    float carouselDegrees_ = 0;
+    std::array<float, kHorseCount> horseOffsets_{};
     float scaleX_ = 1;
     float scaleY_ = 1;
     float scaleZ_ = 1;

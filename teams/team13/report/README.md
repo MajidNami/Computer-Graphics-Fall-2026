@@ -3,7 +3,7 @@
 All PNGs in this directory were regenerated on December 11, 2026 from the final Team 13
 code, including Mahsa's layout, signage, fence and bonus changes. They are actual CityLab
 renders, without editing pixels. They support section 7 (pages 9–10) and the bonus requirements
-(page 7) of `CG_Project_Phase1_BuildThePlot.pdf` in the repository root.
+(page 7) of the [Phase 1 specification](../../../docs/phases/phase1-build-the-plot.pdf).
 
 - `street.png`: automatic checker, street entrance at visitor eye height.
 - `overview.png`: aerial view of all four attractions and circulation; the team README's plan labels them.
@@ -50,3 +50,21 @@ clock. This calls the same `saveScreenshot` routine as F12. `street.png` comes f
 `python tools/citylab.py check team13` instead. The two math captures and H-after capture
 used temporary initial values of the existing M/T/H fields; all three defaults were restored
 to false before the final build and validation. No geometry was changed for the images.
+
+## Phase 2 captures
+
+The images in `phase2/` use the revised zone at 11:00 with the city clock frozen and the
+camera in fly mode. Coordinates use the CityLab world frame.
+
+| Image | `--camera` | Animation / diagnostic |
+|---|---|---|
+| `wheel-start.png` | `249,14,-210,-45,3` | 4 frames at a fixed step of 0.016667 s |
+| `wheel-later.png` | `249,14,-210,-45,3` | 80 frames at a fixed step of 0.1 s |
+| `bezier-controls.png` | `154,23,-201,57,-29` | **B** after launch, 30 frames at a fixed step of 0.1 s |
+| `bezier-detail.png` | `166,12,-217,31,-26` | Same time and diagnostic, close view of the gold proof sphere |
+| `fountain.png` | `234,3.8,-194,-30,-8` | 22 frames at a fixed step of 0.016667 s |
+| `entrance.png` | `230,1.7,-170,0,8` | 4 frames at a fixed step of 0.016667 s |
+
+The command-line captures call the same screenshot routine as **F12**. To inspect the proof
+interactively, start at the coaster-camera coordinates, press **B**, and look for the gold sphere
+on the west slope. Its city coordinates are `(172.709375, 5.459375, −228.275)`.
