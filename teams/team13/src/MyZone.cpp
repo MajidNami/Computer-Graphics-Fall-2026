@@ -335,10 +335,13 @@ void sign(const std::string& text, float x, float y, float z, float width) {
 }
 
 void drawDirectionPost() {
-    cylinder(0, 0, 0, 0.14f, 3.4f, kNavy, 8);
-    sign("SKY WHEEL", 0, 3.2f, 0, 5);
-    sign("CORAL RUN", 0, 2.35f, 0, 5);
-    sign("CAROUSEL", 0, 1.5f, 0, 5);
+    constexpr float kTopSignY = 3.55f;
+    constexpr float kSignSpacing = 0.85f;
+    constexpr std::array<const char*, 4> kAttractionNames{
+        "SKY WHEEL", "CORAL RUN", "CAROUSEL", "BUMPER CARS"};
+    cylinder(0, 0, 0, 0.14f, 3.95f, kNavy, 8);
+    for (std::size_t row = 0; row < kAttractionNames.size(); ++row)
+        sign(kAttractionNames[row], 0, kTopSignY - row * kSignSpacing, 0, 5);
 }
 
 void drawFlowerBed() {
@@ -456,7 +459,8 @@ void drawCabin(const glm::vec3& tint) {
 }
 
 void drawFerrisWheel() {
-    box(0, 0.18f, 0, 29, 0.36f, 12, kCream);
+    constexpr float kDeckHeight = 0.36f;
+    box(0, kDeckHeight / 2, 0, 29, kDeckHeight, 12, kCream);
     enclosure(kWheelPen);
     for (float depth : {-2.0f, 2.0f}) {
         for (float side : {-1.0f, 1.0f}) {
@@ -502,7 +506,11 @@ void drawFerrisWheel() {
     color(kGold);
     shapes::sphere(0.9f, 12, 8);
     glPopMatrix();
-    sign("SKY WHEEL", 0, 3.6f, 3, 9);
+    constexpr float kSignY = 3.6f;
+    constexpr float kSignZ = 3.0f;
+    for (float x : {-4.0f, 4.0f})
+        cylinder(x, kDeckHeight, kSignZ - 0.18f, 0.14f, kSignY - kDeckHeight, kNavy, 8);
+    sign("SKY WHEEL", 0, kSignY, kSignZ, 9);
 }
 
 glm::vec3 trackPoint(float phase) {
@@ -633,7 +641,11 @@ void drawCarousel() {
         box(7.2f * std::cos(phase), 5.4f, 7.2f * std::sin(phase), 0.4f, 0.5f, 0.4f, kGold);
     }
     enclosure(kCarouselPen);
-    sign("CAROUSEL", 0, 2.9f, 8.8f, 6);
+    constexpr float kSignY = 2.9f;
+    constexpr float kSignZ = 8.8f;
+    for (float x : {-2.7f, 2.7f})
+        cylinder(x, 0, kSignZ - 0.18f, 0.14f, kSignY, kNavy, 8);
+    sign("CAROUSEL", 0, kSignY, kSignZ, 6);
 }
 
 void drawFoodStall(const glm::vec3& accent, const std::string& label) {
@@ -697,7 +709,7 @@ void drawBumperPavilion() {
         cylinder(0, 0.8f, -0.8f, 0.035f, 3.5f, kSteel, 6);
         glPopMatrix();
     }
-    sign("BUMPER CARS", 0, 4.4f, 7.2f, 10);
+    sign("BUMPER CARS", 0, 4.6f, 7.08f, 10);
 }
 
 } // namespace
