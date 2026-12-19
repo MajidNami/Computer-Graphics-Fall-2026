@@ -1,5 +1,6 @@
 #include "Station.h"
 #include <citylab/CityLab.h>
+#include <algorithm>
 #include "cable_car/Terminal.h"
 
 constexpr float STATION_BASE_HEIGHT = 7.0f;
@@ -26,13 +27,13 @@ Station::Station(float x, float z)
     : x_(x), z_(z) {
 }
 
-void Station::draw() const {
+void Station::draw(bool animateEntranceElevator) const {
     drawPlatform();
     drawColumns();
     drawWalls();
     drawRoof();
     drawSupportStructure();
-    drawElevators();
+    drawElevators(animateEntranceElevator);
 
     // Shift each terminal inward so its turnaround stays on the station floor
     // and clears the fully covered exterior wall.
@@ -130,7 +131,7 @@ for (float px : {-9.2f, 9.2f}) {
     glPopMatrix();
 }
 
-void Station::drawElevators() const {
+void Station::drawElevators(bool animateEntranceElevator) const {
 
     const bool lowerStation = (z_ > 0.0f);
 
@@ -233,6 +234,12 @@ void Station::drawElevators() const {
 
         glPopMatrix();
 
+
+        // =========================================
+        // LEVEL 3 - GROUP 2: UPPER GLASS WALL
+        // Keep this transition wall at the lower station only. The upper
+        // elevator now uses the station's rear wall portals.
+        // =========================================
 
         // =========================================
         // LEVEL 3 - GROUP 2: UPPER GLASS WALL
@@ -399,6 +406,9 @@ void Station::drawElevators() const {
         glPopMatrix();
 
 
+        const bool drawCarAndDoors = !(animateEntranceElevator
+            && lowerStation && ex < 0.0f);
+        if (drawCarAndDoors) {
         // =========================================
         // LEVEL 3 - GROUP 4: ELEVATOR CABIN
         // =========================================
@@ -543,11 +553,66 @@ void Station::drawElevators() const {
 
         glPopMatrix();
 
+        }
+
         // End of this elevator's coordinate system
         glPopMatrix();
     }
 
     // End of station coordinate system
+    glPopMatrix();
+}
+
+void Station::drawEntranceElevator(float carFloorY,
+                                   float groundStructureDoor,
+                                   float groundCabinDoor,
+                                   float platformStructureDoor,
+                                   float platformCabinDoor) const {
+    if (z_ <= 0.0f) return;
+    constexpr float elevatorX = -7.2f;
+    constexpr float elevatorZ = 9.5f;
+    constexpr float halfDepth = 1.25f;
+    const float groundSideZ = elevatorZ + halfDepth;
+    const float platformSideZ = elevatorZ - halfDepth;
+
+    const auto drawLeaves = [](float z, float y, float opening) {
+        const float shift = 0.42f * std::clamp(opening, 0.0f, 1.0f);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glColor4f(0.65f, 0.88f, 0.95f, 0.55f);
+        for (float side : {-1.0f, 1.0f}) {
+            drawBox(side * (0.45f + shift), y, z,
+                    0.9f, 2.2f, 0.05f);
+        }
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        glColor3f(ORANGE_R, ORANGE_G, ORANGE_B);
+        drawBox(-0.95f, y, z, 0.10f, 2.2f, 0.10f);
+        drawBox(0.95f, y, z, 0.10f, 2.2f, 0.10f);
+        drawBox(0.0f, y + 1.1f, z, 2.0f, 0.10f, 0.10f);
+    };
+
+    glPushMatrix();
+    glTranslatef(x_ + elevatorX, 0.0f, z_ + elevatorZ);
+    glColor3f(METAL_R, METAL_G, METAL_B);
+    drawBox(0.0f, carFloorY + 0.06f, 0.0f, 2.15f, 0.12f, 2.15f);
+    drawBox(0.0f, carFloorY + 1.94f, 0.0f, 1.9f, 0.12f, 1.9f);
+    glColor3f(ORANGE_R, ORANGE_G, ORANGE_B);
+    for (float dx : {-1.0f, 1.0f}) {
+        for (float dz : {-1.0f, 1.0f}) {
+            drawBox(dx, carFloorY + 1.0f, dz, 0.09f, 1.88f, 0.09f);
+        }
+    }
+    drawLeaves(halfDepth, carFloorY + 1.1f, groundCabinDoor);
+    drawLeaves(-halfDepth, carFloorY + 1.1f, platformCabinDoor);
+    glPopMatrix();
+
+    // The landing doors are fixed to the shaft at ground and station levels.
+    glPushMatrix();
+    glTranslatef(x_ + elevatorX, 0.0f, z_);
+    drawLeaves(groundSideZ, 1.1f, groundStructureDoor);
+    drawLeaves(platformSideZ, 8.1f, platformStructureDoor);
     glPopMatrix();
 }
 

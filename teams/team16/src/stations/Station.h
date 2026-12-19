@@ -7,7 +7,10 @@ class Station {
 public:
     Station(float x, float z);
 
-    void draw() const;
+    void draw(bool animateEntranceElevator = false) const;
+    void drawEntranceElevator(float carFloorY, float groundStructureDoor,
+                              float groundCabinDoor, float platformStructureDoor,
+                              float platformCabinDoor) const;
 
 private:
     float x_;
@@ -18,7 +21,7 @@ private:
     void drawWalls() const;
     void drawRoof() const;
     void drawSupportStructure() const;
-    void drawElevators() const;
+    void drawElevators(bool animateEntranceElevator) const;
 };
 
 } // namespace team16

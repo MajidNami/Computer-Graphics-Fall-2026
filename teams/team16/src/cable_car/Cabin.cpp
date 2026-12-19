@@ -80,8 +80,10 @@ void setOrange() {
 }
 
 
-Cabin::Cabin(float x, float z, float cableHeight, float yawDegrees)
-    : x_(x), z_(z), cableHeight_(cableHeight), yawDegrees_(yawDegrees) {
+Cabin::Cabin(float x, float z, float cableHeight, float yawDegrees,
+             float doorOpen, bool occupied)
+    : x_(x), z_(z), cableHeight_(cableHeight), yawDegrees_(yawDegrees),
+      doorOpen_(doorOpen), occupied_(occupied) {
 }
 
 
@@ -89,7 +91,6 @@ void Cabin::draw() const {
 
     // Cabin dimensions
     constexpr float WIDTH  = 3.4f;
-    constexpr float HEIGHT = 2.6f;
     constexpr float DEPTH  = 2.4f;
 
     // Roof is 2 meters below the cable.
@@ -130,17 +131,11 @@ void Cabin::draw() const {
 
     glColor4f(0.48f, 0.72f, 0.80f, 0.58f);
 
-    // Front panoramic window
-    drawBox(
-        0.0f, 0.05f, 1.17f,
-        3.02f, 1.70f, 0.045f
-    );
-
-    // Back panoramic window
-    drawBox(
-        0.0f, 0.05f, -1.17f,
-        3.02f, 1.70f, 0.045f
-    );
+    // Front and rear windows leave a central doorway for the sliding leaves.
+    for (float side : {-1.0f, 1.0f}) {
+        drawBox(side * 1.12f, 0.05f, 1.17f, 0.78f, 1.70f, 0.045f);
+        drawBox(side * 1.12f, 0.05f, -1.17f, 0.78f, 1.70f, 0.045f);
+    }
 
     // Left side window
     drawBox(
@@ -156,6 +151,29 @@ void Cabin::draw() const {
 
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
+
+    // Two translucent leaves slide apart at either terminal. The same opening
+    // is visible from both sides of the cabin.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glColor4f(0.48f, 0.72f, 0.80f, 0.58f);
+    const float leafCenter = 0.43f + 0.43f * doorOpen_;
+    for (float side : {-1.0f, 1.0f}) {
+        drawBox(side * leafCenter, 0.05f, 1.17f, 0.82f, 1.70f, 0.045f);
+        drawBox(side * leafCenter, 0.05f, -1.17f, 0.82f, 1.70f, 0.045f);
+    }
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+
+    if (occupied_) {
+        glColor3f(0.18f, 0.25f, 0.48f);
+        // The floor is at local Y = -0.74, the top of the lower body.
+        constexpr float floorY = -1.02f + 0.56f / 2.0f;
+        drawBox(0.0f, floorY + 0.42f, 0.0f, 0.36f, 0.84f, 0.26f);
+        glColor3f(0.82f, 0.61f, 0.43f);
+        drawBox(0.0f, floorY + 1.0f, 0.0f, 0.30f, 0.30f, 0.30f);
+    }
 
     // =============================================
     // 4. ORANGE WINDOW FRAMES

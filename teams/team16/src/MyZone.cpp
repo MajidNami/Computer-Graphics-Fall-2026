@@ -1,9 +1,11 @@
 
 #include <citylab/CityLab.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
 #include "stations/Station.h"
+#include "passengers/Passenger.h"
 #include "cable_car/Tower.h"
 #include "cable_car/Terminal.h"
 #include "cable_car/Cable.h"
@@ -38,6 +40,9 @@ constexpr float TURN_CONTROL = 0.55228475f * CABLE_X;
 constexpr float CONTROL_STEP = TURN_CONTROL;
 constexpr int ARC_SAMPLES = 64;
 constexpr float CABIN_SPEED = 5.0f; // metres per second
+constexpr float CABIN_STOP_SECONDS = 7.0f;
+constexpr float MIN_CABIN_GAP = 8.0f;
+constexpr std::size_t CABIN_COUNT = 6;
 
 Point3 bezierPoint(const CubicBezier& curve, float t) {
     const float u = 1.0f - t;
@@ -243,12 +248,66 @@ public:
     }
 
     void update(const Frame& frame) override {
-        // Advance the continuous cable loop in metres, independent of frame rate.
-        cabinDistance_ = std::fmod(
-            cabinDistance_ + CABIN_SPEED * frame.dt, cableRouteLength());
-        if (cabinDistance_ < 0.0f) {
-            cabinDistance_ += cableRouteLength();
+        if (!cabinPositionsReady_) {
+            reset();
         }
+        const RouteTable& route = cableRouteTable();
+        const float upperStop = route.segments[3].startDistance
+            + route.segments[3].length;
+        const float lowerStop = route.segments[8].startDistance
+            + route.segments[8].length;
+        std::array<bool, CABIN_COUNT> lowerStopDoorsOpen{};
+        const auto oldCabinDistances = cabinDistances_;
+        for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
+            if (cabinDwells_[i] > 0.0f) {
+                lowerStopDoorsOpen[i] =
+                    std::fabs(cabinDistances_[i] - lowerStop) < 0.01f;
+                cabinDwells_[i] = std::max(0.0f, cabinDwells_[i] - frame.dt);
+                continue;
+            }
+            const float previous = oldCabinDistances[i];
+            float gapAhead = route.length;
+            for (std::size_t j = 0; j < CABIN_COUNT; ++j) {
+                if (j == i) continue;
+                float gap = std::fmod(oldCabinDistances[j] - previous
+                                      + route.length, route.length);
+                if (gap < 0.001f) gap = route.length;
+                gapAhead = std::min(gapAhead, gap);
+            }
+            const float allowedAdvance = std::max(0.0f, gapAhead - MIN_CABIN_GAP);
+            const float advance = std::min(CABIN_SPEED * frame.dt, allowedAdvance);
+            float next = previous + advance;
+            if (next >= route.length) {
+                next = std::fmod(next, route.length);
+            }
+            const auto crossed = [previous, next](float stop) {
+                return (next >= previous)
+                    ? (previous < stop && next >= stop)
+                    : (stop > previous || stop <= next);
+            };
+            if (crossed(upperStop) || crossed(lowerStop)) {
+                cabinDistances_[i] = crossed(upperStop) ? upperStop : lowerStop;
+                cabinDwells_[i] = CABIN_STOP_SECONDS;
+                lowerStopDoorsOpen[i] = crossed(lowerStop);
+            } else {
+                cabinDistances_[i] = next;
+            }
+        }
+
+        int availableCabin = -1;
+        for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
+            if (lowerStopDoorsOpen[i]) {
+                availableCabin = static_cast<int>(i);
+                break;
+            }
+        }
+        const int selected = passenger_.cabinIndex();
+        const bool validSelection = selected >= 0
+            && static_cast<std::size_t>(selected) < CABIN_COUNT;
+        const bool selectedAtStop = validSelection
+            && std::fabs(cabinDistances_[selected] - lowerStop) < 0.01f;
+        const bool selectedDoorsOpen = validSelection && lowerStopDoorsOpen[selected];
+        passenger_.update(frame.dt, availableCabin, selectedAtStop, selectedDoorsOpen);
     }
 
     void draw(const Context&) const override {
@@ -256,15 +315,22 @@ public:
             glCallList(scenery_);
         }
 
-        const float spacing = cableRouteLength() / 6.0f;
-        for (int i = 0; i < 6; ++i) {
-            const RoutePosition position = sampleCableRoute(
-                cabinDistance_ + spacing * i);
+        const auto elevator = passenger_.elevatorState();
+        Station lowerStation(0.0f, 23.0f);
+        lowerStation.drawEntranceElevator(elevator.carFloorY, elevator.groundStructureDoor,
+            elevator.groundCabinDoor, elevator.platformStructureDoor, elevator.platformCabinDoor);
+        passenger_.draw();
+
+        for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
+            const RoutePosition position = sampleCableRoute(cabinDistances_[i]);
             const float yaw = std::atan2(position.tangent.x,
                                          position.tangent.z)
                 * 180.0f / 3.14159265f;
             Cabin cabin(position.point.x, position.point.z,
-                        position.point.y, yaw);
+                        position.point.y, yaw,
+                        doorOpening(cabinDwells_[i]),
+                        passenger_.onCableCar()
+                            && passenger_.cabinIndex() == static_cast<int>(i));
             cabin.draw();
         }
 
@@ -274,8 +340,14 @@ public:
     }
 
     void reset() override {
-        cabinDistance_ = 0.0f;
+        const float spacing = cableRouteLength() / static_cast<float>(CABIN_COUNT);
+        for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
+            cabinDistances_[i] = spacing * static_cast<float>(i);
+            cabinDwells_[i] = 0.0f;
+        }
+        cabinPositionsReady_ = true;
         showCableRoute_ = false;
+        passenger_.reset();
     }
 
     void onKey(int key) override {
@@ -285,6 +357,15 @@ public:
     }
 
 private:
+    static float doorOpening(float dwell) {
+        if (dwell <= 0.0f) return 0.0f;
+        const float elapsed = CABIN_STOP_SECONDS - dwell;
+        constexpr float DOOR_TIME = 0.55f;
+        if (elapsed < DOOR_TIME) return elapsed / DOOR_TIME;
+        if (dwell < DOOR_TIME) return dwell / DOOR_TIME;
+        return 1.0f;
+    }
+
     // Draw a horizontal rectangular surface.
     void drawRect(float x, float z, float width, float depth, float y = 0.02f) const {
         glPushMatrix();
@@ -382,6 +463,8 @@ private:
 
         // Waiting area to lower station
         drawRect(0.0f, 30.75f, 3.0f, 3.5f, 0.04f);
+        // Short spur from the entrance plaza to the selected ground-level lift.
+        drawRect(-3.6f, 33.75f, 7.2f, 2.0f, 0.04f);
 
         // 2. SIDE PERIMETER WALKWAYS
 
@@ -447,7 +530,7 @@ private:
         Station lowerStation(0.0f, 23.0f);
         Station upperStation(0.0f, -35.0f);
 
-        lowerStation.draw();
+        lowerStation.draw(true);
         upperStation.draw();
 
         // Buildings
@@ -463,7 +546,7 @@ tower2.draw();
 
 
 
-lowerStation.draw();
+lowerStation.draw(true);
 upperStation.draw();
 
 
@@ -478,8 +561,11 @@ drawPaths();
     }
 
     GLuint scenery_ = 0;
-    float cabinDistance_ = 0.0f;
+    std::array<float, CABIN_COUNT> cabinDistances_{};
+    std::array<float, CABIN_COUNT> cabinDwells_{};
+    bool cabinPositionsReady_ = false;
     bool showCableRoute_ = false;
+    Passenger passenger_;
 };
 
 }  // namespace team16
