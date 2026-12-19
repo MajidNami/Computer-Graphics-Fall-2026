@@ -8,9 +8,17 @@ namespace {
 using namespace citylab;
 
 constexpr float PASSENGER_WALK_SPEED = 1.5f;
+constexpr float TICKET_STOP_SECONDS = 3.0f;
+constexpr float TICKET_APPROACH_DISTANCE = 9.7f;
+constexpr float TICKET_TO_ELEVATOR_X = -13.4f;
+constexpr float TICKET_TO_ELEVATOR_Z = -5.75f;
+const float TICKET_TO_ELEVATOR_DISTANCE = std::sqrt(
+    TICKET_TO_ELEVATOR_X * TICKET_TO_ELEVATOR_X
+    + TICKET_TO_ELEVATOR_Z * TICKET_TO_ELEVATOR_Z);
+const float ENTRY_WALK_DISTANCE = TICKET_APPROACH_DISTANCE + TICKET_TO_ELEVATOR_DISTANCE;
 
-constexpr float stageDurations[] = {
-            11.0f, 0.8f, 0.8f, 1.0f, 0.8f, 0.8f, 4.0f,
+const float stageDurations[] = {
+            ENTRY_WALK_DISTANCE / PASSENGER_WALK_SPEED + TICKET_STOP_SECONDS, 0.8f, 0.8f, 1.0f, 0.8f, 0.8f, 4.0f,
             0.8f, 0.8f, 1.2f, 0.8f, 0.8f, 1.5f, 6.3f,
             0.0f, 0.0f, 6.2f, 0.8f, 0.8f, 1.0f, 0.8f,
             0.8f, 4.0f, 0.8f, 0.8f, 1.2f, 0.8f, 0.8f,
@@ -168,14 +176,23 @@ void Passenger::draw() const {
     float passengerY = 0.05f;
     float passengerZ = 32.5f;
     if (passengerStage_ == 0) {
-        const float distance = PASSENGER_WALK_SPEED * passengerStageTime_;
-        const float firstLeg = 9.25f;
-        if (distance < firstLeg) {
+        // Walk to the ticket window, pause, then continue to the elevator.
+        const float stoppedTime = std::clamp(
+            passengerStageTime_ - TICKET_APPROACH_DISTANCE / PASSENGER_WALK_SPEED,
+            0.0f, TICKET_STOP_SECONDS);
+        float distance = PASSENGER_WALK_SPEED * (passengerStageTime_ - stoppedTime);
+        if (distance < 3.5f) {
             passengerX = 0.0f;
             passengerZ = 43.0f - distance;
+        } else if (distance < 9.7f) {
+            passengerX = distance - 3.5f;
+            passengerZ = 39.5f;
         } else {
-            passengerX = -std::min(distance - firstLeg, 7.2f);
-            passengerZ = 33.75f;
+            const float progress = std::clamp(
+                (distance - TICKET_APPROACH_DISTANCE) / TICKET_TO_ELEVATOR_DISTANCE,
+                0.0f, 1.0f);
+            passengerX = 6.2f + TICKET_TO_ELEVATOR_X * progress;
+            passengerZ = 39.5f + TICKET_TO_ELEVATOR_Z * progress;
         }
     } else if (passengerStage_ == 1 || passengerStage_ == 2) {
         passengerZ = 33.75f;

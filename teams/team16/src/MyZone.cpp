@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 #include "stations/Station.h"
+#include "tickets/TicketPavilion.h"
 #include "cafe/Cafe.h"
 #include "cafe/Robot.h"
 #include "passengers/Passenger.h"
@@ -450,9 +451,8 @@ private:
         glColor3f(0.82f, 0.76f, 0.62f);
         drawRect(0.0f, 37.0f, 24.0f, 10.0f, 0.03f);
 
-        // Entrance landmark marker
-        glColor3f(0.95f, 0.75f, 0.15f);
-        drawRect(12.0f, 42.0f, 3.0f, 3.0f, 0.07f);
+        TicketPavilion tickets(9.0f, 39.5f);
+        tickets.draw();
     }
 
     // Draw pedestrian paths.
