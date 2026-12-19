@@ -2,6 +2,7 @@
 #include "Tower.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 #include <cmath>
 
 namespace team16 {
@@ -12,9 +13,9 @@ namespace {
     constexpr float TOWER_HEIGHT = 13.2f;
 
     // Station floor color
-    constexpr float METAL_R = 0.19f;
-    constexpr float METAL_G = 0.20f;
-    constexpr float METAL_B = 0.22f;
+    constexpr float METAL_R = 0.349020f;
+    constexpr float METAL_G = 0.400000f;
+    constexpr float METAL_B = 0.415686f;
 
     void drawUnitCube() {
     // Front face

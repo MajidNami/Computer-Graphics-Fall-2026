@@ -1,5 +1,6 @@
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -421,13 +422,13 @@ private:
         // Lower station - left: Restrooms
         // Center: (-17, 23)
         // Size: 8 x 8
-        glColor3f(0.35f, 0.59f, 0.68f);
+        palette::apply(palette::stone);
         drawRect(-17.0f, 23.0f, 8.0f, 8.0f, 0.06f);
 
         // Upper station - left: Control and maintenance
         // Center: (-18, -30)
         // Size: 12 x 10
-        glColor3f(0.25f, 0.43f, 0.62f);
+        palette::apply(palette::steel);
         drawRect(-18.0f, -35.0f, 12.0f, 10.0f, 0.06f);
 
         // Upper station cafe, connected to the rear pedestrian path.
@@ -437,7 +438,7 @@ private:
 
     // Draw tower base markers.
     void drawTowerBases() const {
-        glColor3f(0.78f, 0.22f, 0.18f);
+        palette::apply(palette::steel);
 
         // Tower 1
         drawRect(0.0f, 4.0f, 3.0f, 3.0f, 0.07f);
@@ -449,7 +450,7 @@ private:
     // Draw waiting area and entrance marker.
     void drawPublicAreas() const {
         // Waiting area
-        glColor3f(0.82f, 0.76f, 0.62f);
+        palette::apply(palette::lightStone);
         drawRect(0.0f, 37.0f, 24.0f, 10.0f, 0.03f);
 
         TicketPavilion tickets(9.0f, 39.5f);
@@ -460,7 +461,7 @@ private:
     // Draw pedestrian paths.
 
     void drawPaths() const {
-        glColor3f(0.68f, 0.68f, 0.65f);
+        palette::apply(palette::stone);
 
         // =====================================
         // 1. MAIN ENTRANCE PATH
@@ -528,7 +529,7 @@ private:
 
     void drawScenery(const PlotInfo& plot) const {
         // Main terrain
-        glColor3f(0.58f, 0.66f, 0.48f);
+        palette::apply(palette::moss);
         drawRect(0.0f, 0.0f, plot.width, plot.depth, 0.01f);
 
         // Public areas

@@ -1,5 +1,6 @@
 #include "Station.h"
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 #include <algorithm>
 #include "cable_car/Terminal.h"
 
@@ -7,17 +8,17 @@ constexpr float STATION_BASE_HEIGHT = 7.0f;
 constexpr float ELEVATOR_CABIN_HEIGHT = 2.0f;
 constexpr float ELEVATOR_SHAFT_CLEARANCE = 0.5f;
 
-constexpr float ORANGE_R = 0.88f;
-constexpr float ORANGE_G = 0.22f;
-constexpr float ORANGE_B = 0.08f;
+constexpr float FRAME_R = 0.203922f;
+constexpr float FRAME_G = 0.239216f;
+constexpr float FRAME_B = 0.250980f;
 
 constexpr float ELEVATOR_TOP_HEIGHT =
     STATION_BASE_HEIGHT + ELEVATOR_CABIN_HEIGHT
     + ELEVATOR_SHAFT_CLEARANCE;
 
-    constexpr float METAL_R = 0.19f;
-    constexpr float METAL_G = 0.20f;
-    constexpr float METAL_B = 0.22f;
+    constexpr float METAL_R = 0.349020f;
+    constexpr float METAL_G = 0.400000f;
+    constexpr float METAL_B = 0.415686f;
 
 namespace team16 {
 
@@ -96,7 +97,7 @@ void Station::drawSupportStructure() const {
     glPushMatrix();
     glTranslatef(x_, 0.0f, z_);
 
-glColor3f(ORANGE_R, ORANGE_G, ORANGE_B);
+glColor3f(FRAME_R, FRAME_G, FRAME_B);
 
     // Six vertical support columns
     const float supportX[] = {-9.2f, 9.2f};
@@ -179,7 +180,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
             (bridgeRoofY + bridgeFloorTop) / 2.0f;
 
         // Bridge floor
-        glColor3f(0.38f, 0.41f, 0.45f);
+        palette::apply(palette::stone);
 
         drawBox(
             0.0f,
@@ -195,7 +196,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
 
-        glColor4f(0.65f, 0.88f, 0.95f, 0.30f);
+        palette::apply(palette::glass, 0.30f);
 
         drawBox(
             -1.18f, bridgeWallCenterY, 0.0f,
@@ -210,7 +211,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
 
-        glColor3f(0.88f, 0.22f, 0.08f);
+        palette::apply(palette::charcoal);
 
         drawBox(
             0.0f, bridgeRoofY, 0.0f,
@@ -267,7 +268,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
 
-        glColor4f(0.65f, 0.88f, 0.95f, 0.30f);
+        palette::apply(palette::glass, 0.30f);
 
         drawBox(
             0.0f, upperWallCenterY, 0.0f,
@@ -277,7 +278,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
 
-        glColor3f(0.88f, 0.22f, 0.08f);
+        palette::apply(palette::charcoal);
 
         drawBox(
             -bridgeWidth / 2.0f,
@@ -318,7 +319,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
 
-        glColor4f(0.65f, 0.88f, 0.95f, 0.30f);
+        palette::apply(palette::glass, 0.30f);
 
         glBegin(GL_QUADS);
 
@@ -357,7 +358,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glDisable(GL_BLEND);
 
         // Horizontal orange beams
-        glColor3f(0.88f, 0.22f, 0.08f);
+        palette::apply(palette::charcoal);
 
         const float horizontalLevels[] = {2.0f, 5.0f, 8.0f};
 
@@ -464,7 +465,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
 
-        glColor4f(0.65f, 0.88f, 0.95f, 0.45f);
+        palette::apply(palette::glass, 0.45f);
 
         const float entranceDoorZ = lowerStation ? hd : -hd;
         drawBox(
@@ -480,7 +481,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glDisable(GL_BLEND);
 
         // Orange door frames
-        glColor3f(0.88f, 0.22f, 0.08f);
+        palette::apply(palette::charcoal);
 
         const float entranceDoorFrameZ = lowerStation ? hd : -hd;
         drawBox(-0.95f, doorY, entranceDoorFrameZ,
@@ -509,7 +510,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
 
-        glColor4f(0.65f, 0.88f, 0.95f, 0.45f);
+        palette::apply(palette::glass, 0.45f);
 
         drawBox(
             -upperDoorWidth / 2.0f,
@@ -532,7 +533,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
 
-        glColor3f(0.88f, 0.22f, 0.08f);
+        palette::apply(palette::charcoal);
 
         drawBox(
             -0.95f, upperDoorY, upperDoorZ,
@@ -580,14 +581,14 @@ void Station::drawEntranceElevator(float carFloorY,
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
-        glColor4f(0.65f, 0.88f, 0.95f, 0.55f);
+        palette::apply(palette::glass, 0.55f);
         for (float side : {-1.0f, 1.0f}) {
             drawBox(side * (0.45f + shift), y, z,
                     0.9f, 2.2f, 0.05f);
         }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
-        glColor3f(ORANGE_R, ORANGE_G, ORANGE_B);
+        glColor3f(FRAME_R, FRAME_G, FRAME_B);
         drawBox(-0.95f, y, z, 0.10f, 2.2f, 0.10f);
         drawBox(0.95f, y, z, 0.10f, 2.2f, 0.10f);
         drawBox(0.0f, y + 1.1f, z, 2.0f, 0.10f, 0.10f);
@@ -598,7 +599,7 @@ void Station::drawEntranceElevator(float carFloorY,
     glColor3f(METAL_R, METAL_G, METAL_B);
     drawBox(0.0f, carFloorY + 0.06f, 0.0f, 2.15f, 0.12f, 2.15f);
     drawBox(0.0f, carFloorY + 1.94f, 0.0f, 1.9f, 0.12f, 1.9f);
-    glColor3f(ORANGE_R, ORANGE_G, ORANGE_B);
+    glColor3f(FRAME_R, FRAME_G, FRAME_B);
     for (float dx : {-1.0f, 1.0f}) {
         for (float dz : {-1.0f, 1.0f}) {
             drawBox(dx, carFloorY + 1.0f, dz, 0.09f, 1.88f, 0.09f);
@@ -620,7 +621,7 @@ void Station::drawPlatform() const {
 
     glPushMatrix();
     glTranslatef(x_, STATION_BASE_HEIGHT + 0.25f, z_);
-    glColor3f(0.38f, 0.41f, 0.45f);
+    palette::apply(palette::stone);
 
     glBegin(GL_QUADS);
 
@@ -650,7 +651,7 @@ void Station::drawColumns() const {
     const float positionsX[] = {-9.2f, 9.2f};
     const float positionsZ[] = {-5.7f, 5.7f};
 
-    glColor3f(0.88f, 0.22f, 0.08f);
+    palette::apply(palette::ivory);
 
     for (float px : positionsX) {
         for (float pz : positionsZ) {
@@ -735,15 +736,15 @@ void Station::drawWalls() const {
     const bool isUpperStation = (z_ < 0.0f);
 
     // Glass appearance
-    const float glassR = 0.65f;
-    const float glassG = 0.88f;
-    const float glassB = 0.95f;
+    const float glassR = 0.560784f;
+    const float glassG = 0.725490f;
+    const float glassB = 0.749020f;
     const float glassA = 0.30f;
 
-    // Orange-red frame appearance
-    const float frameR = 0.88f;
-    const float frameG = 0.22f;
-    const float frameB = 0.08f;
+    // Charcoal frame appearance
+    const float frameR = 0.203922f;
+    const float frameG = 0.239216f;
+    const float frameB = 0.250980f;
 
     glPushMatrix();
     glTranslatef(x_, STATION_BASE_HEIGHT, z_);
@@ -1028,8 +1029,8 @@ void Station::drawRoof() const {
     return 6.0f + 1.0f * (1.0f - t * t);
 };
 
-    // Solid orange roof
-    glColor3f(0.88f, 0.22f, 0.08f);
+    // Solid forest-green roof
+    palette::apply(palette::forest);
 
     glBegin(GL_QUADS);
 
@@ -1066,7 +1067,7 @@ void Station::drawRoof() const {
     // Parallel to cable car direction
     // =================================
 
-    glColor3f(0.20f, 0.21f, 0.23f);
+    palette::apply(palette::darkGreen);
 
     const float linePositions[] = {
         -8.4f, -5.6f, -2.8f,
@@ -1124,7 +1125,7 @@ void Station::drawRoof() const {
     // 3. ORANGE TRANSVERSE SUPPORT RIBS
     // =================================
 
-    glColor3f(0.88f, 0.22f, 0.08f);
+    palette::apply(palette::forest);
 
     const float ribPositions[] = {
         -5.5f, -2.75f, 0.0f, 2.75f, 5.5f

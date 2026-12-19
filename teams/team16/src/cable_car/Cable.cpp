@@ -2,6 +2,7 @@
 #include "Cable.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 #include <cmath>
 
 namespace team16 {
@@ -25,9 +26,9 @@ constexpr float TOWER_CABLE_HEIGHT = 15.65f;
 
 constexpr int CABLE_SEGMENTS = 48;
 
-constexpr float CABLE_R = 0.12f;
-constexpr float CABLE_G = 0.13f;
-constexpr float CABLE_B = 0.15f;
+constexpr float CABLE_R = 0.203922f;
+constexpr float CABLE_G = 0.239216f;
+constexpr float CABLE_B = 0.250980f;
 
 constexpr float PI = 3.14159265f;
 

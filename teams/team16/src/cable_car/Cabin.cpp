@@ -2,6 +2,7 @@
 #include "Cabin.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 
 namespace team16 {
 
@@ -9,9 +10,9 @@ using namespace citylab;
 
 namespace {
 
-constexpr float ORANGE_R = 0.88f;
-constexpr float ORANGE_G = 0.22f;
-constexpr float ORANGE_B = 0.08f;
+constexpr float ORANGE_R = 0.831373f;
+constexpr float ORANGE_G = 0.419608f;
+constexpr float ORANGE_B = 0.235294f;
 
 // Draw a rectangular box centered at x, y, z.
 void drawBox(float x, float y, float z,
@@ -129,7 +130,7 @@ void Cabin::draw() const {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
 
-    glColor4f(0.48f, 0.72f, 0.80f, 0.58f);
+    palette::apply(palette::glass, 0.58f);
 
     // Front and rear windows leave a central doorway for the sliding leaves.
     for (float side : {-1.0f, 1.0f}) {
@@ -157,7 +158,7 @@ void Cabin::draw() const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    glColor4f(0.48f, 0.72f, 0.80f, 0.58f);
+    palette::apply(palette::glass, 0.58f);
     const float leafCenter = 0.43f + 0.43f * doorOpen_;
     for (float side : {-1.0f, 1.0f}) {
         drawBox(side * leafCenter, 0.05f, 1.17f, 0.82f, 1.70f, 0.045f);

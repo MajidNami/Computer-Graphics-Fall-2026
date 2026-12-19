@@ -2,6 +2,7 @@
 #include "Terminal.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 #include <cmath>
 
 constexpr float STATION_BASE_HEIGHT = 7.0f;
@@ -17,9 +18,9 @@ namespace {
     constexpr float TRACK_WIDTH = 0.18f;
     constexpr float TRACK_HEIGHT = 0.18f;
 
-    constexpr float METAL_R = 0.19f;
-    constexpr float METAL_G = 0.20f;
-    constexpr float METAL_B = 0.22f;
+    constexpr float METAL_R = 0.349020f;
+    constexpr float METAL_G = 0.400000f;
+    constexpr float METAL_B = 0.415686f;
 
     constexpr float PI = 3.14159265f;
 }

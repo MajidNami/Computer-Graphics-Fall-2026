@@ -1,6 +1,7 @@
 #include "tickets/TicketPavilion.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 
 namespace team16 {
 namespace {
@@ -25,9 +26,9 @@ void drawSign() {
         {15, 16, 16, 14, 1, 1, 30}
     };
     constexpr float pixel = 0.065f;
-    glColor3f(0.13f, 0.23f, 0.27f);
+    palette::apply(palette::forest);
     boxAt(0.0f, 2.85f, 1.88f, 3.25f, 0.65f, 0.12f);
-    glColor3f(0.98f, 0.85f, 0.55f);
+    palette::apply(palette::ivory);
     for (int letter = 0; letter < 7; ++letter) {
         for (int row = 0; row < 7; ++row) {
             for (int col = 0; col < 5; ++col) {
@@ -50,28 +51,28 @@ void TicketPavilion::draw() const {
     glTranslatef(x_, 0.0f, z_);
     glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
 
-    glColor3f(0.38f, 0.41f, 0.43f);
+    palette::apply(palette::stone);
     boxAt(0.0f, 0.13f, 0.0f, 4.4f, 0.20f, 3.3f);
-    glColor3f(0.66f, 0.43f, 0.26f);
+    palette::apply(palette::ochre);
     boxAt(0.0f, 1.46f, -1.42f, 4.0f, 2.5f, 0.16f);
     for (float side : {-1.0f, 1.0f}) {
         boxAt(side * 1.93f, 0.79f, 0.0f, 0.14f, 1.16f, 2.85f);
     }
-    glColor3f(0.83f, 0.61f, 0.36f);
+    palette::apply(palette::wood);
     boxAt(0.0f, 0.79f, 1.40f, 3.9f, 1.16f, 0.16f);
-    glColor3f(0.28f, 0.32f, 0.34f);
+    palette::apply(palette::charcoal);
     boxAt(0.0f, 1.41f, 1.48f, 4.05f, 0.12f, 0.42f);
 
-    glColor3f(0.24f, 0.33f, 0.35f);
+    palette::apply(palette::charcoal);
     for (float x : {-1.93f, 1.93f}) {
         for (float z : {-1.42f, 1.42f}) {
             boxAt(x, 1.49f, z, 0.14f, 2.52f, 0.14f);
         }
     }
     boxAt(0.0f, 2.66f, 1.42f, 4.0f, 0.18f, 0.16f);
-    glColor3f(0.23f, 0.47f, 0.48f);
+    palette::apply(palette::forest);
     boxAt(0.0f, 2.85f, 0.0f, 4.65f, 0.23f, 3.65f);
-    glColor3f(0.18f, 0.32f, 0.34f);
+    palette::apply(palette::darkGreen);
     boxAt(0.0f, 3.01f, 0.0f, 4.15f, 0.12f, 3.15f);
     drawSign();
 

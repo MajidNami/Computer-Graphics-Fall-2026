@@ -1,6 +1,7 @@
 #include "souvenirs/SouvenirShop.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 #include "passengers/Passenger.h"
 #include <cmath>
 
@@ -26,9 +27,9 @@ void cylinderAt(float y, float radius, float height) {
 
 void drawMiniature() {
     // The suspension and body follow the rotating display arm.
-    glColor3f(0.24f, 0.28f, 0.30f);
+    palette::apply(palette::charcoal);
     boxAt(0.0f, 0.19f, 0.0f, 0.045f, 0.38f, 0.045f);
-    glColor3f(0.88f, 0.30f, 0.10f);
+    palette::apply(palette::orange);
     boxAt(0.0f, -0.02f, 0.0f, 0.53f, 0.08f, 0.38f);
     boxAt(0.0f, -0.40f, 0.0f, 0.53f, 0.12f, 0.38f);
     for (float x : {-0.23f, 0.23f}) {
@@ -36,7 +37,7 @@ void drawMiniature() {
             boxAt(x, -0.20f, z, 0.035f, 0.32f, 0.035f);
         }
     }
-    glColor3f(0.38f, 0.66f, 0.74f);
+    palette::apply(palette::glass);
     boxAt(0.0f, -0.20f, 0.0f, 0.43f, 0.25f, 0.29f);
 }
 
@@ -45,15 +46,15 @@ void drawCableCarPrint(float x, float y, float z, float scale) {
     glPushMatrix();
     glTranslatef(x, y, z);
     glScalef(scale, scale, scale);
-    glColor3f(0.20f, 0.29f, 0.32f);
+    palette::apply(palette::charcoal);
     glPushMatrix();
     glRotatef(12.0f, 0.0f, 0.0f, 1.0f);
     boxAt(0.0f, 0.14f, 0.0f, 0.72f, 0.025f, 0.018f);
     glPopMatrix();
     boxAt(0.0f, 0.04f, 0.0f, 0.035f, 0.21f, 0.018f);
-    glColor3f(0.88f, 0.30f, 0.10f);
+    palette::apply(palette::orange);
     boxAt(0.0f, -0.15f, 0.0f, 0.38f, 0.27f, 0.022f);
-    glColor3f(0.60f, 0.81f, 0.85f);
+    palette::apply(palette::glass);
     boxAt(-0.09f, -0.11f, 0.016f, 0.14f, 0.13f, 0.018f);
     boxAt(0.09f, -0.11f, 0.016f, 0.14f, 0.13f, 0.018f);
     glPopMatrix();
@@ -63,7 +64,7 @@ void drawMug(float x, float y, float z) {
     glPushMatrix();
     glTranslatef(x, y, z);
     glScalef(0.4f, 0.4f, 0.4f);
-    glColor3f(0.94f, 0.87f, 0.70f);
+    palette::apply(palette::cream);
     shapes::cylinder(0.13f, 0.25f, 20);
     glPushMatrix();
     glTranslatef(0.15f, 0.13f, 0.0f);
@@ -75,9 +76,9 @@ void drawMug(float x, float y, float z) {
 }
 
 void drawCounter(float centerX, bool mugs) {
-    glColor3f(0.40f, 0.27f, 0.18f);
+    palette::apply(palette::wood);
     boxAt(centerX, 0.72f, 0.10f, 2.10f, 0.98f, 1.45f);
-    glColor3f(0.72f, 0.51f, 0.32f);
+    palette::apply(palette::ivory);
     boxAt(centerX, 1.25f, 0.10f, 2.25f, 0.14f, 1.65f);
     const float top = 1.32f;
     for (int row = 0; row < 2; ++row) {
@@ -121,7 +122,7 @@ void drawGarment(float x, bool hoodie, int color) {
         boxAt(0.0f, -0.38f, 0.09f, 0.56f, 0.22f, 0.05f);
     }
     drawCableCarPrint(0.0f, 0.15f, 0.09f, 0.70f);
-    glColor3f(0.55f, 0.43f, 0.28f);
+    palette::apply(palette::wood);
     boxAt(0.0f, 0.66f, -0.04f, 0.035f, 0.20f, 0.035f);
     glPopMatrix();
 }
@@ -129,7 +130,7 @@ void drawGarment(float x, bool hoodie, int color) {
 void drawMerchandise() {
     drawCounter(-3.0f, true);
     drawCounter(3.0f, false);
-    glColor3f(0.43f, 0.33f, 0.23f);
+    palette::apply(palette::wood);
     boxAt(0.0f, 2.94f, -4.55f, 10.8f, 0.06f, 0.06f);
     for (int i = 0; i < 5; ++i) {
         drawGarment((i - 2) * 2.15f, i % 2 == 1, i % 4);
@@ -150,9 +151,9 @@ void drawSign() {
         {15, 16, 16, 14, 1, 1, 30}
     };
     constexpr float pixel = 0.075f;
-    glColor3f(0.16f, 0.27f, 0.29f);
+    palette::apply(palette::forest);
     boxAt(0.0f, 3.65f, 5.18f, 4.65f, 0.72f, 0.14f);
-    glColor3f(0.98f, 0.85f, 0.55f);
+    palette::apply(palette::ivory);
     for (int letter = 0; letter < 9; ++letter) {
         for (int row = 0; row < 7; ++row) {
             for (int col = 0; col < 5; ++col) {
@@ -182,23 +183,23 @@ void SouvenirShop::drawBuilding() const {
     glPushMatrix();
     glTranslatef(x_, 0.0f, z_);
 
-    glColor3f(0.38f, 0.41f, 0.43f);
+    palette::apply(palette::stone);
     boxAt(0.0f, 0.13f, 0.0f, 12.0f, 0.20f, 10.0f);
-    glColor3f(0.72f, 0.52f, 0.34f);
+    palette::apply(palette::sage);
     boxAt(0.0f, 1.90f, -4.85f, 11.8f, 3.35f, 0.20f);
     for (float side : {-1.0f, 1.0f}) {
         boxAt(side * 5.85f, 0.85f, 0.0f, 0.20f, 1.25f, 9.7f);
         boxAt(side * 4.0f, 0.85f, 4.85f, 3.6f, 1.25f, 0.20f);
     }
-    glColor3f(0.24f, 0.34f, 0.36f);
+    palette::apply(palette::charcoal);
     for (float x : {-5.85f, 5.85f}) {
         for (float z : {-4.85f, 0.0f, 4.85f}) {
             boxAt(x, 1.92f, z, 0.18f, 3.4f, 0.18f);
         }
     }
-    glColor3f(0.25f, 0.47f, 0.48f);
+    palette::apply(palette::forest);
     boxAt(0.0f, 3.72f, 0.0f, 12.4f, 0.26f, 10.3f);
-    glColor3f(0.18f, 0.32f, 0.34f);
+    palette::apply(palette::darkGreen);
     boxAt(0.0f, 3.91f, 0.0f, 11.9f, 0.13f, 9.8f);
     drawSign();
     drawMerchandise();
@@ -212,17 +213,17 @@ void SouvenirShop::drawDisplay() const {
     glPushAttrib(GL_CURRENT_BIT | GL_ENABLE_BIT);
     glPushMatrix();
     glTranslatef(x_, 0.0f, z_);
-    glColor3f(0.23f, 0.30f, 0.32f);
+    palette::apply(palette::steel);
     cylinderAt(0.24f, 1.15f, 0.18f);
     cylinderAt(0.42f, 0.13f, 2.45f);
     glPushMatrix();
     glRotatef(angle_, 0.0f, 1.0f, 0.0f);
-    glColor3f(0.66f, 0.48f, 0.25f);
+    palette::apply(palette::ochre);
     cylinderAt(2.48f, 0.25f, 0.18f);
     for (int i = 0; i < 4; ++i) {
         glPushMatrix();
         glRotatef(90.0f * i, 0.0f, 1.0f, 0.0f);
-        glColor3f(0.66f, 0.48f, 0.25f);
+        palette::apply(palette::ochre);
         boxAt(0.0f, 2.57f, 0.68f, 0.07f, 0.07f, 1.36f);
         glTranslatef(0.0f, 2.57f, 1.30f);
         glRotatef(90.0f, 0.0f, 1.0f, 0.0f);

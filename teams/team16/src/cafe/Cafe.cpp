@@ -1,6 +1,7 @@
 #include "cafe/Cafe.h"
 
 #include <citylab/CityLab.h>
+#include "ScenePalette.h"
 
 namespace team16 {
 namespace {
@@ -21,18 +22,18 @@ void cylinderAt(float x, float y, float z, float radius, float height) {
 }
 
 void drawTable(float x, float z) {
-    glColor3f(0.28f, 0.23f, 0.19f);
+    palette::apply(palette::charcoal);
     cylinderAt(x, 0.24f, z, 0.32f, 0.06f);
     cylinderAt(x, 0.30f, z, 0.07f, 0.66f);
-    glColor3f(0.67f, 0.40f, 0.23f);
+    palette::apply(palette::wood);
     cylinderAt(x, 0.96f, z, 0.65f, 0.09f);
 
     for (float side : {-1.0f, 1.0f}) {
         const float chairZ = z + side * 0.98f;
-        glColor3f(0.28f, 0.23f, 0.19f);
+        palette::apply(palette::charcoal);
         cylinderAt(x, 0.24f, chairZ, 0.16f, 0.05f);
         cylinderAt(x, 0.29f, chairZ, 0.045f, 0.40f);
-        glColor3f(0.50f, 0.25f, 0.15f);
+        palette::apply(palette::terracotta);
         boxAt(x, 0.72f, chairZ, 0.48f, 0.09f, 0.48f);
         boxAt(x, 0.96f, chairZ + side * 0.20f, 0.48f, 0.43f, 0.07f);
     }
@@ -54,13 +55,13 @@ void Cafe::draw() const {
 
 void Cafe::drawBuilding() const {
     // Foundation and floor
-    glColor3f(0.40f, 0.35f, 0.29f);
+    palette::apply(palette::stone);
     boxAt(0.0f, 0.12f, 0.0f, 12.0f, 0.24f, 10.0f);
-    glColor3f(0.76f, 0.65f, 0.49f);
+    palette::apply(palette::lightStone);
     boxAt(0.0f, 0.245f, 0.0f, 11.7f, 0.01f, 9.7f);
 
     // Rear wall and low window bases
-    glColor3f(0.70f, 0.48f, 0.30f);
+    palette::apply(palette::terracotta);
     boxAt(0.0f, 1.88f, 4.86f, 12.0f, 3.28f, 0.20f);
     for (float side : {-1.0f, 1.0f}) {
         boxAt(side * 5.88f, 0.62f, 0.0f, 0.24f, 0.76f, 9.7f);
@@ -68,7 +69,7 @@ void Cafe::drawBuilding() const {
     }
 
     // Window posts and beams leave a central entrance open.
-    glColor3f(0.25f, 0.16f, 0.11f);
+    palette::apply(palette::charcoal);
     for (float x : {-5.88f, -3.50f, -1.05f, 1.05f, 3.50f, 5.88f}) {
         boxAt(x, 1.87f, -4.86f, 0.12f, 3.26f, 0.16f);
     }
@@ -81,9 +82,9 @@ void Cafe::drawBuilding() const {
     boxAt(0.0f, 3.40f, -4.86f, 11.9f, 0.18f, 0.18f);
 
     // Roof and entrance canopy
-    glColor3f(0.32f, 0.20f, 0.14f);
+    palette::apply(palette::forest);
     boxAt(0.0f, 3.62f, 0.0f, 12.5f, 0.28f, 10.4f);
-    glColor3f(0.63f, 0.31f, 0.18f);
+    palette::apply(palette::terracotta);
     boxAt(0.0f, 3.35f, -5.35f, 3.4f, 0.14f, 1.15f);
 
     // Glass is drawn after the interior by drawInterior's caller.
@@ -91,21 +92,21 @@ void Cafe::drawBuilding() const {
 
 void Cafe::drawInterior() const {
     // Service counter and worktop
-    glColor3f(0.48f, 0.27f, 0.16f);
+    palette::apply(palette::wood);
     boxAt(0.0f, 0.78f, 1.8f, 8.0f, 1.06f, 1.35f);
-    glColor3f(0.82f, 0.70f, 0.53f);
+    palette::apply(palette::ivory);
     boxAt(0.0f, 1.36f, 1.8f, 8.2f, 0.14f, 1.48f);
 
     // A separate rear counter keeps the machine clear of the arm.
-    glColor3f(0.48f, 0.27f, 0.16f);
+    palette::apply(palette::wood);
     boxAt(1.7f, 0.78f, 3.75f, 3.2f, 1.06f, 1.8f);
-    glColor3f(0.82f, 0.70f, 0.53f);
+    palette::apply(palette::ivory);
     boxAt(1.7f, 1.36f, 3.75f, 3.35f, 0.14f, 1.8f);
 
     // Coffee machine, front panel and drip tray
-    glColor3f(0.23f, 0.25f, 0.27f);
+    palette::apply(palette::charcoal);
     boxAt(1.7f, 1.82f, 3.30f, 1.25f, 0.78f, 0.62f);
-    glColor3f(0.68f, 0.70f, 0.70f);
+    palette::apply(palette::steel);
     boxAt(1.7f, 2.22f, 3.25f, 1.32f, 0.12f, 0.72f);
     boxAt(1.7f, 1.49f, 2.88f, 1.22f, 0.10f, 0.55f);
     boxAt(1.7f, 1.94f, 2.95f, 0.18f, 0.17f, 0.23f);
@@ -119,7 +120,7 @@ void Cafe::drawInterior() const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    glColor4f(0.52f, 0.76f, 0.79f, 0.24f);
+    palette::apply(palette::glass, 0.24f);
     for (float side : {-1.0f, 1.0f}) {
         boxAt(side * 3.47f, 2.04f, -4.86f, 4.70f, 2.54f, 0.035f);
         boxAt(side * 5.88f, 2.18f, 0.0f, 0.035f, 2.33f, 9.55f);
@@ -129,9 +130,9 @@ void Cafe::drawInterior() const {
 }
 
 void Cafe::drawEntranceSign() const {
-    glColor3f(0.27f, 0.15f, 0.09f);
+    palette::apply(palette::forest);
     boxAt(0.0f, 3.02f, -5.01f, 2.15f, 0.52f, 0.12f);
-    glColor3f(0.96f, 0.79f, 0.47f);
+    palette::apply(palette::ivory);
     // Block letters facing the entrance path.
     const float z = -5.085f;
     const float h = 0.34f;
