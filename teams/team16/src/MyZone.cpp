@@ -5,6 +5,8 @@
 #include <cmath>
 #include <vector>
 #include "stations/Station.h"
+#include "cafe/Cafe.h"
+#include "cafe/Robot.h"
 #include "passengers/Passenger.h"
 #include "cable_car/Tower.h"
 #include "cable_car/Terminal.h"
@@ -39,6 +41,8 @@ constexpr float TOWER_Y = 15.65f;
 constexpr float TURN_CONTROL = 0.55228475f * CABLE_X;
 constexpr float CONTROL_STEP = TURN_CONTROL;
 constexpr int ARC_SAMPLES = 64;
+constexpr float CAFE_X = 18.0f;
+constexpr float CAFE_Z = -35.0f;
 constexpr float CABIN_SPEED = 5.0f; // metres per second
 constexpr float CABIN_STOP_SECONDS = 7.0f;
 constexpr float MIN_CABIN_GAP = 8.0f;
@@ -251,6 +255,7 @@ public:
         if (!cabinPositionsReady_) {
             reset();
         }
+        cafeRobot_.update(frame.dt);
         const RouteTable& route = cableRouteTable();
         const float upperStop = route.segments[3].startDistance
             + route.segments[3].length;
@@ -320,6 +325,7 @@ public:
         lowerStation.drawEntranceElevator(elevator.carFloorY, elevator.groundStructureDoor,
             elevator.groundCabinDoor, elevator.platformStructureDoor, elevator.platformCabinDoor);
         passenger_.draw();
+        cafeRobot_.draw();
 
         for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
             const RoutePosition position = sampleCableRoute(cabinDistances_[i]);
@@ -348,9 +354,11 @@ public:
         cabinPositionsReady_ = true;
         showCableRoute_ = false;
         passenger_.reset();
+        cafeRobot_.reset();
     }
 
     void onKey(int key) override {
+        if (key == 'g') cafeRobot_.start();
         if (key == 'c') {
             showCableRoute_ = !showCableRoute_;
         }
@@ -420,11 +428,9 @@ private:
         glColor3f(0.25f, 0.43f, 0.62f);
         drawRect(-18.0f, -35.0f, 12.0f, 10.0f, 0.06f);
 
-        // Upper station - right: Restaurant
-        // Center: (18, -30)
-        // Size: 12 x 10
-        glColor3f(0.72f, 0.48f, 0.25f);
-        drawRect(18.0f, -35.0f, 12.0f, 10.0f, 0.06f);
+        // Upper station cafe, connected to the rear pedestrian path.
+        Cafe cafe(CAFE_X, CAFE_Z);
+        cafe.draw();
     }
 
     // Draw tower base markers.
@@ -566,6 +572,7 @@ drawPaths();
     bool cabinPositionsReady_ = false;
     bool showCableRoute_ = false;
     Passenger passenger_;
+    Robot cafeRobot_{CAFE_X, CAFE_Z};
 };
 
 }  // namespace team16
