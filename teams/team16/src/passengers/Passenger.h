@@ -15,6 +15,7 @@ public:
     void update(float dt, int availableCabin, bool selectedAtStop, bool selectedDoorsOpen);
     void reset();
     void draw() const;
+    static void drawStanding(float x, float y, float z, float yawDegrees = 0.0f);
     ElevatorState elevatorState() const;
     int cabinIndex() const { return passengerCabin_; }
     bool onCableCar() const;

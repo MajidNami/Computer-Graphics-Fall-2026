@@ -6,6 +6,7 @@
 #include <vector>
 #include "stations/Station.h"
 #include "tickets/TicketPavilion.h"
+#include "souvenirs/SouvenirShop.h"
 #include "cafe/Cafe.h"
 #include "cafe/Robot.h"
 #include "passengers/Passenger.h"
@@ -257,6 +258,7 @@ public:
             reset();
         }
         cafeRobot_.update(frame.dt);
+        souvenirShop_.update(frame.dt);
         const RouteTable& route = cableRouteTable();
         const float upperStop = route.segments[3].startDistance
             + route.segments[3].length;
@@ -327,6 +329,7 @@ public:
             elevator.groundCabinDoor, elevator.platformStructureDoor, elevator.platformCabinDoor);
         passenger_.draw();
         cafeRobot_.draw();
+        souvenirShop_.drawDisplay();
 
         for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
             const RoutePosition position = sampleCableRoute(cabinDistances_[i]);
@@ -356,6 +359,7 @@ public:
         showCableRoute_ = false;
         passenger_.reset();
         cafeRobot_.reset();
+        souvenirShop_.reset();
     }
 
     void onKey(int key) override {
@@ -411,11 +415,8 @@ private:
 
     // Draw all building footprints.
     void drawStructures() const {
-        // Lower station - right: Control and maintenance
-        // Center: (18, 23)
-        // Size: 12 x 10
-        glColor3f(0.25f, 0.43f, 0.62f);
-        drawRect(18.0f, 23.0f, 12.0f, 10.0f, 0.06f);
+        // Lower station souvenir shop
+        souvenirShop_.drawBuilding();
 
         // Lower station - left: Restrooms
         // Center: (-17, 23)
@@ -453,6 +454,7 @@ private:
 
         TicketPavilion tickets(9.0f, 39.5f);
         tickets.draw();
+
     }
 
     // Draw pedestrian paths.
@@ -573,6 +575,7 @@ drawPaths();
     bool showCableRoute_ = false;
     Passenger passenger_;
     Robot cafeRobot_{CAFE_X, CAFE_Z};
+    SouvenirShop souvenirShop_{18.0f, 23.0f};
 };
 
 }  // namespace team16

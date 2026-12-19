@@ -39,6 +39,16 @@ void drawPassenger(float x, float y, float z) {
 
 } // namespace
 
+void Passenger::drawStanding(float x, float y, float z, float yawDegrees) {
+    glPushAttrib(GL_CURRENT_BIT);
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    glRotatef(yawDegrees, 0.0f, 1.0f, 0.0f);
+    drawPassenger(0.0f, 0.0f, 0.0f);
+    glPopMatrix();
+    glPopAttrib();
+}
+
 void Passenger::reset() {
     *this = Passenger{};
 }
