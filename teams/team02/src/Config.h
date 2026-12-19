@@ -29,9 +29,11 @@ inline constexpr float kCrossWalkFz   =  0.300f;  // z of the cross walkway
 inline constexpr float kBackPlazaFz   = -0.210f;  // plaza at the back end of the walkway
 
 // ---- Ground layers (different heights avoid z-fighting) -------------------
-inline constexpr float kGrassY = 0.01f;
-inline constexpr float kPathY  = 0.02f;
-inline constexpr float kPlazaY = 0.03f;
+inline constexpr float kGrassY  = 0.01f;
+inline constexpr float kStripeY = 0.02f;   // mown stripes on the lawn
+inline constexpr float kPathY   = 0.03f;
+inline constexpr float kPlazaY  = 0.04f;
+inline constexpr float kPitY    = 0.03f;   // mulch round a tree (never overlaps a path)
 
 inline constexpr float kWalkWidth      = 5.0f;
 inline constexpr float kCrossWalkWidth = 4.0f;
@@ -619,10 +621,12 @@ struct SprinklerSpec {
     float startDeg;       // head angle at the start
 };
 inline constexpr SprinklerSpec kSprinklers[] = {
-    { 0.50f, 0.62f,   0.0f},    // front right lawn
-    { 0.78f, 0.58f,  90.0f},
-    {-0.70f, 0.52f, 180.0f},    // front left lawn
-    {-0.55f, 0.80f, 270.0f},
+    // Each one stands in the middle of a lawn cell between two tree columns
+    // (x = +-25 m and +-37 m) and two tree rows (z = 27 m, 36 m, 45 m).
+    { 0.775f, 0.63f,   0.0f},    // front right lawn
+    { 0.775f, 0.81f,  90.0f},
+    {-0.775f, 0.63f, 180.0f},    // front left lawn
+    {-0.775f, 0.81f, 270.0f},
 };
 inline constexpr int   kSprinklerCount = sizeof(kSprinklers) / sizeof(kSprinklers[0]);
 inline constexpr float kSprinklerBaseH   = 0.30f;   // m, riser pipe
@@ -645,6 +649,83 @@ inline constexpr float kSprinklerDropStart = 0.040f;  // m, half-size of a new d
 inline constexpr float kSprinklerDropEnd   = 0.015f;  // m
 inline constexpr float kSprinklerColliderHalf = 0.15f;
 inline constexpr unsigned kSprinklerSeed = 7000u;
+
+
+// ===========================================================================
+// Phase 2 additions: neat tree rows, lawn details and falling tree seeds
+// ===========================================================================
+
+// ---- Tree geometry (shared by drawing, colliders and seeds) -----------------
+inline constexpr float kTreeTrunkR        = 0.15f;
+inline constexpr float kTreeTrunkH        = 1.8f;
+inline constexpr float kTreeCanopyY       = 2.8f;   // canopy centre (m, before the tree's scale)
+inline constexpr float kTreeCanopyR       = 1.2f;
+inline constexpr float kTreeCanopyStretch = 1.3f;   // canopy is taller than wide
+inline constexpr float kTreeColliderHalf  = 0.3f;
+inline constexpr float kTreeColliderH     = 3.0f;
+inline constexpr float kTreePitR          = 0.85f;  // mulch disc round the trunk (m, before scale)
+
+// ---- Neat tree layout --------------------------------------------------------
+// Trees stand in straight rows with equal spacing. A row runs from (fx0, fz0)
+// to (fx1, fz1), fractions of the plot half-size, with `count` trees on it.
+// Every tree is then tested against the buildings, paths, plazas, benches,
+// the drone gear and the sprinklers; one that would stand in the way is left out.
+struct TreeRow {
+    float fx0, fz0, fx1, fz1;
+    int   count;
+    float scale;
+};
+inline constexpr TreeRow kTreeRows[] = {
+    {-0.900f, -0.92f,  0.900f, -0.92f,  9, 1.2f},   // back row, behind the museum
+    {-0.925f, -0.72f, -0.925f,  0.90f, 10, 1.1f},   // left edge
+    { 0.925f, -0.72f,  0.925f,  0.90f, 10, 1.1f},   // right edge
+    {-0.625f, -0.72f, -0.625f,  0.90f, 10, 1.0f},   // left inner column
+    { 0.625f, -0.72f,  0.625f,  0.90f, 10, 1.0f},   // right inner column
+    {-0.160f,  0.16f, -0.160f,  0.00f,  2, 0.9f},   // pair of trees flanking the main walkway
+    { 0.160f,  0.16f,  0.160f,  0.00f,  2, 0.9f},
+};
+inline constexpr float kTreeClearance   = 1.6f;   // m kept free round paths, plazas and buildings
+inline constexpr float kBenchKeepout    = 1.4f;   // m round a bench centre
+inline constexpr float kSprinklerKeepout = 3.0f;  // m round a sprinkler head
+inline constexpr float kConsoleKeepout  = 2.2f;   // m round the drone console
+
+// ---- Plazas that were literals in Grounds.cpp (named so the tree layout can use them) ----
+inline constexpr float kBackPlazaW         = 18.0f;
+inline constexpr float kBackPlazaD         = 7.0f;
+inline constexpr float kMuseumForecourtW   = 14.0f;
+inline constexpr float kMuseumForecourtD   = 6.0f;
+inline constexpr float kMuseumForecourtOff = 3.0f;   // m from the front wall to the forecourt centre
+inline constexpr float kCafeAwningReach    = 3.0f;   // m the cafe's awning and terrace posts reach past its front wall
+
+// ---- Lawn details -------------------------------------------------------------
+inline constexpr float kStripeWidth = 4.0f;       // m, mown stripes along the main axis
+inline constexpr float kKerbW       = 0.12f;      // m, edging along the walkways
+inline constexpr float kKerbH       = 0.08f;
+inline constexpr float kKerbGapZ    = 0.5f;       // m kept between a kerb and a plaza or crossing
+
+// ---- Falling tree seeds (helicopter seeds) ----------------------------------
+inline constexpr int   kSeedPool        = 64;       // seeds in the air or on the grass at once
+inline constexpr Range kSeedIntervalSec = {2.5f, 6.0f};   // s between two seeds of one tree
+inline constexpr float kSeedLifeSec     = 3.0f;     // s from release until it has vanished
+inline constexpr float kSeedSinkSec     = 0.4f;     // s at the end of that life spent sinking into the grass
+inline constexpr float kSeedReleaseY    = 1.7f;     // release height = this * tree scale (m)
+inline constexpr float kSeedReleaseDisc = 0.6f;     // release radius = this * canopy radius
+inline constexpr float kSeedDrag        = 12.0f;    // 1/s: terminal fall speed = gravity / drag = 0.8 m/s
+inline constexpr float kSeedWindX       = 2.0f;     // m/s^2: breeze, drift = wind / drag
+inline constexpr float kSeedWindZ       = 0.8f;     // m/s^2
+inline constexpr float kSeedKick        = 0.25f;    // m/s: random sideways start speed
+inline constexpr Range kSeedSpinDegPerSec = {720.0f, 1080.0f};   // helicopter spin while falling
+inline constexpr float kSeedRestY       = 0.05f;    // m, where a landed seed lies
+inline constexpr float kSeedSunkY       = -0.03f;   // m, below the grass: hidden
+inline constexpr float kSeedNutR        = 0.012f;   // m
+inline constexpr float kSeedWingLen     = 0.09f;    // m
+inline constexpr float kSeedWingRoot    = 0.008f;   // m, half width at the nut
+inline constexpr float kSeedWingTip     = 0.020f;   // m, half width at the tip
+inline constexpr float kSeedPitchDeg    = 12.0f;    // blade pitch
+inline constexpr float kPlotEdgeMargin  = 0.3f;     // m, seeds are kept this far inside the plot
+inline constexpr unsigned kSeedRandomSeed = 4242u;
+inline constexpr Rgb kSeedNut  = {0.42f, 0.28f, 0.14f};
+inline constexpr Rgb kSeedWing = {0.82f, 0.68f, 0.38f};
 
 
 }  // namespace team02

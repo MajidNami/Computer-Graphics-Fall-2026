@@ -6,16 +6,16 @@
 
 namespace team02 {
 
-// Grass over the whole plot, then paths and plazas on top of it.
+// Grass over the whole plot with mown stripes, then paths, kerbs and plazas on top of it.
 void drawGround(const Layout& layout);
 
-// One tree geometry, many placements (data in kTrees).
-void drawTrees(const Layout& layout);
+// One tree geometry, many placements (data from makeTrees).
+void drawTrees(const std::vector<TreeSpec>& trees);
 
 // One bench geometry, many placements (data from makeBenches).
 void drawBenches(const std::vector<BenchSpec>& benches);
 
-void addTreeColliders(Context& ctx, const Layout& layout);
+void addTreeColliders(Context& ctx, const std::vector<TreeSpec>& trees);
 
 void addBenchColliders(Context& ctx, const std::vector<BenchSpec>& benches);
 

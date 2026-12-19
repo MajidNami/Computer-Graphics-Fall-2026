@@ -17,7 +17,8 @@
 //   Helpers.*       small drawing helpers (boxAt, flatAt, ...)
 //   HandMade.*      vertex-by-vertex shapes (wedge, dome, crystal, tread, leaf, vault)
 //   Motion.h        EasedValue (eased, retargetable motion)
-//   Grounds.*       ground, paths, plazas, trees, benches
+//   Grounds.*       ground with mown stripes, paths, kerbs, plazas, trees, benches
+//   TreeSeeds.*     helicopter seeds that fall from the trees
 //   Atom.*          atom sculpture and its electrons
 //   Quadcopter.*    drone, landing pad and joystick console
 //   Planetarium.*   planetarium building
@@ -48,6 +49,7 @@
 #include "Planetarium.h"
 #include "Quadcopter.h"
 #include "Sprinklers.h"
+#include "TreeSeeds.h"
 
 namespace team02 {
 
@@ -73,10 +75,12 @@ public:
         }
 
         benches_ = makeBenches(layout_);
+        trees_ = makeTrees(layout_, benches_);
         drone_.init(layout_);
         fountain_.init();
         butterflies_.init(ctx);
         sprinklers_.init(layout_);
+        seeds_.init(layout_, trees_);
         planDoor_.place(layout_.planX, kFloorY, kRowZ + kWallRadius);
         museumDoor_.place(layout_.museumX, kMuseumBase, layout_.museumZ + kSlideZ);
 
@@ -89,7 +93,7 @@ public:
         // What the visitor cannot walk through.
         addAtomCollider(ctx, layout_);
         addConsoleCollider(ctx, drone_);
-        addTreeColliders(ctx, layout_);
+        addTreeColliders(ctx, trees_);
         addBenchColliders(ctx, benches_);
         addPlanetariumColliders(ctx, layout_);
         addCafeColliders(ctx, layout_);
@@ -111,6 +115,7 @@ public:
         fountain_.update(frame.dt);
         butterflies_.update(frame.dt);
         sprinklers_.update(frame.dt);
+        seeds_.update(frame.dt);
     }
 
     void reset() override {
@@ -122,6 +127,7 @@ public:
         fountain_.reset();
         butterflies_.reset();
         sprinklers_.reset();
+        seeds_.reset();
     }
 
     void onKey(int key) override {
@@ -135,6 +141,7 @@ public:
         electrons_.draw(layout_.atomX, layout_.atomZ);
         drone_.draw();
         sprinklers_.draw();
+        seeds_.draw();
         drawUpperFloorLife();
         drawPlanetariumDoors(layout_, planDoor_);
         drawMuseumDoors(layout_, museumDoor_);   // glass, so drawn last
@@ -157,7 +164,7 @@ private:
         glEnable(GL_NORMALIZE);
 
         drawGround(layout_);
-        drawTrees(layout_);
+        drawTrees(trees_);
         drawBenches(benches_);
         drawAtomLandmark(layout_);
         drone_.drawStatic();
@@ -173,6 +180,7 @@ private:
     GLuint paintings_[kPaintingCount] = {};
     GLuint signTextures_[kSignImageCount] = {};
     std::vector<BenchSpec> benches_;
+    std::vector<TreeSpec> trees_;
     Electrons electrons_;
     DoorMotion planDoor_;
     DoorMotion museumDoor_;
@@ -180,6 +188,7 @@ private:
     FountainWater fountain_;
     Butterflies butterflies_;
     Sprinklers sprinklers_;
+    TreeSeeds seeds_;
 };
 
 }  // namespace team02

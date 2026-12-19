@@ -59,4 +59,72 @@ std::vector<BenchSpec> makeBenches(const Layout& l) {
     return b;
 }
 
+namespace {
+
+struct Rect {
+    float x0, x1, z0, z1;
+};
+struct Disc {
+    float x, z, r;
+};
+
+Rect centred(float cx, float cz, float w, float d) {
+    return {cx - 0.5f * w, cx + 0.5f * w, cz - 0.5f * d, cz + 0.5f * d};
+}
+
+bool hits(const Rect& r, float x, float z, float margin) {
+    return x > r.x0 - margin && x < r.x1 + margin && z > r.z0 - margin && z < r.z1 + margin;
+}
+
+bool hits(const Disc& d, float x, float z, float margin) {
+    return std::hypot(x - d.x, z - d.z) < d.r + margin;
+}
+
+}  // namespace
+
+// Rows of trees at equal spacing (data in kTreeRows). Whatever stands in the way
+// of a path, plaza, building, bench, the drone gear or a sprinkler is left out.
+std::vector<TreeSpec> makeTrees(const Layout& l, const std::vector<BenchSpec>& benches) {
+    const float crossZ = kCrossWalkFz * l.halfD;
+    const std::vector<Rect> rects = {
+        {-0.5f * kWalkWidth, 0.5f * kWalkWidth, kWalkEndFz * l.halfD, l.halfD},       // main walkway
+        {l.planX, l.cafeX, crossZ - 0.5f * kCrossWalkWidth, crossZ + 0.5f * kCrossWalkWidth},
+        centred(0.0f, l.halfD - 0.5f * kGatePlazaDepth, kGatePlazaWidth, kGatePlazaDepth),
+        centred(0.0f, kBackPlazaFz * l.halfD, kBackPlazaW, kBackPlazaD),
+        centred(l.atomX, l.atomZ, kAtomPlazaSize, kAtomPlazaSize),
+        centred(l.planX, kRowZ + kForecourtZ, kPlanForecourtWidth, kForecourtDepth),
+        centred(l.cafeX, kRowZ + kForecourtZ, kCafeTerraceWidth, kForecourtDepth),
+        centred(l.museumX, l.museumZ + kMuseumHalfD + kMuseumForecourtOff,
+                kMuseumForecourtW, kMuseumForecourtD),
+        centred(l.museumX, l.museumZ, 2.0f * kMuseumHalfL, 2.0f * kMuseumHalfD),      // museum
+        {l.cafeX - kCafeHalfW, l.cafeX + kCafeHalfW, kRowZ - kCafeHalfD,
+         kRowZ + kCafeHalfD + kCafeAwningReach},                                       // cafe
+    };
+
+    std::vector<Disc> discs = {
+        {l.planX, kRowZ, kFoundationRadius},                                           // planetarium
+        {kPadFx * l.halfW, kPadFz * l.halfD, kPadRadius},                              // landing pad
+        {kPadFx * l.halfW, kPadFz * l.halfD + kConsoleDz, kConsoleKeepout},            // console
+    };
+    for (const BenchSpec& b : benches) discs.push_back({b.x, b.z, kBenchKeepout});
+    for (const SprinklerSpec& s : kSprinklers) {
+        discs.push_back({s.fx * l.halfW, s.fz * l.halfD, kSprinklerKeepout});
+    }
+
+    std::vector<TreeSpec> trees;
+    for (const TreeRow& row : kTreeRows) {
+        for (int k = 0; k < row.count; ++k) {
+            const float t = (row.count > 1) ? static_cast<float>(k) / (row.count - 1) : 0.5f;
+            const float x = (row.fx0 + (row.fx1 - row.fx0) * t) * l.halfW;
+            const float z = (row.fz0 + (row.fz1 - row.fz0) * t) * l.halfD;
+
+            bool free = true;
+            for (const Rect& r : rects) free = free && !hits(r, x, z, kTreeClearance);
+            for (const Disc& d : discs) free = free && !hits(d, x, z, kTreeClearance * 0.5f);
+            if (free) trees.push_back({x, z, row.scale});
+        }
+    }
+    return trees;
+}
+
 }  // namespace team02
