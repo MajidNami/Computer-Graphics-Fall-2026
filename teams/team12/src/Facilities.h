@@ -4,6 +4,13 @@
 
 namespace team12 {
 
-void drawFacilities(const StadiumLayout& layout);
+struct StadiumFacilities {
+    GLuint ticketOfficeSign;
+    GLuint entranceBillboardImage;
+    GLuint fanShopSign;
+};
+
+StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& ctx);
+void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities);
 
 }  // namespace team12

@@ -145,6 +145,15 @@ constexpr float kPlanForecourtWidth = 12.0f;
 // Warm LED strip above the counter.
 constexpr float kCafeLedZ = kCafeCounterZ + 1.0f;
 
+// ---- Park benches ---------------------------------------------------------
+constexpr float kBenchHalfW   = 0.9f;    // half length of the seat
+constexpr float kBenchHalfD   = 0.3f;    // half depth, used for the collider
+constexpr float kBenchSeatH   = 0.45f;
+constexpr float kBenchHeight  = 0.95f;   // collider height
+constexpr float kWalkBenchX   = kWalkWidth * 0.5f + 0.6f;   // beside the main walkway
+constexpr float kCrossBenchDz = kCrossWalkWidth * 0.5f + 0.9f;  // beside the cross walkway
+constexpr float kAtomBenchOffset = 6.2f; // from the atom centre, inside its plaza
+
 // ---- Atom sculpture -------------------------------------------------------
 constexpr float kOrbitRadius = 4.5f;
 constexpr float kAtomColliderHalf = 4.0f;
@@ -313,6 +322,76 @@ constexpr BedSpec kBeds[] = {
     { 9.2f,  7.9f, 15.4f, 2.6f, Plant::Carnivorous}, { 5.8f,  3.0f, 4.0f, 2.0f, Plant::Carnivorous},
 };
 
+// How densely each family is planted. Rows run along the bed; a plant is
+// never placed closer than edgeX to the short ends of the soil. Tune these
+// first if `check` reports too many vertices.
+struct FamilyStyle {
+    float spacing;     // distance between plants along a row (m)
+    int   rows;        // rows across the bed
+    float edgeX;       // clear soil kept at both ends of the bed (m)
+    float aisleShift;  // single-row beds: move the row towards the aisle (m)
+};
+constexpr FamilyStyle kFamilyStyles[] = {
+    {2.10f, 2, 0.70f, 0.0f},   // Cactus
+    {2.00f, 1, 1.50f, 0.3f},   // Tropical (wide crowns: keep them off the glass)
+    {1.35f, 1, 0.35f, 0.0f},   // Flower (fewer instances to stay within the vertex budget)
+    {2.20f, 1, 0.50f, 0.0f},   // Carnivorous
+};
+constexpr float kBedEdgeZ = 0.45f;   // clear soil along the long sides
+
+// ---- Botanical museum: picture signs ---------------------------------------
+// Every sign shows one picture from the team folder. Drop the image into
+// assets/ using the file name listed here; until then a plain panel is drawn.
+// The first four are the family labels (index = Plant enum), then the
+// free-standing botany / wildlife panels.
+constexpr const char* kSignImages[] = {
+    "assets/sign_cactus.png",       "assets/sign_tropical.png",
+    "assets/sign_flower.png",       "assets/sign_carnivorous.png",
+    "assets/info_botany_1.jpg",     "assets/info_botany_2.png",
+    "assets/info_botany_3.jpg",
+    "assets/info_wildlife_1.png",   "assets/info_wildlife_2.jpg",
+};
+constexpr int kSignImageCount = sizeof(kSignImages) / sizeof(kSignImages[0]);
+
+// Low tilted label at the aisle side of every bed.
+constexpr float kBedSignW       = 1.0f;
+constexpr float kBedSignH       = 0.7f;
+constexpr float kBedSignLegH    = 0.55f;
+constexpr float kBedSignTiltDeg = 30.0f;
+constexpr float kBedSignGap     = 0.55f;   // from the kerb to the sign
+
+// Upright panel at reading height, standing in the open floor space.
+constexpr float kInfoSignW    = 1.3f;
+constexpr float kInfoSignH    = 1.0f;
+constexpr float kInfoSignLegH = 0.7f;      // board bottom; top is about eye height
+
+struct InfoSignSpec {
+    int   image;        // index into kSignImages
+    float x, z;         // museum frame, on the upper floor
+    float yawDeg;       // faces +z at 0
+};
+constexpr InfoSignSpec kInfoSigns[] = {
+    {4, -16.1f, -3.4f,  90.0f}, {7, -16.1f,  3.4f,  90.0f},   // west wall
+    {5, -11.5f, -4.6f,   0.0f}, {8, -11.5f,  4.6f, 180.0f},   // west hall
+    {6,  16.3f, -4.2f, -90.0f},                               // by the stair landing
+};
+
+// Where the label of a bed stands: just outside the kerb, on the side that
+// faces the middle of the hall, turned to face the visitor.
+struct SignPose {
+    float x, z, yawDeg;
+};
+// Only the long bed of each family carries a label; the island beside it
+// belongs to the same family.
+bool hasBedSign(const BedSpec& bed) {
+    return bed.w > 10.0f;
+}
+SignPose bedSignPose(const BedSpec& bed) {
+    const float towardsAisle = (bed.z < 0.0f) ? 1.0f : -1.0f;
+    return {bed.x, bed.z + towardsAisle * (bed.d * 0.5f + kBedSignGap),
+            towardsAisle > 0.0f ? 0.0f : 180.0f};
+}
+
 // Guard rail round the stair opening (centre x/z and half sizes, museum frame).
 // The gap in the +x side is where the landing steps onto the floor.
 struct RailSpec {
@@ -344,7 +423,7 @@ constexpr PaintingSpec kPaintings[] = {
     {"assets/painting4.jpg", -kArtSideX, 2.6f, -2.5f,  90.0f, 2.4f, 1.8f},
     {"assets/painting5.png", -kArtSideX, 2.6f,  2.5f,  90.0f, 2.4f, 1.8f},
     {"assets/painting6.png",  kArtSideX, 2.6f, -2.5f, -90.0f, 2.4f, 1.8f},
-    {"assets/painting7.jpg",  kArtSideX, 2.6f,  2.5f, -90.0f, 2.4f, 1.8f},
+    {"assets/painting7.png",  kArtSideX, 2.6f,  2.5f, -90.0f, 2.4f, 1.8f},
 };
 constexpr int kPaintingCount = sizeof(kPaintings) / sizeof(kPaintings[0]);
 
@@ -375,6 +454,49 @@ Layout makeLayout(const PlotInfo& plot) {
     return l;
 }
 
+// One bench: position on the plot and the direction it faces (yaw about y).
+struct BenchSpec {
+    float x, z, yawDeg;
+};
+
+// Yaw that turns a bench (modelled facing +z) towards the point (tx, tz).
+float yawTowards(float x, float z, float tx, float tz) {
+    return std::atan2(tx - x, tz - z) / kDegToRad;
+}
+
+// Benches sit beside the walkways, round the atom sculpture and on the plazas.
+// Positions come from the layout, so they follow the plot if it changes size.
+std::vector<BenchSpec> makeBenches(const Layout& l) {
+    std::vector<BenchSpec> b;
+
+    // Pairs facing each other across the main walkway.
+    for (float z : {0.66f * l.halfD, 0.16f * l.halfD}) {
+        b.push_back({-kWalkBenchX, z,  90.0f});
+        b.push_back({ kWalkBenchX, z, -90.0f});
+    }
+
+    // Three round the atom sculpture, all facing it.
+    const float a = kAtomBenchOffset;
+    b.push_back({l.atomX - a, l.atomZ, yawTowards(l.atomX - a, l.atomZ, l.atomX, l.atomZ)});
+    b.push_back({l.atomX, l.atomZ - a, yawTowards(l.atomX, l.atomZ - a, l.atomX, l.atomZ)});
+    b.push_back({l.atomX, l.atomZ + a, yawTowards(l.atomX, l.atomZ + a, l.atomX, l.atomZ)});
+
+    // Both sides of the cross walkway, between the planetarium and the cafe.
+    const float crossZ = kCrossWalkFz * l.halfD;
+    for (float x : {-0.30f * l.halfW, 0.225f * l.halfW}) {
+        b.push_back({x, crossZ + kCrossBenchDz, 180.0f});
+    }
+
+    // Museum forecourt and the plaza at the back of the main axis.
+    const float forecourtZ = l.museumZ + kMuseumHalfD + 3.5f;
+    const float backZ      = kBackPlazaFz * l.halfD;
+    b.push_back({-5.5f, forecourtZ,  90.0f});
+    b.push_back({ 5.5f, forecourtZ, -90.0f});
+    b.push_back({-6.5f, backZ,  90.0f});
+    b.push_back({ 6.5f, backZ, -90.0f});
+    return b;
+}
+
 // One tree instance: position as a fraction of the half-size, plus a scale.
 // The tree geometry is defined once (drawTree) and drawn once per entry.
 struct TreeSpec {
@@ -399,6 +521,13 @@ constexpr TreeSpec kTrees[] = {
     // Front left
     {-0.550f,  0.44f, 1.0f}, {-0.850f,  0.44f, 1.2f},
     {-0.800f,  0.74f, 1.1f}, {-0.550f,  0.92f, 0.9f},
+    // Added: fill the open lawns (checked against paths, plazas and buildings)
+    {-0.850f,  0.64f, 1.1f}, {-0.675f,  0.88f, 1.0f},
+    {-0.925f,  0.24f, 1.2f}, {-0.825f, -0.24f, 1.0f},
+    { 0.750f, -0.28f, 1.1f}, { 0.925f, -0.44f, 1.2f},
+    {-0.925f, -0.44f, 1.1f}, {-0.300f,  0.16f, 1.0f},
+    { 0.350f,  0.60f, 1.1f}, { 0.750f,  0.92f, 1.1f},
+    {-0.375f,  0.90f, 1.2f}, {-0.600f,  0.62f, 1.1f},
 };
 
 // ===========================================================================
@@ -443,7 +572,23 @@ void drawTree() {
     glPushMatrix();
     glTranslatef(0.0f, 2.8f, 0.0f);
     glScalef(1.0f, 1.3f, 1.0f);               // taller than wide
-    shapes::sphere(1.2f, 6, 5);
+    shapes::sphere(1.2f, 5, 3);
+    glPopMatrix();
+}
+
+// Park bench: origin on the ground, front of the seat towards +z. The back
+// rest leans away from the sitter (a rotation about x, not about y).
+void drawBench() {
+    glColor3f(0.30f, 0.32f, 0.36f);                       // steel side frames
+    for (int side = -1; side <= 1; side += 2) {
+        boxAt(side * kBenchHalfW * 0.9f, kBenchSeatH * 0.5f, 0.0f, 0.06f, kBenchSeatH, 0.46f);
+    }
+    glColor3f(0.58f, 0.40f, 0.24f);                       // timber
+    boxAt(0.0f, kBenchSeatH, 0.0f, 2.0f * kBenchHalfW, 0.06f, 0.50f);   // seat
+    glPushMatrix();
+    glTranslatef(0.0f, kBenchSeatH + 0.28f, -0.23f);
+    glRotatef(-10.0f, 1.0f, 0.0f, 0.0f);
+    shapes::box(2.0f * kBenchHalfW, 0.40f, 0.05f);        // back rest
     glPopMatrix();
 }
 
@@ -712,13 +857,13 @@ void drawOrbit(float azimuth, float electronAngle) {
     glRotatef(35.264f, 1.0f, 0.0f, 0.0f);     // tilt it
 
     glColor3f(0.78f, 0.81f, 0.85f);
-    shapes::torus(kOrbitRadius, 0.07f, 36, 5);
+    shapes::torus(kOrbitRadius, 0.07f, 28, 4);
 
     glPushMatrix();
     glRotatef(electronAngle, 0.0f, 1.0f, 0.0f);
     glTranslatef(kOrbitRadius, 0.0f, 0.0f);
     glColor3f(0.58f, 0.62f, 0.68f);
-    shapes::sphere(0.32f, 12, 8);
+    shapes::sphere(0.32f, 10, 6);
     glPopMatrix();
 
     glPopMatrix();
@@ -945,8 +1090,9 @@ void drawCaseSolid(int index) {
 // The glass front of a case (drawn in a separate, blended pass).
 void drawCaseGlass() {
     glColor4f(0.70f, 0.90f, 1.0f, 0.18f);
-    boxAt(0.0f, kCaseBaseH + 0.04f + (kCaseGlassH - 0.04f) * 0.5f, 0.02f,
-          kCaseW - 0.1f, kCaseGlassH - 0.04f, kCaseD - 0.08f);
+    // Kept 5-10 mm clear of the lip, the cap and the back panel (no z-fighting).
+    boxAt(0.0f, kCaseBaseH + 0.04f + (kCaseGlassH - 0.04f) * 0.5f, 0.025f,
+          kCaseW - 0.1f, kCaseGlassH - 0.05f, kCaseD - 0.09f);
 }
 
 // Round information table with a glowing rim, four tilted screens and a
@@ -1189,7 +1335,7 @@ void drawAmmonite() {
         glPushMatrix();
         glRotatef(theta, 0.0f, 0.0f, 1.0f);          // step round the spiral
         glTranslatef(r, 0.0f, 0.0f);
-        glScalef(tube, arc, tube * 1.1f);            // radial, tangent, depth
+        glScalef(tube, arc, tube * 1.1f + (i % 2) * 0.012f); // radial, tangent, depth
         shapes::box(1.0f, 1.0f, 1.0f);
         glPopMatrix();
     }
@@ -1409,7 +1555,7 @@ void drawCoconutPalm() {
         glPushMatrix();
         glRotatef(i * 120.0f, 0.0f, 1.0f, 0.0f);
         glTranslatef(0.18f, -0.14f, 0.0f);
-        shapes::sphere(0.15f, 6, 4);
+        shapes::sphere(0.15f, 5, 3);
         glPopMatrix();
     }
     glPopMatrix();
@@ -1443,10 +1589,8 @@ void drawFlytrap() {
             glRotatef(side * 38.0f, 0.0f, 0.0f, 1.0f);
             glColor3f(0.78f, 0.14f, 0.22f);
             boxAt(0.0f, 0.15f, 0.0f, 0.06f, 0.30f, 0.34f);
-            glColor3f(0.85f, 0.95f, 0.60f);
-            for (int t = -1; t <= 1; t += 2) {
-                boxAt(0.0f, 0.34f, t * 0.11f, 0.025f, 0.12f, 0.025f);
-            }
+            glColor3f(0.85f, 0.95f, 0.60f);                  // tooth row, one bar
+            boxAt(0.0f, 0.34f, 0.0f, 0.025f, 0.12f, 0.22f);
             glPopMatrix();
         }
         glPopMatrix();
@@ -1474,6 +1618,8 @@ void drawPitcherPlant() {
 }
 
 // One planter with its plants. Origin: floor centre of the bed.
+// Plants stand in rows (kFamilyStyles) and are kept inside the soil, so the
+// bed looks like a dense exhibit rather than a few scattered plants.
 void drawBed(const BedSpec& bed) {
     glColor3f(0.58f, 0.55f, 0.50f);                  // stone kerb
     boxAt(0.0f, kBedH * 0.5f, 0.0f, bed.w, kBedH, bed.d);
@@ -1483,37 +1629,46 @@ void drawBed(const BedSpec& bed) {
 
     const Rgb petals[] = {{0.92f, 0.20f, 0.30f}, {0.98f, 0.55f, 0.75f},
                           {0.62f, 0.35f, 0.90f}, {0.98f, 0.98f, 0.95f}};
-    const float spacing = (bed.plant == Plant::Flower)   ? 1.25f
-                        : (bed.plant == Plant::Tropical) ? 3.0f
-                        : (bed.plant == Plant::Cactus)   ? 1.8f : 2.2f;
-    const int count = std::max(2, static_cast<int>(bed.w / spacing));
-    const float step = bed.w / count;
+    const FamilyStyle& style = kFamilyStyles[static_cast<int>(bed.plant)];
+    const float usableW = bed.w - 2.0f * style.edgeX;
+    const float usableD = bed.d - 2.0f * kBedEdgeZ;
+    const float aisleDir = (bed.z < 0.0f) ? 1.0f : -1.0f;   // towards z = 0
 
-    for (int i = 0; i < count; ++i) {
-        glPushMatrix();
-        glTranslatef(-bed.w * 0.5f + (i + 0.5f) * step, kBedH,
-                     (i % 2 == 0 ? -0.2f : 0.2f) * bed.d);
-        glRotatef(i * 67.0f, 0.0f, 1.0f, 0.0f);
-        const float scale = 0.85f + 0.1f * (i % 3);
-        glScalef(scale, scale, scale);
-        switch (bed.plant) {
-        case Plant::Cactus:
-            if (i % 2 == 0) drawSaguaro(); else drawBarrelCactus();
-            break;
-        case Plant::Tropical:
-            if (i % 2 == 0) drawCoconutPalm(); else drawBananaTree();
-            break;
-        case Plant::Flower:
-            drawFlower(petals[i % 4]);
-            glTranslatef(0.0f, 0.0f, i % 2 == 0 ? 0.9f : -0.9f);   // second row
-            glRotatef(-i * 67.0f, 0.0f, 1.0f, 0.0f);
-            drawFlower(petals[(i + 2) % 4]);
-            break;
-        case Plant::Carnivorous:
-            if (i % 2 == 0) drawFlytrap(); else drawPitcherPlant();
-            break;
+    const int perRow = std::max(1, static_cast<int>(usableW / style.spacing) + 1);
+    const float step = (perRow > 1) ? usableW / (perRow - 1) : 0.0f;
+
+    int index = 0;
+    for (int row = 0; row < style.rows; ++row) {
+        const bool offsetRow = (row % 2 == 1) && perRow > 1;   // staggered rows
+        const int inRow = offsetRow ? perRow - 1 : perRow;
+        const float z = -usableD * 0.5f + (row + 0.5f) * usableD / style.rows
+                        + (style.rows == 1 ? aisleDir * style.aisleShift : 0.0f);
+        for (int k = 0; k < inRow; ++k, ++index) {
+            const float x = -usableW * 0.5f + (k + (offsetRow ? 0.5f : 0.0f)) * step;
+            glPushMatrix();
+            glTranslatef(x, kBedH, z);
+            // Cacti and palms keep their arms / lean along the bed; the rest turn freely.
+            const bool alongBed = (bed.plant == Plant::Cactus || bed.plant == Plant::Tropical);
+            glRotatef(alongBed ? 180.0f * (index % 2) + 17.0f * ((index % 3) - 1)
+                               : index * 67.0f, 0.0f, 1.0f, 0.0f);
+            const float scale = 0.85f + 0.1f * (index % 3);
+            glScalef(scale, scale, scale);
+            switch (bed.plant) {
+            case Plant::Cactus:
+                if (index % 2 == 0) drawSaguaro(); else drawBarrelCactus();
+                break;
+            case Plant::Tropical:
+                if (index % 2 == 0) drawCoconutPalm(); else drawBananaTree();
+                break;
+            case Plant::Flower:
+                drawFlower(petals[index % 4]);
+                break;
+            case Plant::Carnivorous:
+                if (index % 2 == 0) drawFlytrap(); else drawPitcherPlant();
+                break;
+            }
+            glPopMatrix();
         }
-        glPopMatrix();
     }
 }
 
@@ -1588,7 +1743,28 @@ void drawVaultGlass(float halfLength, float radius) {
     }
 }
 
-// A framed picture. Origin at its centre, faces +z. texture 0 = loading failed.
+// A textured rectangle centred on the origin, facing +z, at depth z.
+// texture 0 = loading failed: the fallback colour is drawn instead.
+void drawPictureQuad(GLuint texture, float w, float h, float z, const Rgb& fallback) {
+    if (texture != 0) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glColor3f(1.0f, 1.0f, 1.0f);
+    } else {
+        glColor3f(fallback.r, fallback.g, fallback.b);
+    }
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glBegin(GL_QUADS);
+    glTexCoord2f(0.0f, 0.0f); glVertex3f(-w * 0.5f, -h * 0.5f, z);
+    glTexCoord2f(1.0f, 0.0f); glVertex3f( w * 0.5f, -h * 0.5f, z);
+    glTexCoord2f(1.0f, 1.0f); glVertex3f( w * 0.5f,  h * 0.5f, z);
+    glTexCoord2f(0.0f, 1.0f); glVertex3f(-w * 0.5f,  h * 0.5f, z);
+    glEnd();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_TEXTURE_2D);
+}
+
+// A framed picture. Origin at its centre, faces +z.
 void drawPainting(GLuint texture, float w, float h) {
     const float f = 0.14f;                           // frame width
     glColor3f(0.55f, 0.40f, 0.14f);
@@ -1596,22 +1772,25 @@ void drawPainting(GLuint texture, float w, float h) {
         boxAt(0.0f, side * (h + f) * 0.5f, 0.0f, w + 2.0f * f, f, 0.12f);
         boxAt(side * (w + f) * 0.5f, 0.0f, 0.0f, f, h, 0.12f);
     }
-    if (texture != 0) {
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glColor3f(1.0f, 1.0f, 1.0f);
-    } else {
-        glColor3f(0.45f, 0.45f, 0.50f);
+    drawPictureQuad(texture, w, h, 0.02f, {0.45f, 0.45f, 0.50f});
+}
+
+// Picture sign on two legs. Origin on the floor, centre of the sign, faces +z.
+// The board hangs from its bottom edge at legH and leans back by tiltDeg
+// (a rotation about x), so low labels can be read from above.
+void drawImageSign(GLuint texture, float w, float h, float legH, float tiltDeg) {
+    glColor3f(0.30f, 0.28f, 0.26f);
+    for (int side = -1; side <= 1; side += 2) {
+        boxAt(side * (w * 0.5f - 0.08f), legH * 0.5f, 0.0f, 0.05f, legH, 0.05f);
     }
-    glNormal3f(0.0f, 0.0f, 1.0f);
-    glBegin(GL_QUADS);
-    glTexCoord2f(0.0f, 0.0f); glVertex3f(-w * 0.5f, -h * 0.5f, 0.02f);
-    glTexCoord2f(1.0f, 0.0f); glVertex3f( w * 0.5f, -h * 0.5f, 0.02f);
-    glTexCoord2f(1.0f, 1.0f); glVertex3f( w * 0.5f,  h * 0.5f, 0.02f);
-    glTexCoord2f(0.0f, 1.0f); glVertex3f(-w * 0.5f,  h * 0.5f, 0.02f);
-    glEnd();
-    glBindTexture(GL_TEXTURE_2D, 0);
-    glDisable(GL_TEXTURE_2D);
+    glPushMatrix();
+    glTranslatef(0.0f, legH, 0.0f);
+    glRotatef(-tiltDeg, 1.0f, 0.0f, 0.0f);
+    glColor3f(0.22f, 0.22f, 0.25f);
+    boxAt(0.0f, h * 0.5f, 0.0f, w + 0.10f, h + 0.10f, 0.06f);        // backing / frame
+    glTranslatef(0.0f, h * 0.5f, 0.0f);
+    drawPictureQuad(texture, w, h, 0.035f, {0.80f, 0.82f, 0.78f});   // placeholder panel
+    glPopMatrix();
 }
 
 }  // namespace
@@ -1632,6 +1811,14 @@ public:
             paintings_[i] = ctx.loadTexture(kPaintings[i].file, art);
         }
 
+        // Pictures for the botanical signs (same folder, same loader). A missing
+        // file gives texture 0 and the sign shows a plain placeholder panel.
+        for (int i = 0; i < kSignImageCount; ++i) {
+            signTextures_[i] = ctx.loadTexture(kSignImages[i], art);
+        }
+
+        benches_ = makeBenches(layout_);
+
         // Everything that never moves goes into a display list, built once.
         scenery_ = glGenLists(1);
         glNewList(scenery_, GL_COMPILE);
@@ -1641,6 +1828,7 @@ public:
         // What the visitor cannot walk through.
         addAtomCollider(ctx);
         addTreeColliders(ctx);
+        addBenchColliders(ctx);
         addPlanetariumColliders(ctx);
         addCafeColliders(ctx);
         addMuseumColliders(ctx);
@@ -1670,6 +1858,7 @@ private:
 
         drawGround();
         drawTrees();
+        drawBenches();
         drawAtomLandmark();
         drawPlanetarium();
         drawCafe();
@@ -1716,6 +1905,17 @@ private:
             glTranslatef(t.fx * layout_.halfW, 0.0f, t.fz * layout_.halfD);
             glScalef(t.scale, t.scale, t.scale);
             drawTree();
+            glPopMatrix();
+        }
+    }
+
+    // One bench geometry, many placements (data from makeBenches).
+    void drawBenches() const {
+        for (const BenchSpec& b : benches_) {
+            glPushMatrix();
+            glTranslatef(b.x, 0.0f, b.z);
+            glRotatef(b.yawDeg, 0.0f, 1.0f, 0.0f);
+            drawBench();
             glPopMatrix();
         }
     }
@@ -2142,10 +2342,13 @@ private:
     // Upper floor slab with an opening for the stair, and the stair landing.
     void drawUpperFloor() const {
         const float yMid = kMuseumCeil1 + kMuseumSlab2T * 0.5f;
-        const float x0 = -kMuseumHalfL;
-        const float x1 =  kMuseumHalfL;
-        const float z0 = -kMuseumHalfD;
-        const float z1 =  kMuseumHalfD;
+        // The slab edges stop inside the walls: flush with the outer faces
+        // they would z-fight with them all round the building.
+        const float inset = 0.05f;
+        const float x0 = -kMuseumHalfL + inset;
+        const float x1 =  kMuseumHalfL - inset;
+        const float z0 = -kMuseumHalfD + inset;
+        const float z1 =  kMuseumHalfD - inset;
         const float hx0 = kStairX - kStairHoleHalf;     // hole edges
         const float hx1 = kStairX + kStairHoleHalf;
         const float hz  = kStairHoleHalf;
@@ -2176,6 +2379,7 @@ private:
         }
 
         drawFountain();
+        drawBotanicalSigns();
 
         glColor3f(0.25f, 0.27f, 0.32f);                 // stair guard rail
         for (const RailSpec& r : kRails) {
@@ -2190,6 +2394,28 @@ private:
 
         drawGlassHouseFrame();
         glPopMatrix();
+    }
+
+    // Picture signs on the upper floor (frame: floor of the botanical hall).
+    // A low label beside every bed, and upright panels in the open floor space.
+    void drawBotanicalSigns() const {
+        for (const BedSpec& bed : kBeds) {
+            if (!hasBedSign(bed)) continue;
+            const SignPose p = bedSignPose(bed);
+            glPushMatrix();
+            glTranslatef(p.x, 0.0f, p.z);
+            glRotatef(p.yawDeg, 0.0f, 1.0f, 0.0f);
+            drawImageSign(signTextures_[static_cast<int>(bed.plant)],
+                          kBedSignW, kBedSignH, kBedSignLegH, kBedSignTiltDeg);
+            glPopMatrix();
+        }
+        for (const InfoSignSpec& s : kInfoSigns) {
+            glPushMatrix();
+            glTranslatef(s.x, 0.0f, s.z);
+            glRotatef(s.yawDeg, 0.0f, 1.0f, 0.0f);
+            drawImageSign(signTextures_[s.image], kInfoSignW, kInfoSignH, kInfoSignLegH, 0.0f);
+            glPopMatrix();
+        }
     }
 
     // White steel: posts, sill and eave beams, curved ribs and purlins.
@@ -2356,6 +2582,15 @@ private:
             const float x = t.fx * layout_.halfW;
             const float z = t.fz * layout_.halfD;
             ctx.addCollider({x - 0.3f, 0.0f, z - 0.3f}, {x + 0.3f, 3.0f, z + 0.3f});
+        }
+    }
+
+    void addBenchColliders(Context& ctx) const {
+        for (const BenchSpec& b : benches_) {
+            const float a = b.yawDeg * kDegToRad;
+            const float ex = std::fabs(std::cos(a)) * kBenchHalfW + std::fabs(std::sin(a)) * kBenchHalfD;
+            const float ez = std::fabs(std::sin(a)) * kBenchHalfW + std::fabs(std::cos(a)) * kBenchHalfD;
+            ctx.addCollider({b.x - ex, 0.0f, b.z - ez}, {b.x + ex, kBenchHeight, b.z + ez});
         }
     }
 
@@ -2538,6 +2773,17 @@ private:
         for (const BedSpec& b : kBeds) {
             addMuseumBox(ctx, b.x, b.z, b.w * 0.5f, b.d * 0.5f, 0.0f, y + 1.2f, y);
         }
+        // Picture signs: bed labels and free-standing panels.
+        for (const BedSpec& b : kBeds) {
+            if (!hasBedSign(b)) continue;
+            const SignPose p = bedSignPose(b);
+            addMuseumBox(ctx, p.x, p.z, kBedSignW * 0.5f, 0.2f, p.yawDeg,
+                         y + kBedSignLegH + kBedSignH * 0.8f, y);
+        }
+        for (const InfoSignSpec& s : kInfoSigns) {
+            addMuseumBox(ctx, s.x, s.z, kInfoSignW * 0.5f, 0.15f, s.yawDeg,
+                         y + kInfoSignLegH + kInfoSignH, y);
+        }
         // Two crossed boxes follow the round basin.
         addMuseumBox(ctx, 0.0f, 0.0f, kFountainR, kFountainR * 0.6f, 0.0f, y + 1.2f, y);
         addMuseumBox(ctx, 0.0f, 0.0f, kFountainR * 0.6f, kFountainR, 0.0f, y + 1.2f, y);
@@ -2546,6 +2792,8 @@ private:
     Layout layout_;
     GLuint scenery_ = 0;
     GLuint paintings_[kPaintingCount] = {};
+    GLuint signTextures_[kSignImageCount] = {};
+    std::vector<BenchSpec> benches_;
 };
 
 }  // namespace team02

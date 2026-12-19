@@ -38,6 +38,7 @@ public:
         interior_ = makeStadiumInterior(layout_);
         bowl_ = makeSeatingBowl(layout_, ctx);
         grounds_ = makeGrounds(layout_, ctx);
+        facilities_ = makeFacilities(layout_, ctx);
         floodlight_ = {0.0f, layout_.roofHeight - 3.0f, layout_.innerSize.y * 0.45f};
 
         groundsList_.compile([&] { drawGrounds(); });
@@ -73,7 +74,7 @@ public:
 private:
     void drawGrounds() const {
         drawLandscape(layout_, grounds_);
-        drawFacilities(layout_);
+        drawFacilities(layout_, facilities_);
     }
 
     StadiumLayout layout_{};
@@ -83,6 +84,7 @@ private:
     StadiumInterior interior_;
     SeatingBowl bowl_;
     StadiumGrounds grounds_;
+    StadiumFacilities facilities_{};
     glm::vec3 floodlight_{};
     DisplayList groundsList_;
     ArchitectureLists facadeLists_;

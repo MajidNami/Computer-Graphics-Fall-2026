@@ -16,9 +16,10 @@ Plot origin is at ground center. +Y is up, +Z faces the street. The SDK reports 
 | Upper tier | First row radii (52.25, 34.25) | Three rows at 0.82 radial spacing. Seat surface y = 4.00, 4.44, 4.88. Treads y = 3.58, 4.02, 4.46 |
 | Spectator portals | Four cardinal points of the outer ellipse | 4.8 m nominal opening width. Main +Z portal 4 m high, others 3.5 m. Interior aisles 4 m wide. Stair runs occupy one side |
 | Player tunnel | Stadium z = -18, plot z = -23 | 3 m wide, 3.2 m high shell opening. Reserved stadium x = 36 to about 49.32. Exterior route continues to plot x = 47 |
-| Player facilities | Plot (59, -23) | 24 × 18. Public +Z approach and west-side player approach |
-| Ticket office | Plot (59, 3) | 22 × 12. Public +Z approach |
-| Fan shop | Plot (59, 25) | 24 × 16. Public +Z approach |
+| Parking lot | Plot (59, -23) | 24 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
+| Ticket office | Plot (9, 46), beside the gate | 3.4 × 5.2. Windows face the gate path along −X |
+| شهر فرش billboard | Plot (−9.4, 46.5), beside the gate | 5.6 m wide frame. The supplied 893 × 531 artwork faces the street along +Z. Two steel posts carry the panel above eye level. |
+| Fan shop | Plot (59, 28) | 16 × 10. The +Z storefront has two merchandise displays and a 2.6 m entry between them |
 | Football monument | Plot (15, 40) | 5 × 5 reservation beside the gate approach |
 
 The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at its corners. The 70 × 36 m pitch fits the goal and sideline reservations above. Actual goals, nets, technical areas, tunnel finishing, and door colliders must be checked when Mahan integrates his geometry. The eastern 4 m spine joins the entrance plaza and all public approaches. The shell portal and clear bowl opening are available for the player route.
@@ -35,8 +36,8 @@ Four aisle cuts and the player tunnel define the usable ellipse spans for both t
 | Amirabbas | Grounds and monument | 8,000 | 7,836 |
 | Mahan | Pitch, goals and equipment, including scoreboard | 6,000 | 3,796 |
 | Mahan | Spectators and flags | 10,000 | Pending |
-| Mahan | Player facilities and tunnel | 8,000 | Placeholder |
-| Mahan | Ticket office and fan shop | 7,000 | Placeholder |
+| Mahan | Parking lot and tunnel | — | Parking striped, tunnel finishing pending |
+| Mahan | Ticket office and fan shop | 7,000 | Both modeled |
 
 The seating revision baseline was **89,414** checker-counted vertices and 379 of 400 colliders. The compact seat submits eight vertices per instance, which CityLab counts as 14 after triangulating the strip. The optional beveled mesh and white-band color pattern are configured in Seating.h. Detailed seats are capped by the remaining bowl budget.
 
@@ -54,9 +55,12 @@ The interior decor revision brings the scene to **97,676** checker-counted verti
 - [x] M1 pitch. Striped grass, touchlines and goal lines, center line/circle/spot, penalty and goal areas, penalty spots and arcs, corner arcs, and two mirrored goals with fixed grid nets. The goal post center spacing is 5.8 m and rear depth is 2.4 m. Check and lint passed at 48,850 scene vertices. Inspected the close-up goal and overview.
 - [x] Night lighting. Red and white facade cushions gain emission as CityLab daylight fades. One roof-mounted spotlight (GL_LIGHT1) illuminates the pitch and goals only. Day and night captures inspected. Official check and lint passed at 48,958 vertices, with zero extra lights by day and one at night.
 - [x] Scoreboard and banner lighting. The static display reads BAYERN 8-2 BARCELONA with a full-time match clock at 90:00. Each banner has three wall-mounted fixtures. GL_LIGHT2 and GL_LIGHT3 are scoped to the banner draw, and GL_LIGHT1 still illuminates the pitch. Night captures inspected. Check and lint passed at 51,100 vertices.
+- [x] Gate frontage. The ticket booth and street-facing شهر فرش billboard frame the 10 m entrance. The final frontage check passed at 88,742 vertices with 334 colliders, two textures, and zero warnings. The [street view](report/gate.png) and [billboard close-up](report/billboard.png) show the placement.
+- [x] Fan shop and parking. The shop adds three jersey displays, a scarf, caps, a ball and a sales counter. The parking lot uses the former player facilities footprint. The updated check passed at 90,545 vertices with 340 colliders, three textures, and zero warnings. [Fan shop](report/fan-shop.png) · [Parking lot](report/parking.png)
 - [ ] M1 equipment. Dugouts and flags.
 - [ ] M2. Spectator selection, seated models and static banners.
-- [ ] M3. Player facilities, dressing rooms, finished tunnel and locker-door pivot.
-- [ ] M4. Ticket office and fan shop with accessible frontages and eight or more components each.
+- [x] M3 parking. Two rows of six marked stalls replace the player facilities site.
+- [ ] M3 tunnel. Finish the stadium tunnel.
+- [x] M4. Ticket office and fan shop with accessible frontages and eight or more components each.
 - [ ] Verify complete plot coverage, all four structures, goal and tunnel geometry, final access and collider count, root-transform demonstration, and final visual/rubric evidence after integration.
 - [ ] Complete the README report and images, including student IDs, matrix and vertex experiments, contributions and AI use. Pack and submit after final verification.
