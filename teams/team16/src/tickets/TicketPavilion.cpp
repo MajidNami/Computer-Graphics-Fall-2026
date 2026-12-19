@@ -2,6 +2,7 @@
 
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
+#include "passengers/Passenger.h"
 
 namespace team16 {
 namespace {
@@ -56,12 +57,12 @@ void TicketPavilion::draw() const {
     palette::apply(palette::ochre);
     boxAt(0.0f, 1.46f, -1.42f, 4.0f, 2.5f, 0.16f);
     for (float side : {-1.0f, 1.0f}) {
-        boxAt(side * 1.93f, 0.79f, 0.0f, 0.14f, 1.16f, 2.85f);
+        boxAt(side * 1.93f, 0.69f, 0.0f, 0.14f, 0.96f, 2.85f);
     }
     palette::apply(palette::wood);
-    boxAt(0.0f, 0.79f, 1.40f, 3.9f, 1.16f, 0.16f);
+    boxAt(0.0f, 0.69f, 1.40f, 3.9f, 0.96f, 0.16f);
     palette::apply(palette::charcoal);
-    boxAt(0.0f, 1.41f, 1.48f, 4.05f, 0.12f, 0.42f);
+    boxAt(0.0f, 1.22f, 1.48f, 4.05f, 0.12f, 0.42f);
 
     palette::apply(palette::charcoal);
     for (float x : {-1.93f, 1.93f}) {
@@ -74,6 +75,7 @@ void TicketPavilion::draw() const {
     boxAt(0.0f, 2.85f, 0.0f, 4.65f, 0.23f, 3.65f);
     palette::apply(palette::darkGreen);
     boxAt(0.0f, 3.01f, 0.0f, 4.15f, 0.12f, 3.15f);
+    Passenger::drawStanding(0.0f, 0.23f, -0.35f);
     drawSign();
 
     glPopMatrix();

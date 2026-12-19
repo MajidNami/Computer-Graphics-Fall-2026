@@ -27,6 +27,12 @@ private:
     bool passengerLeftStop_ = false;
     bool passengerBoarding_ = false;
     bool passengerExiting_ = false;
+
+    struct Position { float x, y, z; };
+    Position position() const;
+    float gaitPhase_ = 0.0f;
+    float gaitStrength_ = 0.0f;
+    float yawDegrees_ = 0.0f;
 };
 
 } // namespace team16

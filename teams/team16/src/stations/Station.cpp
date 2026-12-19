@@ -5,7 +5,7 @@
 #include "cable_car/Terminal.h"
 
 constexpr float STATION_BASE_HEIGHT = 7.0f;
-constexpr float ELEVATOR_CABIN_HEIGHT = 2.0f;
+constexpr float ELEVATOR_CABIN_HEIGHT = 2.5f;
 constexpr float ELEVATOR_SHAFT_CLEARANCE = 0.5f;
 
 constexpr float FRAME_R = 0.203922f;
@@ -598,11 +598,12 @@ void Station::drawEntranceElevator(float carFloorY,
     glTranslatef(x_ + elevatorX, 0.0f, z_ + elevatorZ);
     glColor3f(METAL_R, METAL_G, METAL_B);
     drawBox(0.0f, carFloorY + 0.06f, 0.0f, 2.15f, 0.12f, 2.15f);
-    drawBox(0.0f, carFloorY + 1.94f, 0.0f, 1.9f, 0.12f, 1.9f);
+    drawBox(0.0f, carFloorY + ELEVATOR_CABIN_HEIGHT - 0.06f, 0.0f, 1.9f, 0.12f, 1.9f);
     glColor3f(FRAME_R, FRAME_G, FRAME_B);
     for (float dx : {-1.0f, 1.0f}) {
         for (float dz : {-1.0f, 1.0f}) {
-            drawBox(dx, carFloorY + 1.0f, dz, 0.09f, 1.88f, 0.09f);
+            drawBox(dx, carFloorY + ELEVATOR_CABIN_HEIGHT / 2.0f, dz,
+                    0.09f, ELEVATOR_CABIN_HEIGHT - 0.24f, 0.09f);
         }
     }
     drawLeaves(halfDepth, carFloorY + 1.1f, groundCabinDoor);

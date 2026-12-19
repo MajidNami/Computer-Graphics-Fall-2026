@@ -3,6 +3,7 @@
 
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
+#include "passengers/Passenger.h"
 
 namespace team16 {
 
@@ -168,12 +169,8 @@ void Cabin::draw() const {
     glDisable(GL_BLEND);
 
     if (occupied_) {
-        glColor3f(0.18f, 0.25f, 0.48f);
-        // The floor is at local Y = -0.74, the top of the lower body.
         constexpr float floorY = -1.02f + 0.56f / 2.0f;
-        drawBox(0.0f, floorY + 0.42f, 0.0f, 0.36f, 0.84f, 0.26f);
-        glColor3f(0.82f, 0.61f, 0.43f);
-        drawBox(0.0f, floorY + 1.0f, 0.0f, 0.30f, 0.30f, 0.30f);
+        Passenger::drawStanding(0.0f, floorY, 0.0f);
     }
 
     // =============================================

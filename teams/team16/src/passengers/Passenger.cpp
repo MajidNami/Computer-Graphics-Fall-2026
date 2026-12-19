@@ -19,21 +19,61 @@ const float ENTRY_WALK_DISTANCE = TICKET_APPROACH_DISTANCE + TICKET_TO_ELEVATOR_
 
 const float stageDurations[] = {
             ENTRY_WALK_DISTANCE / PASSENGER_WALK_SPEED + TICKET_STOP_SECONDS, 0.8f, 0.8f, 1.0f, 0.8f, 0.8f, 4.0f,
-            0.8f, 0.8f, 1.2f, 0.8f, 0.8f, 1.5f, 6.3f,
+            0.8f, 0.8f, 2.05f / PASSENGER_WALK_SPEED, 0.8f, 0.8f,
+            1.5f, 4.6f / PASSENGER_WALK_SPEED,
             0.0f, 0.0f, 6.2f, 0.8f, 0.8f, 1.0f, 0.8f,
             0.8f, 4.0f, 0.8f, 0.8f, 1.2f, 0.8f, 0.8f,
             11.0f};
 
-void drawPassenger(float x, float y, float z) {
+constexpr float PI = 3.14159265f;
+constexpr float STRIDE_METERS = 1.15f;
+constexpr float MAX_LEG_SWING = 24.0f;
+constexpr float MAX_ARM_SWING = 30.0f;
+
+void bodyBox(float x, float y, float z, float w, float h, float d) {
     glPushMatrix();
-    glTranslatef(x, y + 0.42f, z);
-    glColor3f(0.18f, 0.25f, 0.48f);
-    shapes::box(0.36f, 0.84f, 0.26f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.58f, 0.0f);
-    glColor3f(0.82f, 0.61f, 0.43f);
-    shapes::box(0.30f, 0.30f, 0.30f);
+    glTranslatef(x, y, z);
+    shapes::box(w, h, d);
     glPopMatrix();
+}
+
+void drawPassenger(float x, float y, float z, float phase = 0.0f,
+                   float strength = 0.0f, float yaw = 0.0f) {
+    glPushMatrix();
+    glTranslatef(x, y + 0.02f, z);
+    glRotatef(yaw, 0.0f, 1.0f, 0.0f);
+    constexpr float PERSON_SCALE = 1.70f / 1.15f;
+    glScalef(PERSON_SCALE, PERSON_SCALE, PERSON_SCALE);
+
+    const float swing = std::sin(phase) * strength;
+    for (float side : {-1.0f, 1.0f}) {
+        const float legAngle = side * swing * MAX_LEG_SWING;
+        glPushMatrix();
+        glTranslatef(side * 0.09f, 0.49f, 0.0f);
+        glRotatef(legAngle, 1.0f, 0.0f, 0.0f);
+        glColor3f(0.16f, 0.20f, 0.31f);
+        bodyBox(0.0f, -0.205f, 0.0f, 0.14f, 0.41f, 0.18f);
+        glTranslatef(0.0f, -0.41f, 0.0f);
+        glRotatef(-legAngle, 1.0f, 0.0f, 0.0f);
+        glColor3f(0.12f, 0.13f, 0.16f);
+        bodyBox(0.0f, -0.035f, 0.035f, 0.15f, 0.09f, 0.25f);
+        glPopMatrix();
+    }
+
+    glColor3f(0.18f, 0.25f, 0.48f);
+    bodyBox(0.0f, 0.695f, 0.0f, 0.36f, 0.43f, 0.22f);
+    for (float side : {-1.0f, 1.0f}) {
+        glPushMatrix();
+        glTranslatef(side * 0.23f, 0.87f, 0.0f);
+        glRotatef(-side * swing * MAX_ARM_SWING, 1.0f, 0.0f, 0.0f);
+        glColor3f(0.18f, 0.25f, 0.48f);
+        bodyBox(0.0f, -0.16f, 0.0f, 0.12f, 0.32f, 0.15f);
+        glColor3f(0.82f, 0.61f, 0.43f);
+        bodyBox(0.0f, -0.355f, 0.0f, 0.11f, 0.10f, 0.13f);
+        glPopMatrix();
+    }
+    glColor3f(0.82f, 0.61f, 0.43f);
+    bodyBox(0.0f, 1.035f, 0.0f, 0.26f, 0.23f, 0.26f);
     glPopMatrix();
 }
 
@@ -61,6 +101,8 @@ bool Passenger::onCableCar() const {
 
 void Passenger::update(float dt, int availableCabin,
                        bool selectedAtStop, bool selectedDoorsOpen) {
+    const Position previous = position();
+    const bool previouslyOnCable = onCableCar();
     if (passengerStage_ == 14) {
         if (availableCabin >= 0) {
             passengerCabin_ = availableCabin;
@@ -100,6 +142,24 @@ void Passenger::update(float dt, int availableCabin,
         passengerStageTime_ += dt;
         if (passengerStageTime_ >= 2.0f) reset();
     }
+
+    const Position current = position();
+    const float dx = current.x - previous.x;
+    const float dz = current.z - previous.z;
+    const float distance = std::sqrt(dx * dx + dz * dz);
+    const float step = std::max(dt, 0.0f);
+    // Ignore transitions between the animated passenger and the cable car.
+    const bool walking = !previouslyOnCable && !onCableCar()
+        && distance > 0.0001f && distance < 4.0f * step + 0.05f;
+    if (walking) {
+        gaitPhase_ = std::fmod(gaitPhase_ + distance * 2.0f * PI / STRIDE_METERS,
+                              2.0f * PI);
+        const float targetYaw = std::atan2(dx, dz) * 180.0f / PI;
+        const float turn = std::remainder(targetYaw - yawDegrees_, 360.0f);
+        yawDegrees_ += std::clamp(turn, -540.0f * step, 540.0f * step);
+    }
+    const float blend = std::min(1.0f, step * 6.0f);
+    gaitStrength_ += ((walking ? 1.0f : 0.0f) - gaitStrength_) * blend;
 }
 
 Passenger::ElevatorState Passenger::elevatorState() const {
@@ -173,8 +233,7 @@ Passenger::ElevatorState Passenger::elevatorState() const {
             platformStructureDoor, platformCabinDoor};
 }
 
-void Passenger::draw() const {
-    if (onCableCar()) return;
+Passenger::Position Passenger::position() const {
     const float stageDuration = passengerStage_ < 29
         ? std::max(stageDurations[passengerStage_], 0.001f) : 1.0f;
     const float stageProgress = std::clamp(
@@ -216,20 +275,19 @@ void Passenger::draw() const {
         passengerY = carFloorY + 0.12f;
     } else if (passengerStage_ == 9) {
         passengerY = 7.5f;
-        passengerZ = 32.5f - 2.05f * eased;
-    } else if (passengerStage_ == 10 || passengerStage_ == 11
-               || passengerStage_ == 12) {
+        passengerZ = 32.5f - 2.05f * stageProgress;
+    } else if (passengerStage_ >= 10 && passengerStage_ <= 12) {
+        // Keep walking along the bridge while the elevator doors close.
+        const float elapsed = passengerStageTime_
+            + (passengerStage_ == 10 ? 0.0f : passengerStage_ == 11 ? 0.8f : 1.6f);
+        const float distance = std::min(PASSENGER_WALK_SPEED * elapsed, 4.65f);
         passengerY = 7.5f;
-        passengerZ = 30.45f;
+        passengerZ = 30.45f - std::min(distance, 4.25f);
+        passengerX = -7.2f + std::max(distance - 4.25f, 0.0f);
     } else if (passengerStage_ == 13) {
-        const float distance = PASSENGER_WALK_SPEED * passengerStageTime_;
         passengerY = 7.5f;
-        if (distance < 4.25f) {
-            passengerZ = 30.45f - distance;
-        } else {
-            passengerX = -7.2f + std::min(distance - 4.25f, 5.0f);
-            passengerZ = 26.2f;
-        }
+        passengerX = -6.8f + std::min(PASSENGER_WALK_SPEED * passengerStageTime_, 4.6f);
+        passengerZ = 26.2f;
     } else if (passengerStage_ == 14) {
         passengerY = 7.5f;
         passengerX = -2.2f;
@@ -302,9 +360,15 @@ void Passenger::draw() const {
         passengerX = 0.0f;
         passengerZ = 43.0f;
     }
-    drawPassenger(passengerX, passengerY, passengerZ);
+    return {passengerX, passengerY, passengerZ};
+}
 
-
+void Passenger::draw() const {
+    if (onCableCar()) return;
+    const Position p = position();
+    glPushAttrib(GL_CURRENT_BIT);
+    drawPassenger(p.x, p.y, p.z, gaitPhase_, gaitStrength_, yawDegrees_);
+    glPopAttrib();
 }
 
 } // namespace team16
