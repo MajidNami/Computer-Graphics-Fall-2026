@@ -23,4 +23,10 @@ void drawLeaf(float length, float width);
 // HAND-MADE SHAPE 6: half-cylinder vault along x, with half-disc end walls.
 void drawVaultGlass(float halfLength, float radius);
 
+// HAND-MADE SHAPE 7: butterfly wing, a flat convex outline (7 points) drawn as a
+// triangle fan on both sides, with a smaller spot on top. The wing lies in the
+// xz-plane, the hinge at the origin, the tip towards +z * side (side = +1 right,
+// -1 left), the head of the butterfly towards +x. `length` is hinge to tip (m).
+void drawButterflyWing(float length, float side, const Rgb& wing, const Rgb& spot);
+
 }  // namespace team02

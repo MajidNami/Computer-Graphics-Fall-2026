@@ -213,7 +213,7 @@ void drawBed(const BedSpec& bed) {
     }
 }
 
-// Round fountain: basin, two bowls and arcs of water.
+// Round fountain: basin, bowl and nozzle. The spray is FountainWater (particles).
 void drawFountain() {
     glColor3f(0.78f, 0.76f, 0.72f);
     shapes::cylinder(kFountainR, 0.45f, 24, false);
@@ -237,24 +237,7 @@ void drawFountain() {
     shapes::sphere(0.14f, 8, 5);
     glPopMatrix();
 
-    glDisable(GL_LIGHTING);                                    // water jets
-    glColor3f(0.65f, 0.88f, 1.0f);
-    glLineWidth(2.0f);
-    for (int j = 0; j < 12; ++j) {
-        const float a = j * 30.0f * kDegToRad;
-        glBegin(GL_LINES);
-        for (int k = 0; k < 8; ++k) {
-            for (int e = 0; e < 2; ++e) {
-                const float t = (k + e * 0.8f) / 8.0f;
-                const float r = 0.1f + 1.6f * t;
-                const float y = 1.6f + 2.2f * t - 3.3f * t * t;
-                glVertex3f(r * std::cos(a), y, r * std::sin(a));
-            }
-        }
-        glEnd();
-    }
-    glLineWidth(1.0f);
-    glEnable(GL_LIGHTING);
+    // The water jets are particles now: see Fountain.cpp (nozzle at kFountainNozzleY).
 }
 
 // Picture sign on two legs. Origin on the floor, centre of the sign, faces +z.

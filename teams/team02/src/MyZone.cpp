@@ -26,20 +26,28 @@
 //   Fossils.*       fossil hall
 //   Botanical.*     botanical hall on the upper floor
 //   Doors.*         door leaves and the proximity doors
+//   ParticleSystem.*  emitter, particle pool and Euler integrator
+//   Fountain.*      the botanical fountain's water (particles, upper floor)
+//   Sprinklers.*    rotary lawn sprinklers (particles, front lawns)
+//   Bezier.*        cubic Bezier segments and closed C1 loops
+//   Butterflies.*   five butterflies flying on Bezier loops (key b shows the paths)
 //   MyZone.cpp      this file: owns the state and calls the modules
 
 #include <citylab/CityLab.h>
 
 #include "Atom.h"
 #include "Botanical.h"
+#include "Butterflies.h"
 #include "Cafe.h"
 #include "Config.h"
 #include "Doors.h"
+#include "Fountain.h"
 #include "Grounds.h"
 #include "Layout.h"
 #include "Museum.h"
 #include "Planetarium.h"
 #include "Quadcopter.h"
+#include "Sprinklers.h"
 
 namespace team02 {
 
@@ -66,6 +74,9 @@ public:
 
         benches_ = makeBenches(layout_);
         drone_.init(layout_);
+        fountain_.init();
+        butterflies_.init(ctx);
+        sprinklers_.init(layout_);
         planDoor_.place(layout_.planX, kFloorY, kRowZ + kWallRadius);
         museumDoor_.place(layout_.museumX, kMuseumBase, layout_.museumZ + kSlideZ);
 
@@ -86,6 +97,7 @@ public:
         addMuseumColliders(ctx, layout_);
         addStairColliders(ctx, layout_);
         addBotanicalColliders(ctx, layout_);
+        addSprinklerColliders(ctx, sprinklers_);
 
         ctx.log("hello from " + ctx.teamId() + " on plot " + ctx.plot().id);
     }
@@ -96,6 +108,9 @@ public:
         drone_.update(frame.dt);
         planDoor_.update(frame.dt, frame.cameraPosition);
         museumDoor_.update(frame.dt, frame.cameraPosition);
+        fountain_.update(frame.dt);
+        butterflies_.update(frame.dt);
+        sprinklers_.update(frame.dt);
     }
 
     void reset() override {
@@ -104,20 +119,38 @@ public:
         drone_.reset();
         planDoor_.reset();
         museumDoor_.reset();
+        fountain_.reset();
+        butterflies_.reset();
+        sprinklers_.reset();
     }
 
-    void onKey(int key) override { drone_.press(key); }
+    void onKey(int key) override {
+        drone_.press(key);
+        butterflies_.press(key);
+    }
 
     void draw(const Context&) const override {
         glCallList(scenery_);
         drawCafeAnimations(layout_, animTime_);
         electrons_.draw(layout_.atomX, layout_.atomZ);
         drone_.draw();
+        sprinklers_.draw();
+        drawUpperFloorLife();
         drawPlanetariumDoors(layout_, planDoor_);
         drawMuseumDoors(layout_, museumDoor_);   // glass, so drawn last
     }
 
 private:
+    // Fountain water and butterflies live in the upper-floor frame of the museum:
+    // move the museum and they follow.
+    void drawUpperFloorLife() const {
+        glPushMatrix();
+        glTranslatef(layout_.museumX, kMuseumFloor2, layout_.museumZ);
+        fountain_.draw();
+        butterflies_.draw();
+        glPopMatrix();
+    }
+
     // Everything that never moves; recorded once into a display list.
     void drawScenery() const {
         // Some boxes are scaled non-uniformly; keep normals unit length.
@@ -131,6 +164,7 @@ private:
         drawPlanetarium(layout_);
         drawCafe(layout_, paintings_);
         drawMuseum(layout_, signTextures_);
+        sprinklers_.drawStatic();
     }
 
     Layout layout_;
@@ -143,6 +177,9 @@ private:
     DoorMotion planDoor_;
     DoorMotion museumDoor_;
     Quadcopter drone_;
+    FountainWater fountain_;
+    Butterflies butterflies_;
+    Sprinklers sprinklers_;
 };
 
 }  // namespace team02

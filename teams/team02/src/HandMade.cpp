@@ -233,4 +233,53 @@ void drawVaultGlass(float halfLength, float radius) {
     }
 }
 
+// HAND-MADE SHAPE 7: butterfly wing (see HandMade.h).
+// Outline in units of the wing length, as (x forward, z outwards). It is
+// convex, so a fan from the hinge covers it. Listed anticlockwise in (x, z),
+// which seen from above (+y) is clockwise: the listed order faces down.
+namespace {
+
+constexpr int kWingPoints = 7;
+constexpr float kWingOutline[kWingPoints][2] = {
+    { 0.00f, 0.00f},   // hinge
+    { 0.55f, 0.15f},   // leading edge of the forewing
+    { 0.70f, 0.70f},   // forewing tip
+    { 0.15f, 1.00f},   // outer edge
+    {-0.30f, 0.90f},   // hindwing tip
+    {-0.55f, 0.45f},   // hindwing tail
+    {-0.25f, 0.10f},   // back edge
+};
+constexpr float kWingSpotCentre[2] = {0.12f, 0.50f};
+constexpr float kWingSpotScale = 0.45f;
+constexpr float kWingGap = 0.002f;          // m, between top and bottom faces
+
+// One face of the fan. up = the face that looks at +y. Heights differ by a few
+// millimetres so top and bottom never fight for the same pixels.
+void wingFace(float length, float side, bool up, float lift, float scale, const float c[2]) {
+    glNormal3f(0.0f, up ? 1.0f : -1.0f, 0.0f);
+    // Listed order faces down for the right wing; mirroring (side < 0) flips it.
+    const bool listed = (!up) == (side > 0.0f);
+    glBegin(GL_TRIANGLE_FAN);
+    for (int k = 0; k < kWingPoints; ++k) {
+        // The hinge stays first; the rest run forwards or backwards.
+        const int idx = (k == 0 || listed) ? k : kWingPoints - k;
+        const float x = c[0] + (kWingOutline[idx][0] - c[0]) * scale;
+        const float z = c[1] + (kWingOutline[idx][1] - c[1]) * scale;
+        glVertex3f(x * length, (up ? lift : -lift), side * z * length);
+    }
+    glEnd();
+}
+
+}  // namespace
+
+void drawButterflyWing(float length, float side, const Rgb& wing, const Rgb& spot) {
+    const float hinge[2] = {0.0f, 0.0f};      // the main outline scales about the hinge, by 1
+    glColor3f(wing.r, wing.g, wing.b);
+    wingFace(length, side, true,  kWingGap, 1.0f, hinge);
+    wingFace(length, side, false, kWingGap, 1.0f, hinge);
+    glColor3f(spot.r, spot.g, spot.b);
+    wingFace(length, side, true,  3.0f * kWingGap, kWingSpotScale, kWingSpotCentre);
+    wingFace(length, side, false, 3.0f * kWingGap, kWingSpotScale, kWingSpotCentre);
+}
+
 }  // namespace team02

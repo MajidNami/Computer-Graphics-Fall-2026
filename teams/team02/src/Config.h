@@ -543,4 +543,108 @@ inline constexpr PaintingSpec kPaintings[] = {
 };
 inline constexpr int kPaintingCount = sizeof(kPaintings) / sizeof(kPaintings[0]);
 
+// ===========================================================================
+// Phase 2 additions: particle fountain, Bezier butterflies, lawn sprinklers
+// ===========================================================================
+
+// A closed interval of random values.
+struct Range {
+    float lo, hi;
+};
+
+// ---- Particle systems (shared) ----------------------------------------------
+inline constexpr float kGravity          = 9.81f;   // m/s^2, pulls along -y
+inline constexpr float kParticleMaxDt    = 0.05f;   // s, longest Euler step (frame hitches)
+inline constexpr float kParticleWarmupSec = 1.5f;   // s simulated by reset(), so no empty start
+inline constexpr float kParticleWarmupStep = 1.0f / 60.0f;  // s, step of that warm-up
+
+// ---- Fountain on the upper floor (museum frame, y = 0 on the upper floor) ----
+// The basin and bowl are static geometry in Botanical.cpp; the water is particles.
+inline constexpr float kFountainNozzleY = 1.72f;    // m, just above the centre sphere (its top is 1.70)
+inline constexpr float kFountainWaterY  = 0.45f;    // m, water surface of the basin
+inline constexpr int   kFountainPool    = 260;      // particles that can exist at once
+inline constexpr float kFountainRate    = 150.0f;   // particles born per second
+inline constexpr Range kFountainSpeed   = {3.4f, 4.2f};     // m/s
+inline constexpr Range kFountainElevDeg = {68.0f, 85.0f};   // above the horizon
+inline constexpr Range kFountainLifeSec = {1.2f, 1.7f};     // s
+inline constexpr float kFountainDrag    = 0.25f;    // 1/s, acceleration = -drag * velocity
+inline constexpr float kFountainDraftX  = 0.10f;    // m/s^2, faint draught under the vault
+inline constexpr float kFountainDraftZ  = 0.05f;    // m/s^2
+inline constexpr float kFountainDropStart = 0.045f; // m, half-size of a new droplet
+inline constexpr float kFountainDropEnd   = 0.020f; // m, half-size of an old droplet
+inline constexpr unsigned kFountainSeed = 1201u;
+inline constexpr Rgb kWaterYoung = {0.85f, 0.95f, 1.00f};   // fresh spray: pale
+inline constexpr Rgb kWaterOld   = {0.20f, 0.50f, 0.90f};   // old spray: deeper blue
+
+// ---- Butterflies on the upper floor (museum frame) --------------------------
+inline constexpr int   kButterflyCount   = 5;
+inline constexpr int   kButterflyAnchors = 6;       // anchors per loop = Bezier segments
+inline constexpr float kButterflySegmentSec = 5.0f; // s to fly one Bezier segment
+inline constexpr float kButterflyWingLen = 0.20f;   // m, hinge to wing tip
+inline constexpr float kButterflyFlapHz  = 5.0f;    // wing beats per second
+inline constexpr float kButterflyFlapMidDeg = 15.0f;  // wing angle at mid-beat, above horizontal
+inline constexpr float kButterflyFlapAmpDeg = 50.0f;  // swing either side of that
+inline constexpr float kButterflyBobM    = 0.03f;   // m, body rises a little on each beat
+inline constexpr int   kKeyButterflyPaths = 'b';    // shows / hides curves and control polygons
+
+// Radius factor of anchor i of a loop: makes every loop an irregular curve, not an ellipse.
+inline constexpr float kLoopWobble[kButterflyAnchors] = {1.0f, 0.82f, 1.12f, 0.90f, 1.15f, 0.88f};
+
+struct ButterflySpec {
+    float cx, cy, cz;     // centre of the loop (m)
+    float rx, rz;         // loop half-sizes along x and z (m)
+    float climbM;         // height change along the loop (m)
+    int   wobbleShift;    // which kLoopWobble entry anchor 0 uses
+    float startSeg;       // starting place on the loop, in segments
+    float flapPhaseRad;   // wing-beat phase
+    Rgb   wing, spot;
+};
+// Two loops over the flower and carnivorous beds, two along the back aisle,
+// one round the fountain (the spray column is only 1.7 m wide).
+inline constexpr ButterflySpec kButterflies[kButterflyCount] = {
+    {-8.6f, 1.9f,  5.3f, 7.0f, 2.6f, 0.30f, 0, 0.0f, 0.0f, {0.98f, 0.55f, 0.10f}, {0.20f, 0.10f, 0.08f}},
+    { 8.6f, 2.2f,  5.3f, 7.0f, 2.6f, 0.30f, 2, 2.5f, 1.3f, {0.25f, 0.55f, 0.95f}, {0.95f, 0.95f, 1.00f}},
+    {-8.6f, 2.5f, -5.3f, 7.5f, 1.5f, 0.35f, 4, 4.0f, 2.6f, {0.95f, 0.85f, 0.15f}, {0.60f, 0.25f, 0.10f}},
+    { 8.6f, 2.7f, -5.3f, 7.5f, 1.5f, 0.35f, 1, 1.0f, 3.9f, {0.90f, 0.30f, 0.55f}, {0.98f, 0.85f, 0.90f}},
+    { 0.0f, 2.9f,  0.0f, 5.8f, 4.8f, 0.35f, 3, 3.0f, 5.2f, {0.60f, 0.35f, 0.85f}, {0.95f, 0.80f, 0.30f}},
+};
+
+// Debug overlay (key 'b').
+inline constexpr int   kPathSamplesPerSegment = 24;
+inline constexpr float kPathPointSize = 6.0f;
+
+// ---- Lawn sprinklers (plot frame) ------------------------------------------
+struct SprinklerSpec {
+    float fx, fz;         // position, fractions of the half-size
+    float startDeg;       // head angle at the start
+};
+inline constexpr SprinklerSpec kSprinklers[] = {
+    { 0.50f, 0.62f,   0.0f},    // front right lawn
+    { 0.78f, 0.58f,  90.0f},
+    {-0.70f, 0.52f, 180.0f},    // front left lawn
+    {-0.55f, 0.80f, 270.0f},
+};
+inline constexpr int   kSprinklerCount = sizeof(kSprinklers) / sizeof(kSprinklers[0]);
+inline constexpr float kSprinklerBaseH   = 0.30f;   // m, riser pipe
+inline constexpr float kSprinklerBaseR   = 0.09f;   // m
+inline constexpr float kSprinklerHeadY   = 0.36f;   // m, nozzle height above the grass
+inline constexpr float kSprinklerArmLen  = 0.22f;   // m
+inline constexpr float kSprinklerSpinDegPerSec = 60.0f;   // head turns once in 6 s
+inline constexpr int   kSprinklerNozzles = 2;       // two opposite arms
+inline constexpr int   kSprinklerPool    = 90;
+inline constexpr float kSprinklerRate    = 45.0f;   // particles per second per head
+inline constexpr Range kSprinklerSpeed   = {5.5f, 7.0f};    // m/s
+inline constexpr Range kSprinklerElevDeg = {32.0f, 44.0f};  // above the horizon
+inline constexpr Range kSprinklerScatterDeg = {-5.0f, 5.0f};  // sideways scatter round the arm
+inline constexpr Range kSprinklerLifeSec = {0.9f, 1.4f};    // s
+inline constexpr float kSprinklerDrag    = 0.35f;   // 1/s
+inline constexpr float kSprinklerWindX   = 0.80f;   // m/s^2, breeze over the lawn
+inline constexpr float kSprinklerWindZ   = 0.30f;   // m/s^2
+inline constexpr float kSprinklerGroundY = 0.02f;   // m, drops die when they reach the grass
+inline constexpr float kSprinklerDropStart = 0.040f;  // m, half-size of a new droplet
+inline constexpr float kSprinklerDropEnd   = 0.015f;  // m
+inline constexpr float kSprinklerColliderHalf = 0.15f;
+inline constexpr unsigned kSprinklerSeed = 7000u;
+
+
 }  // namespace team02
