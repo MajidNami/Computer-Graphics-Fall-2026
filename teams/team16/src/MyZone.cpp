@@ -1,6 +1,7 @@
 
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
+#include "lake/Lake.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -260,6 +261,7 @@ public:
         }
         cafeRobot_.update(frame.dt);
         souvenirShop_.update(frame.dt);
+        lake_.update(frame.dt);
         const RouteTable& route = cableRouteTable();
         const float upperStop = route.segments[3].startDistance
             + route.segments[3].length;
@@ -331,6 +333,7 @@ public:
         passenger_.draw();
         cafeRobot_.draw();
         souvenirShop_.drawDisplay();
+        lake_.drawFish();
 
         for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
             const RoutePosition position = sampleCableRoute(cabinDistances_[i]);
@@ -361,6 +364,7 @@ public:
         passenger_.reset();
         cafeRobot_.reset();
         souvenirShop_.reset();
+        lake_.reset();
     }
 
     void onKey(int key) override {
@@ -468,10 +472,7 @@ private:
         // =====================================
 
         // Entrance to waiting area
-        drawRect(0.0f, 43.0f, 4.0f, 14.0f, 0.04f);
-
-        // Waiting area to lower station
-        drawRect(0.0f, 30.75f, 3.0f, 3.5f, 0.04f);
+        drawRect(0.0f, 46.0f, 4.0f, 8.0f, 0.04f);
         // Short spur from the entrance plaza to the selected ground-level lift.
         drawRect(-3.6f, 33.75f, 7.2f, 2.0f, 0.04f);
 
@@ -512,13 +513,15 @@ private:
         // 5. UPPER STATION ELEVATOR ACCESS
         // =====================================
 
-        // Rear-side paths meet the relocated elevator entrances at z = -45.75.
-        drawRect(-18.0f, -45.75f, 24.0f, 2.0f, 0.04f);
-        drawRect(18.0f, -45.75f, 24.0f, 2.0f, 0.04f);
+        // Rear-side paths meet the elevator entrances at z = -45.75.
+        drawRect(-16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
+        drawRect(16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
 
-        // Connect the rear paths to both perimeter walkways.
-        drawRect(-30.0f, -34.625f, 2.0f, 22.25f, 0.04f);
-        drawRect(30.0f, -34.625f, 2.0f, 22.25f, 0.04f);
+        // Round the ends of the perimeter walkways into the rear paths.
+        drawRect(-30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
+        drawRect(30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
+        drawCurvedPath(-27.0f, -42.75f, 3.0f, 2.0f, 180.0f, 270.0f);
+        drawCurvedPath(27.0f, -42.75f, 3.0f, 2.0f, 270.0f, 360.0f);
 
         // Connect the rear paths to the backs of the two upper building plots.
         drawRect(-18.0f, -42.875f, 2.0f, 5.75f, 0.04f);
@@ -531,6 +534,9 @@ private:
         // Main terrain
         palette::apply(palette::moss);
         drawRect(0.0f, 0.0f, plot.width, plot.depth, 0.01f);
+
+        // The left perimeter walkway crosses the lake on a bridge.
+        lake_.draw();
 
         // Public areas
         drawPublicAreas();
@@ -577,6 +583,7 @@ drawPaths();
     Passenger passenger_;
     Robot cafeRobot_{CAFE_X, CAFE_Z};
     SouvenirShop souvenirShop_{18.0f, 23.0f};
+    Lake lake_{-30.0f, -5.0f};
 };
 
 }  // namespace team16
