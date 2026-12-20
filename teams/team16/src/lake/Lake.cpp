@@ -272,7 +272,7 @@ void Lake::addWaterColliders(citylab::Context& ctx) const {
         auto add = [&](float left, float right) {
             if (right <= left) return;
             ctx.addCollider(glm::vec3(x_ + left, -0.1f, z_ + z0),
-                            glm::vec3(x_ + right, 0.60f, z_ + z1));
+                            glm::vec3(x_ + right, 40.0f, z_ + z1));
         };
         for (std::size_t i = 0; i + 1 < crossings.size(); i += 2) {
             add(crossings[i], std::min(crossings[i + 1], -1.22f));

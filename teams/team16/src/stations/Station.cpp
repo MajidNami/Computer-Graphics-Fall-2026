@@ -1,4 +1,5 @@
 #include "Station.h"
+#include "stations/ElevatorLayout.h"
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
 #include <algorithm>
@@ -166,13 +167,21 @@ void Station::addEmergencyStairColliders(citylab::Context& ctx) const {
         const glm::vec3 half(w / 2.0f, h / 2.0f, d / 2.0f);
         ctx.addCollider(center - half, center + half);
     };
-    for (int i = 0; i < STAIR_STEPS; ++i) {
-        // box() mirrors local Z for the upper station exactly once.
-        const float z = STAIR_BOTTOM_Z - (i + 0.5f) * STAIR_RUN;
-        const float top = (i + 1) * STAIR_RISE;
-        box(STAIR_X, top - 0.06f, z, 1.8f, 0.12f, STAIR_RUN);
+    // Two visual treads per collision step keep the rise at 0.375 m.
+    constexpr int collisionSteps = STAIR_STEPS / 2;
+    for (int i = 0; i < collisionSteps; ++i) {
+        const float z = STAIR_BOTTOM_Z - (float(i)+0.5f)*2.0f*STAIR_RUN;
+        const float top = float((i+1)*2) * STAIR_RISE;
+        box(STAIR_X, top - 0.06f, z, 1.8f, 0.12f, 2.0f*STAIR_RUN);
+    }
+    // Approximate each railing with four sections.
+    constexpr int railSections = 4;
+    for (int i = 0; i < railSections; ++i) {
+        const float run = (STAIR_BOTTOM_Z - STAIR_TOP_Z) / railSections;
+        const float z = STAIR_BOTTOM_Z - (float(i)+0.5f)*run;
+        const float top = 7.5f * float(i+1) / railSections + 1.05f;
         for (float x : {-11.85f, -10.15f})
-            box(x, top + 0.50f, z, 0.12f, 1.0f, STAIR_RUN);
+            box(x, top/2.0f, z, 0.12f, top, run);
     }
     box(-10.95f, 7.40f, -4.15f, 1.9f, 0.20f, 2.0f);
     box(-11.85f, 8.02f, -4.15f, 0.12f, 1.05f, 2.0f);
@@ -224,8 +233,8 @@ void Station::drawElevators(bool animateEntranceElevator) const {
     const bool lowerStation = (z_ > 0.0f);
 
     const float elevatorX[] = {-7.2f, 7.2f};
-    const float elevatorZ = lowerStation ? 9.5f : -9.5f;
-    const float bridgeOffsetZ = lowerStation ? -2.675f : 2.675f;
+    const float elevatorZ = lowerStation ? elevatorLayout::shaftDistance : -elevatorLayout::shaftDistance;
+    const float bridgeOffsetZ = lowerStation ? -elevatorLayout::bridgeOffset : elevatorLayout::bridgeOffset;
 
     const float shaftWidth = 2.5f;
     const float shaftDepth = 2.5f;
@@ -252,7 +261,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glTranslatef(0.0f, 0.0f, bridgeOffsetZ);
 
         const float bridgeWidth = 2.5f;
-        const float bridgeDepth = 2.85f;
+        const float bridgeDepth = elevatorLayout::bridgeDepth;
 
         const float bridgeFloorTop =
             STATION_BASE_HEIGHT + 0.22f + 0.275f;
@@ -307,7 +316,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         // Four vertical corner posts
         for (float dx : {-1.18f, 1.18f}) {
-            for (float dz : {-1.375f, 1.375f}) {
+            for (float dz : {-(bridgeDepth / 2.0f - 0.05f), bridgeDepth / 2.0f - 0.05f}) {
 
                 drawElevatorBox(
                     dx,
@@ -337,7 +346,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         if (lowerStation) {
         glPushMatrix();
-        glTranslatef(0.0f, 0.0f, -4.1f);
+        glTranslatef(0.0f, 0.0f, elevatorLayout::stationWall - elevatorLayout::shaftDistance);
 
         const float upperWallBottom = ELEVATOR_TOP_HEIGHT;
         const float upperWallTop = STATION_BASE_HEIGHT + 5.5f;
@@ -662,7 +671,7 @@ void Station::drawEntranceElevator(float carFloorY,
                                    float platformCabinDoor) const {
     if (z_ <= 0.0f) return;
     constexpr float elevatorX = -7.2f;
-    constexpr float elevatorZ = 9.5f;
+    constexpr float elevatorZ = elevatorLayout::shaftDistance;
     constexpr float halfDepth = 1.25f;
     const float groundSideZ = elevatorZ + halfDepth;
     const float platformSideZ = elevatorZ - halfDepth;

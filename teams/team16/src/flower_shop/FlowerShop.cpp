@@ -1,6 +1,7 @@
 #include "flower_shop/FlowerShop.h"
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
+#include "passengers/Passenger.h"
 #include <array>
 #include <cmath>
 
@@ -104,6 +105,7 @@ void FlowerShop::draw() const {
     box(0, 1.16f, 1.15f, 5.75f, 0.12f, 0.85f, palette::ivory);
     for (int i = 0; i < 6; ++i) pot(-2.2f + i * 0.88f, 1.15f, 1.22f, i % 4);
     for (int i = 0; i < 5; ++i) pot(-2.0f + i, -1.1f, 0.24f, (i + 1) % 4);
+    Passenger::drawStanding(0.0f, 0.24f, -0.25f);
     sign();
     glPopMatrix();
     glPopAttrib();

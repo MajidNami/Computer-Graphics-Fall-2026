@@ -11,7 +11,7 @@ constexpr float PASSENGER_WALK_SPEED = 1.5f;
 constexpr float TICKET_STOP_SECONDS = 3.0f;
 constexpr float TICKET_APPROACH_DISTANCE = 9.7f;
 constexpr float TICKET_TO_ELEVATOR_X = -13.4f;
-constexpr float TICKET_TO_ELEVATOR_Z = -5.75f;
+constexpr float TICKET_TO_ELEVATOR_Z = -7.25f;
 const float TICKET_TO_ELEVATOR_DISTANCE = std::sqrt(
     TICKET_TO_ELEVATOR_X * TICKET_TO_ELEVATOR_X
     + TICKET_TO_ELEVATOR_Z * TICKET_TO_ELEVATOR_Z);
@@ -243,7 +243,7 @@ Passenger::Position Passenger::position() const {
     const float carFloorY = elevatorState().carFloorY;
     float passengerX = -7.2f;
     float passengerY = 0.05f;
-    float passengerZ = 32.5f;
+    float passengerZ = 31.0f;
     if (passengerStage_ == 0) {
         // Walk to the ticket window, pause, then continue to the elevator.
         const float stoppedTime = std::clamp(
@@ -264,10 +264,10 @@ Passenger::Position Passenger::position() const {
             passengerZ = 39.5f + TICKET_TO_ELEVATOR_Z * progress;
         }
     } else if (passengerStage_ == 1 || passengerStage_ == 2) {
-        passengerZ = 33.75f;
+        passengerZ = 32.25f;
     } else if (passengerStage_ == 3) {
         passengerY = 0.12f * eased;
-        passengerZ = 33.75f - 1.25f * eased;
+        passengerZ = 32.25f - 1.25f * eased;
     } else if (passengerStage_ == 4 || passengerStage_ == 5) {
         passengerY = carFloorY + 0.12f;
     } else if (passengerStage_ == 6 || passengerStage_ == 7
@@ -275,15 +275,15 @@ Passenger::Position Passenger::position() const {
         passengerY = carFloorY + 0.12f;
     } else if (passengerStage_ == 9) {
         passengerY = 7.5f;
-        passengerZ = 32.5f - 2.05f * stageProgress;
+        passengerZ = 31.0f - 2.05f * stageProgress;
     } else if (passengerStage_ >= 10 && passengerStage_ <= 12) {
         // Keep walking along the bridge while the elevator doors close.
         const float elapsed = passengerStageTime_
             + (passengerStage_ == 10 ? 0.0f : passengerStage_ == 11 ? 0.8f : 1.6f);
-        const float distance = std::min(PASSENGER_WALK_SPEED * elapsed, 4.65f);
+        const float distance = std::min(PASSENGER_WALK_SPEED * elapsed, 3.15f);
         passengerY = 7.5f;
-        passengerZ = 30.45f - std::min(distance, 4.25f);
-        passengerX = -7.2f + std::max(distance - 4.25f, 0.0f);
+        passengerZ = 28.95f - std::min(distance, 2.75f);
+        passengerX = -7.2f + std::max(distance - 2.75f, 0.0f);
     } else if (passengerStage_ == 13) {
         passengerY = 7.5f;
         passengerX = -6.8f + std::min(PASSENGER_WALK_SPEED * passengerStageTime_, 4.6f);
@@ -320,40 +320,40 @@ Passenger::Position Passenger::position() const {
                 passengerZ = 26.2f;
             } else {
                 passengerX = -7.2f;
-                passengerZ = 26.2f + std::min(distance - 5.0f, 4.25f);
+                passengerZ = 26.2f + std::min(distance - 5.0f, 2.75f);
             }
         }
     } else if (passengerStage_ >= 17 && passengerStage_ <= 21) {
         passengerY = carFloorY + 0.12f;
         passengerZ = passengerStage_ == 19
-            ? 30.45f + 2.05f * eased
-            : (passengerStage_ < 19 ? 30.45f : 32.5f);
+            ? 28.95f + 2.05f * eased
+            : (passengerStage_ < 19 ? 28.95f : 31.0f);
     } else if (passengerStage_ == 22 || passengerStage_ == 23
                || passengerStage_ == 24) {
         passengerY = carFloorY + 0.12f;
     } else if (passengerStage_ == 25) {
-        passengerZ = 32.5f + 1.25f * eased;
+        passengerZ = 31.0f + 1.25f * eased;
     } else if (passengerStage_ == 26 || passengerStage_ == 27) {
-        passengerZ = 33.75f;
+        passengerZ = 32.25f;
     } else if (passengerStage_ == 28) {
         passengerY = 0.05f;
         const float distance = PASSENGER_WALK_SPEED * passengerStageTime_;
         if (distance < 7.2f) {
             passengerX = -7.2f + distance;
-            passengerZ = 33.75f;
+            passengerZ = 32.25f;
         } else {
             passengerX = 0.0f;
-            passengerZ = 33.75f + std::min(distance - 7.2f, 9.25f);
+            passengerZ = 32.25f + std::min(distance - 7.2f, 10.75f);
         }
     } else if (passengerStage_ == 28) {
         passengerY = 0.05f;
         const float distance = PASSENGER_WALK_SPEED * passengerStageTime_;
         if (distance < 7.2f) {
             passengerX = -7.2f + distance;
-            passengerZ = 33.75f;
+            passengerZ = 32.25f;
         } else {
             passengerX = 0.0f;
-            passengerZ = 33.75f + std::min(distance - 7.2f, 9.25f);
+            passengerZ = 32.25f + std::min(distance - 7.2f, 10.75f);
         }
     } else {
         passengerY = 0.05f;

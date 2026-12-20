@@ -123,10 +123,6 @@ constexpr float CAFE_X = 18.0f;
 constexpr float CAFE_Z = -40.0f;
 constexpr float SHOP_X = 18.0f;
 constexpr float SHOP_Z = 30.0f;
-constexpr float RESTROOM_X = -17.0f;
-constexpr float RESTROOM_Z = 30.0f;
-constexpr float CONTROL_X = -18.0f;
-constexpr float CONTROL_Z = -40.0f;
 
 struct WaitingBench { float x, z, yaw; };
 constexpr std::array<WaitingBench, 5> WAITING_BENCHES{{
@@ -334,6 +330,10 @@ class MyZone : public Zone {
 public:
     void init(Context& ctx) override {
         cobblestone_ = makeCobblestone(ctx);
+        // Register protected areas first, within CityLab's collider limit.
+        lake_.addWaterColliders(ctx);
+        flowerPark_.addColliders(ctx);
+        pathFlowerBeds_.addColliders(ctx);
         sceneColliders::station(ctx, 0.0f, 23.0f);
         sceneColliders::station(ctx, 0.0f, -35.0f);
         Station(0.0f, 23.0f).addEmergencyStairColliders(ctx);
@@ -347,7 +347,6 @@ public:
         }
         sceneColliders::lakeBridge(ctx, -30.0f, -5.0f);
         flowerShop_.addColliders(ctx);
-        lake_.addWaterColliders(ctx);
         scenery_ = glGenLists(1);
 
         glNewList(scenery_, GL_COMPILE);
@@ -566,18 +565,6 @@ private:
         // Lower station souvenir shop
         souvenirShop_.drawBuilding();
 
-        // Lower station - left: Restrooms
-        // Center: (-17, 23)
-        // Size: 8 x 8
-        palette::apply(palette::stone);
-        drawRect(RESTROOM_X, RESTROOM_Z, 8.0f, 8.0f, 0.06f);
-
-        // Upper station - left: Control and maintenance
-        // Center: (-18, -30)
-        // Size: 12 x 10
-        palette::apply(palette::steel);
-        drawRect(CONTROL_X, CONTROL_Z, 12.0f, 10.0f, 0.06f);
-
         // Upper station cafe, connected to the rear pedestrian path.
         Cafe cafe(CAFE_X, CAFE_Z);
         cafe.draw();
@@ -613,7 +600,21 @@ private:
             glPushMatrix();
             glTranslatef(bench.x, 0.03f, bench.z);
             glRotatef(bench.yaw, 0.0f, 1.0f, 0.0f);
-            props::bench();
+            palette::apply(palette::wood);
+            auto part = [](float x, float y, float z, float w, float h, float d) {
+                glPushMatrix();
+                glTranslatef(x, y, z);
+                shapes::box(w, h, d);
+                glPopMatrix();
+            };
+            for (float x : {-0.8f, 0.8f}) part(x, 0.21f, 0, 0.18f, 0.42f, 0.55f);
+            for (int i = 0; i < 4; ++i)
+                part(0, 0.445f, -0.2f + 0.13f*i, 2.0f, 0.05f, 0.10f);
+            glPushMatrix();
+            glTranslatef(0, 0.75f, -0.27f);
+            glRotatef(-12.0f, 1, 0, 0);
+            shapes::box(2.0f, 0.36f, 0.05f);
+            glPopMatrix();
             glPopMatrix();
         }
 
@@ -668,7 +669,6 @@ private:
         // =====================================
 
         // Short branches from the side paths to the relocated plots.
-        drawPathRect(RESTROOM_X, 35.0f, 2.0f, 2.0f, 0.04f);
         drawPathRect(SHOP_X, 35.5f, 2.0f, 1.0f, 0.04f);
 
         // Connect the lower emergency stair foot to the waiting area edge.
@@ -677,6 +677,11 @@ private:
         // Rear paths meet the upper elevator entrances and nearby plots.
         drawPathRect(-16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
         drawPathRect(16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
+        // Join the two upper elevator approaches behind the station.
+        drawPathRect(0.0f, -45.75f, 12.0f, 2.0f, 0.04f);
+        // Short spurs reach the relocated upper elevator entrances.
+        for (float x : {-7.2f, 7.2f})
+            drawPathRect(x, -45.0f, 2.5f, 1.5f, 0.04f);
         drawPathRect(-30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
         drawPathRect(30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
         drawCurvedPath(-27.0f, -42.75f, 3.0f, 2.0f, 180.0f, 270.0f);
@@ -698,6 +703,7 @@ private:
         // The left perimeter walkway crosses the lake on a bridge.
         lake_.draw();
         flowerPark_.draw(cobblestone_);
+        pathFlowerBeds_.draw();
         flowerShop_.draw();
 
         // Public areas
@@ -743,6 +749,7 @@ drawPaths();
     SouvenirShop souvenirShop_{SHOP_X, SHOP_Z};
     Lake lake_{-30.0f, -5.0f};
     FlowerPark flowerPark_;
+    PathFlowerBeds pathFlowerBeds_;
     FlowerShop flowerShop_;
 };
 

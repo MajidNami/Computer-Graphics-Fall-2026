@@ -1,6 +1,7 @@
 #pragma once
 
 #include <citylab/CityLab.h>
+#include "stations/ElevatorLayout.h"
 
 namespace team16::sceneColliders {
 
@@ -40,19 +41,19 @@ inline void station(citylab::Context& ctx, float x, float z) {
         panel(8.45f, 8.9f, 7.5f, 12.5f, 5.4f);
     }
     for (float ex : {-7.2f, 7.2f}) {
-        const float shaftZ = z + (upper ? -9.5f : 9.5f);
-        const float bridgeZ = shaftZ + (upper ? 2.675f : -2.675f);
+        const float shaftZ = z + (upper ? -elevatorLayout::shaftDistance : elevatorLayout::shaftDistance);
+        const float bridgeZ = shaftZ + (upper ? elevatorLayout::bridgeOffset : -elevatorLayout::bridgeOffset);
         // Glass along the access bridge, and the shaft's fixed glass panels.
-        box(ctx, x + ex, 7.3575f, bridgeZ, 2.5f, 0.275f, 2.85f);
+        box(ctx, x + ex, 7.3575f, bridgeZ, 2.5f, 0.275f, elevatorLayout::bridgeDepth);
         for (float side : {-1.18f, 1.18f})
-            box(ctx, x + ex + side, 8.44f, bridgeZ, 0.06f, 1.89f, 2.85f);
+            box(ctx, x + ex + side, 8.44f, bridgeZ, 0.06f, 1.89f, elevatorLayout::bridgeDepth);
         box(ctx, x + ex, 4.75f, shaftZ + 1.25f, 2.5f, 9.5f, 0.06f);
         for (float side : {-1.25f, 1.25f})
             box(ctx, x + ex + side, 4.75f, shaftZ, 0.06f, 9.5f, 2.5f);
         for (float side : {-1.075f, 1.075f})
             box(ctx, x + ex + side, 4.75f, shaftZ - 1.25f, 0.35f, 9.5f, 0.06f);
         if (!upper)
-            box(ctx, x + ex, 11.0f, shaftZ - 4.1f, 2.5f, 3.0f, 0.06f);
+            box(ctx, x + ex, 11.0f, shaftZ + elevatorLayout::stationWall - elevatorLayout::shaftDistance, 2.5f, 3.0f, 0.06f);
     }
 }
 
