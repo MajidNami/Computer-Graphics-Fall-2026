@@ -4,6 +4,7 @@
 #include "SceneColliders.h"
 #include "lake/Lake.h"
 #include "flower_park/FlowerPark.h"
+#include "flower_shop/FlowerShop.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -345,6 +346,7 @@ public:
                             {bench.x + 1.0f, 0.94f, bench.z + 0.34f});
         }
         sceneColliders::lakeBridge(ctx, -30.0f, -5.0f);
+        flowerShop_.addColliders(ctx);
         lake_.addWaterColliders(ctx);
         scenery_ = glGenLists(1);
 
@@ -682,6 +684,8 @@ private:
 
         // The upper stair foot is at z = -42.65.
         drawPathRect(-11.0f, -43.7f, 1.8f, 2.2f, 0.04f);
+        // Flower shop entrance connects to the right promenade.
+        drawPathRect(28.5f, -20.5f, 3.0f, 1.8f, 0.04f);
         // Both upper plots now meet the rear path directly.
         glPopAttrib();
     }
@@ -694,6 +698,7 @@ private:
         // The left perimeter walkway crosses the lake on a bridge.
         lake_.draw();
         flowerPark_.draw(cobblestone_);
+        flowerShop_.draw();
 
         // Public areas
         drawPublicAreas();
@@ -738,6 +743,7 @@ drawPaths();
     SouvenirShop souvenirShop_{SHOP_X, SHOP_Z};
     Lake lake_{-30.0f, -5.0f};
     FlowerPark flowerPark_;
+    FlowerShop flowerShop_;
 };
 
 }  // namespace team16
