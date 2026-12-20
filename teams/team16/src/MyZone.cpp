@@ -3,6 +3,7 @@
 #include "ScenePalette.h"
 #include "SceneColliders.h"
 #include "lake/Lake.h"
+#include "flower_park/FlowerPark.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -692,6 +693,7 @@ private:
 
         // The left perimeter walkway crosses the lake on a bridge.
         lake_.draw();
+        flowerPark_.draw(cobblestone_);
 
         // Public areas
         drawPublicAreas();
@@ -735,6 +737,7 @@ drawPaths();
     Robot cafeRobot_{CAFE_X, CAFE_Z};
     SouvenirShop souvenirShop_{SHOP_X, SHOP_Z};
     Lake lake_{-30.0f, -5.0f};
+    FlowerPark flowerPark_;
 };
 
 }  // namespace team16
