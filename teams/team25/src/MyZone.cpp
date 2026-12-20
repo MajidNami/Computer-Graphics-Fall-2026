@@ -506,6 +506,89 @@ void drawEntryCanopy(glm::vec3 position) {
     glPopMatrix();
 }
 
+// The entrance demonstrator runs a calibration sweep on both axes.
+class SolarTracker {
+public:
+    void init(Context& ctx, const Site& site) {
+        origin_ = {-0.17f * site.halfWidth, 0.0f, site.halfDepth - 5.7f};
+        const float half = kPadWidth * 0.5f;
+        ctx.addCollider(origin_ + glm::vec3(-half, 0.0f, -half),
+                        origin_ + glm::vec3(half, kRailHeight, half));
+    }
+
+    void update(double seconds) {
+        yaw_ = kYawAmplitude * cycle(seconds, kYawPeriod);
+        pitch_ = kPitchCenter + kPitchAmplitude * cycle(seconds, kPitchPeriod);
+    }
+
+    void reset() { update(0.0); }
+
+    void draw() const {
+        glPushMatrix();
+        move(origin_);
+        drawBase();
+
+        // Level 2: the yoke turns around the pedestal's vertical axis.
+        glPushMatrix();
+        move({0.0f, kYawPivotHeight, 0.0f});
+        glRotatef(yaw_, 0.0f, 1.0f, 0.0f);
+        box(kTeal, {0.0f, 0.0f, 0.0f}, {3.55f, 0.22f, 0.42f});
+        for (float side : {-1.0f, 1.0f}) {
+            const float x = side * 1.69f;
+            box(kSteel, {x, kPitchPivotOffset * 0.5f, 0.0f}, {0.20f, 0.54f, 0.30f});
+            box(kAmber, {x, kPitchPivotOffset, 0.0f}, {0.18f, 0.27f, 0.27f});
+        }
+
+        // Level 3: the panel's hinge and pitch axis are in the rotating yoke.
+        glPushMatrix();
+        move({0.0f, kPitchPivotOffset, 0.0f});
+        glRotatef(pitch_, 1.0f, 0.0f, 0.0f);
+        box(kInk, {0.0f, 0.0f, 0.0f}, {3.46f, 0.12f, 0.18f});
+        move({0.0f, 0.07f, 0.0f});
+        glScalef(0.73f, 1.0f, 0.68f);
+        solarModule();
+        glPopMatrix();
+        glPopMatrix();
+        glPopMatrix();
+    }
+
+private:
+    static constexpr float kPadWidth = 4.20f;
+    static constexpr float kRailHeight = 0.88f;
+    static constexpr float kYawPivotHeight = 2.11f;
+    static constexpr float kPitchPivotOffset = 0.43f;
+    static constexpr float kYawAmplitude = 28.0f;
+    static constexpr float kPitchCenter = 32.0f;
+    static constexpr float kPitchAmplitude = 20.0f;
+    static constexpr double kYawPeriod = 19.0;
+    static constexpr double kPitchPeriod = 13.0;
+
+    static float cycle(double seconds, double period) {
+        constexpr double fullTurn = 6.283185307179586;
+        return static_cast<float>(std::sin(fullTurn * std::fmod(seconds, period) / period));
+    }
+
+    static void drawBase() {
+        constexpr float railOffset = kPadWidth * 0.5f - 0.05f;
+        box(kPaving, {0.0f, 0.13f, 0.0f}, {kPadWidth, 0.26f, kPadWidth});
+        box(kSteel, {0.0f, 1.18f, 0.0f}, {0.36f, 1.86f, 0.39f});
+        box(kInk, {0.0f, 1.99f, 0.0f}, {0.54f, 0.25f, 0.52f});
+        for (float side : {-1.0f, 1.0f}) {
+            const float edge = side * railOffset;
+            for (float z : {-railOffset, railOffset}) {
+                box(kSteel, {edge, 0.53f, z}, {0.10f, 0.56f, 0.10f});
+            }
+            const float railY = kRailHeight - 0.035f;
+            box(kAmber, {edge, railY, 0.0f}, {0.06f, 0.07f, 2.0f * railOffset});
+            box(kAmber, {0.0f, railY, edge}, {2.0f * railOffset, 0.07f, 0.06f});
+        }
+    }
+
+    glm::vec3 origin_{0.0f};
+    float yaw_ = 0.0f;
+    float pitch_ = kPitchCenter;
+};
+
 void drawTransformerPad(glm::vec3 position) {
     glPushMatrix();
     move(position);
@@ -830,13 +913,12 @@ void registerColliders(Context& ctx, const Site& site) {
 
 }
 
-}  // namespace
-
 class SolarPlantZone : public Zone {
 public:
     void init(Context& ctx) override {
         const Site site(ctx.plot());
         leverPosition_ = site.powerLever();
+        tracker_.init(ctx, site);
         registerColliders(ctx, site);
         steam::addColliders(ctx);
         scenery_ = glGenLists(3);
@@ -853,6 +935,7 @@ public:
     }
 
     void update(const citylab::Frame& frame) override {
+        tracker_.update(frame.time);
         storage_.update(frame.dt, solarOutput(frame));
         const float target = storage_.usingBattery() ? kBatteryLeverAngle : kDirectLeverAngle;
         leverAngle_ = glm::mix(leverAngle_, target, -std::expm1(-9.0f * frame.dt));
@@ -863,6 +946,7 @@ public:
     }
 
     void reset() override {
+        tracker_.reset();
         storage_ = BatteryStorage{};
         leverAngle_ = kDirectLeverAngle;
     }
@@ -872,6 +956,7 @@ public:
         glCallList(scenery_ + (powered ? kLitFixtures : kUnlitFixtures));
         glCallList(scenery_);
         drawStorageControls(leverPosition_, leverAngle_, storage_.charge());
+        tracker_.draw();
     }
 
 private:
@@ -879,10 +964,12 @@ private:
     static constexpr GLuint kUnlitFixtures = 2;
     GLuint scenery_ = 0;
     glm::vec3 leverPosition_{0.0f};
+    SolarTracker tracker_;
     BatteryStorage storage_;
     float leverAngle_ = kDirectLeverAngle;
 };
 
+}  // namespace
 }  // namespace team25
 
 CITYLAB_REGISTER_ZONE(team25::SolarPlantZone);
