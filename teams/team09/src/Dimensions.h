@@ -40,7 +40,14 @@ constexpr float kFlightZ0 = -kCorridorHalf - 1.4f;      // front landing ends he
 constexpr float kFlightZ1 = kFlightZ0 - kTreads * kRun;  // back landing starts here
 constexpr int kStairStoreys = 2 + kFloors - 1;          // lobby counts twice; none above the top floor
 
-//  restaurant, spa 
+// ---- lobby lifts (the frames are static, the doors are animated by LiftDoors) ----
+constexpr float kLiftX[2] = {-12.5f, -8.5f};
+constexpr float kLiftZ = -kTowerHalfD + 0.5f;   // 0.1 m in front of the lobby's back wall
+constexpr float kLiftOpenHalf = 1.05f;          // half width of the door opening
+constexpr float kLiftDoorH = 2.92f;
+constexpr float kLiftSurroundHalf = 2.0f;       // the doors slide behind this gold surround
+
+//  restaurant, spa
 constexpr float kRestHalfW = 9.5f;
 constexpr float kRestHalfD = 8.0f;
 constexpr float kRestHeight = 4.6f;
