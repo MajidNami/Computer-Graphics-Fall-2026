@@ -2,6 +2,7 @@
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
 #include <algorithm>
+#include <cmath>
 #include "cable_car/Terminal.h"
 
 constexpr float STATION_BASE_HEIGHT = 7.0f;
@@ -34,6 +35,7 @@ void Station::draw(bool animateEntranceElevator) const {
     drawWalls();
     drawRoof();
     drawSupportStructure();
+    drawEmergencyStairs();
     drawElevators(animateEntranceElevator);
 
     // Shift each terminal inward so its turnaround stays on the station floor
@@ -90,6 +92,91 @@ void drawBox(float x, float y, float z,
     glVertex3f(x+w, y-h, z+d);
 
     glEnd();
+}
+
+namespace {
+// Elevator boxes use per-face normals so moving and fixed cars receive the
+// same lighting even when drawn after different scene geometry.
+void drawElevatorBox(float x, float y, float z, float w, float h, float d) {
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    shapes::box(w, h, d);
+    glPopMatrix();
+}
+
+constexpr int STAIR_STEPS = 40;
+constexpr float STAIR_X = -11.0f;
+constexpr float STAIR_TOP_Z = -3.15f;
+constexpr float STAIR_BOTTOM_Z = 7.65f;
+constexpr float STAIR_RISE = 7.5f / STAIR_STEPS;
+constexpr float STAIR_RUN = (STAIR_BOTTOM_Z - STAIR_TOP_Z) / STAIR_STEPS;
+}
+
+void Station::drawEmergencyStairs() const {
+    const float direction = z_ < 0.0f ? -1.0f : 1.0f;
+    glPushMatrix();
+    glTranslatef(x_, 0.0f, z_);
+
+    // The treads rise toward the landing at the left side of the platform.
+    palette::apply(palette::stone);
+    for (int i = 0; i < STAIR_STEPS; ++i) {
+        const float z = direction * (STAIR_BOTTOM_Z - (i + 0.5f) * STAIR_RUN);
+        const float top = (i + 1) * STAIR_RISE;
+        drawBox(STAIR_X, top - 0.06f, z, 1.8f, 0.12f, STAIR_RUN);
+    }
+    drawBox(-10.95f, 7.40f, direction * -4.15f, 1.9f, 0.20f, 2.0f);
+
+    // Sloping rails and stringers run between the two landings.
+    auto slope = [direction](float x, float y1, float z1, float y2, float z2,
+                    float width, float height) {
+        z1 *= direction;
+        z2 *= direction;
+        const float dy = y1 - y2;
+        const float dz = z2 - z1;
+        glPushMatrix();
+        glTranslatef(x, (y1 + y2) / 2.0f, (z1 + z2) / 2.0f);
+        glRotatef(std::atan2(dy, dz) * 180.0f / 3.14159265f, 1, 0, 0);
+        drawBox(0, 0, 0, width, height, std::sqrt(dy * dy + dz * dz));
+        glPopMatrix();
+    };
+    palette::apply(palette::charcoal);
+    for (float x : {-11.85f, -10.15f}) {
+        slope(x, 7.30f, STAIR_TOP_Z, -0.20f, STAIR_BOTTOM_Z, 0.14f, 0.22f);
+        slope(x, 8.55f, STAIR_TOP_Z, 1.05f, STAIR_BOTTOM_Z, 0.09f, 0.09f);
+        slope(x, 8.02f, STAIR_TOP_Z, 0.52f, STAIR_BOTTOM_Z, 0.06f, 0.06f);
+        for (int i = 0; i <= STAIR_STEPS; i += 4) {
+            const float z = direction * (STAIR_BOTTOM_Z - i * STAIR_RUN);
+            const float y = i * STAIR_RISE;
+            drawBox(x, y + 0.525f, z, 0.08f, 1.05f, 0.08f);
+        }
+    }
+    drawBox(-11.85f, 8.55f, direction * -4.15f, 0.09f, 0.09f, 2.0f);
+    drawBox(-11.85f, 8.02f, direction * -4.15f, 0.06f, 0.06f, 2.0f);
+    drawBox(-10.95f, 8.55f, direction * -5.12f, 1.9f, 0.09f, 0.09f);
+    drawBox(-10.95f, 8.02f, direction * -5.12f, 1.9f, 0.06f, 0.06f);
+    for (float x : {-11.85f, -10.05f})
+        drawBox(x, 8.025f, direction * -5.12f, 0.08f, 1.05f, 0.08f);
+    glPopMatrix();
+}
+
+void Station::addEmergencyStairColliders(citylab::Context& ctx) const {
+    const float direction = z_ < 0.0f ? -1.0f : 1.0f;
+    auto box = [&](float x, float y, float z, float w, float h, float d) {
+        const glm::vec3 center(x_ + x, y, z_ + direction * z);
+        const glm::vec3 half(w / 2.0f, h / 2.0f, d / 2.0f);
+        ctx.addCollider(center - half, center + half);
+    };
+    for (int i = 0; i < STAIR_STEPS; ++i) {
+        // box() mirrors local Z for the upper station exactly once.
+        const float z = STAIR_BOTTOM_Z - (i + 0.5f) * STAIR_RUN;
+        const float top = (i + 1) * STAIR_RISE;
+        box(STAIR_X, top - 0.06f, z, 1.8f, 0.12f, STAIR_RUN);
+        for (float x : {-11.85f, -10.15f})
+            box(x, top + 0.50f, z, 0.12f, 1.0f, STAIR_RUN);
+    }
+    box(-10.95f, 7.40f, -4.15f, 1.9f, 0.20f, 2.0f);
+    box(-11.85f, 8.02f, -4.15f, 0.12f, 1.05f, 2.0f);
+    box(-10.95f, 8.02f, -5.12f, 1.9f, 1.05f, 0.12f);
 }
 
 void Station::drawSupportStructure() const {
@@ -182,7 +269,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         // Bridge floor
         palette::apply(palette::stone);
 
-        drawBox(
+        drawElevatorBox(
             0.0f,
             STATION_BASE_HEIGHT + 0.22f,
             0.0f,
@@ -198,12 +285,12 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         palette::apply(palette::glass, 0.30f);
 
-        drawBox(
+        drawElevatorBox(
             -1.18f, bridgeWallCenterY, 0.0f,
             0.06f, bridgeWallHeight, bridgeDepth
         );
 
-        drawBox(
+        drawElevatorBox(
             1.18f, bridgeWallCenterY, 0.0f,
             0.06f, bridgeWallHeight, bridgeDepth
         );
@@ -213,7 +300,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         palette::apply(palette::charcoal);
 
-        drawBox(
+        drawElevatorBox(
             0.0f, bridgeRoofY, 0.0f,
             bridgeWidth, 0.08f, bridgeDepth
         );
@@ -222,7 +309,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         for (float dx : {-1.18f, 1.18f}) {
             for (float dz : {-1.375f, 1.375f}) {
 
-                drawBox(
+                drawElevatorBox(
                     dx,
                     bridgeWallCenterY,
                     dz,
@@ -270,7 +357,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         palette::apply(palette::glass, 0.30f);
 
-        drawBox(
+        drawElevatorBox(
             0.0f, upperWallCenterY, 0.0f,
             bridgeWidth, upperWallHeight, 0.06f
         );
@@ -280,26 +367,26 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         palette::apply(palette::charcoal);
 
-        drawBox(
+        drawElevatorBox(
             -bridgeWidth / 2.0f,
             upperWallCenterY, 0.0f,
             wallFrameThickness, upperWallHeight,
             wallFrameDepth
         );
 
-        drawBox(
+        drawElevatorBox(
             bridgeWidth / 2.0f,
             upperWallCenterY, 0.0f,
             wallFrameThickness, upperWallHeight,
             wallFrameDepth
         );
 
-        drawBox(
+        drawElevatorBox(
             0.0f, upperWallBottom, 0.0f,
             bridgeWidth, wallFrameThickness, wallFrameDepth
         );
 
-        drawBox(
+        drawElevatorBox(
             0.0f, upperWallTop, 0.0f,
             bridgeWidth, wallFrameThickness, wallFrameDepth
         );
@@ -324,12 +411,14 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glBegin(GL_QUADS);
 
         // Front glass
+        glNormal3f(0.0f, 0.0f, 1.0f);
         glVertex3f(-hw, 0.0f, hd);
         glVertex3f(hw, 0.0f, hd);
         glVertex3f(hw, shaftHeight, hd);
         glVertex3f(-hw, shaftHeight, hd);
 
         // Back glass: central opening
+        glNormal3f(0.0f, 0.0f, -1.0f);
         glVertex3f(-hw, 0.0f, -hd);
         glVertex3f(-0.9f, 0.0f, -hd);
         glVertex3f(-0.9f, shaftHeight, -hd);
@@ -341,12 +430,14 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glVertex3f(0.9f, shaftHeight, -hd);
 
         // Left glass
+        glNormal3f(-1.0f, 0.0f, 0.0f);
         glVertex3f(-hw, 0.0f, -hd);
         glVertex3f(-hw, 0.0f, hd);
         glVertex3f(-hw, shaftHeight, hd);
         glVertex3f(-hw, shaftHeight, -hd);
 
         // Right glass
+        glNormal3f(1.0f, 0.0f, 0.0f);
         glVertex3f(hw, 0.0f, hd);
         glVertex3f(hw, 0.0f, -hd);
         glVertex3f(hw, shaftHeight, -hd);
@@ -365,14 +456,14 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         for (float y : horizontalLevels) {
 
             for (float dz : {-hd, hd}) {
-                drawBox(
+                drawElevatorBox(
                     0.0f, y, dz,
                     shaftWidth, 0.12f, 0.12f
                 );
             }
 
             for (float dx : {-hw, hw}) {
-                drawBox(
+                drawElevatorBox(
                     dx, y, 0.0f,
                     0.12f, 0.12f, shaftDepth
                 );
@@ -383,7 +474,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         for (float dx : {-hw, hw}) {
             for (float dz : {-hd, hd}) {
 
-                drawBox(
+                drawElevatorBox(
                     dx,
                     shaftHeight / 2.0f,
                     dz,
@@ -395,7 +486,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         }
 
         // Shaft top frame
-        drawBox(
+        drawElevatorBox(
             0.0f,
             ELEVATOR_TOP_HEIGHT,
             0.0f,
@@ -420,13 +511,13 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         glColor3f(METAL_R, METAL_G, METAL_B);
 
         // Cabin floor
-        drawBox(
+        drawElevatorBox(
             0.0f, 0.06f, 0.0f,
             2.15f, 0.12f, 2.15f
         );
 
         // Cabin ceiling
-        drawBox(
+        drawElevatorBox(
             0.0f, ELEVATOR_CABIN_HEIGHT - 0.06f, 0.0f,
             1.9f, 0.12f, 1.9f
         );
@@ -435,7 +526,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         for (float dx : {-1.0f, 1.0f}) {
             for (float dz : {-1.0f, 1.0f}) {
 
-                drawBox(
+                drawElevatorBox(
                     dx,
                     ELEVATOR_CABIN_HEIGHT / 2.0f,
                     dz,
@@ -468,11 +559,11 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         palette::apply(palette::glass, 0.45f);
 
         const float entranceDoorZ = lowerStation ? hd : -hd;
-        drawBox(
+        drawElevatorBox(
             -doorWidth / 2.0f, doorY, entranceDoorZ,
             doorWidth, doorHeight, doorThickness
         );
-        drawBox(
+        drawElevatorBox(
             doorWidth / 2.0f, doorY, entranceDoorZ,
             doorWidth, doorHeight, doorThickness
         );
@@ -484,11 +575,11 @@ void Station::drawElevators(bool animateEntranceElevator) const {
         palette::apply(palette::charcoal);
 
         const float entranceDoorFrameZ = lowerStation ? hd : -hd;
-        drawBox(-0.95f, doorY, entranceDoorFrameZ,
+        drawElevatorBox(-0.95f, doorY, entranceDoorFrameZ,
                 0.10f, doorHeight, 0.10f);
-        drawBox(0.95f, doorY, entranceDoorFrameZ,
+        drawElevatorBox(0.95f, doorY, entranceDoorFrameZ,
                 0.10f, doorHeight, 0.10f);
-        drawBox(0.0f, doorHeight, entranceDoorFrameZ,
+        drawElevatorBox(0.0f, doorHeight, entranceDoorFrameZ,
                 2.0f, 0.10f, 0.10f);
 
         glPopMatrix();
@@ -512,7 +603,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         palette::apply(palette::glass, 0.45f);
 
-        drawBox(
+        drawElevatorBox(
             -upperDoorWidth / 2.0f,
             upperDoorY,
             upperDoorZ,
@@ -521,7 +612,7 @@ void Station::drawElevators(bool animateEntranceElevator) const {
             0.05f
         );
 
-        drawBox(
+        drawElevatorBox(
             upperDoorWidth / 2.0f,
             upperDoorY,
             upperDoorZ,
@@ -535,17 +626,17 @@ void Station::drawElevators(bool animateEntranceElevator) const {
 
         palette::apply(palette::charcoal);
 
-        drawBox(
+        drawElevatorBox(
             -0.95f, upperDoorY, upperDoorZ,
             0.10f, upperDoorHeight, 0.10f
         );
 
-        drawBox(
+        drawElevatorBox(
             0.95f, upperDoorY, upperDoorZ,
             0.10f, upperDoorHeight, 0.10f
         );
 
-        drawBox(
+        drawElevatorBox(
             0.0f,
             upperDoorHeight,
             upperDoorZ,
@@ -581,33 +672,35 @@ void Station::drawEntranceElevator(float carFloorY,
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
-        palette::apply(palette::glass, 0.55f);
+        palette::apply(palette::glass, 0.45f);
         for (float side : {-1.0f, 1.0f}) {
-            drawBox(side * (0.45f + shift), y, z,
+            drawElevatorBox(side * (0.45f + shift), y, z,
                     0.9f, 2.2f, 0.05f);
         }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
         glColor3f(FRAME_R, FRAME_G, FRAME_B);
-        drawBox(-0.95f, y, z, 0.10f, 2.2f, 0.10f);
-        drawBox(0.95f, y, z, 0.10f, 2.2f, 0.10f);
-        drawBox(0.0f, y + 1.1f, z, 2.0f, 0.10f, 0.10f);
+        drawElevatorBox(-0.95f, y, z, 0.10f, 2.2f, 0.10f);
+        drawElevatorBox(0.95f, y, z, 0.10f, 2.2f, 0.10f);
+        drawElevatorBox(0.0f, y + 1.1f, z, 2.0f, 0.10f, 0.10f);
     };
 
     glPushMatrix();
     glTranslatef(x_ + elevatorX, 0.0f, z_ + elevatorZ);
     glColor3f(METAL_R, METAL_G, METAL_B);
-    drawBox(0.0f, carFloorY + 0.06f, 0.0f, 2.15f, 0.12f, 2.15f);
-    drawBox(0.0f, carFloorY + ELEVATOR_CABIN_HEIGHT - 0.06f, 0.0f, 1.9f, 0.12f, 1.9f);
-    glColor3f(FRAME_R, FRAME_G, FRAME_B);
+    drawElevatorBox(0.0f, carFloorY + 0.06f, 0.0f, 2.15f, 0.12f, 2.15f);
+    drawElevatorBox(0.0f, carFloorY + ELEVATOR_CABIN_HEIGHT - 0.06f, 0.0f, 1.9f, 0.12f, 1.9f);
+    glColor3f(METAL_R, METAL_G, METAL_B);
     for (float dx : {-1.0f, 1.0f}) {
         for (float dz : {-1.0f, 1.0f}) {
-            drawBox(dx, carFloorY + ELEVATOR_CABIN_HEIGHT / 2.0f, dz,
+            drawElevatorBox(dx, carFloorY + ELEVATOR_CABIN_HEIGHT / 2.0f, dz,
                     0.09f, ELEVATOR_CABIN_HEIGHT - 0.24f, 0.09f);
         }
     }
-    drawLeaves(halfDepth, carFloorY + 1.1f, groundCabinDoor);
-    drawLeaves(-halfDepth, carFloorY + 1.1f, platformCabinDoor);
+    // Keep the car doors inside the shaft doors so their glass does not overlap.
+    constexpr float cabinDoorZ = 1.075f;
+    drawLeaves(cabinDoorZ, carFloorY + 1.1f, groundCabinDoor);
+    drawLeaves(-cabinDoorZ, carFloorY + 1.1f, platformCabinDoor);
     glPopMatrix();
 
     // The landing doors are fixed to the shaft at ground and station levels.
@@ -790,11 +883,11 @@ void Station::drawWalls() const {
     // LEFT SIDE WALL
     // ---------------------------------------------
 
-    glassSide(
-        leftX,
-        backZ, frontZ,
-        bottomY, topY
-    );
+    // The emergency landing opens onto the platform through this doorway.
+    const float stairOpeningZ = isUpperStation ? 4.15f : -4.15f;
+    glassSide(leftX, backZ, stairOpeningZ - 1.0f, bottomY, topY);
+    glassSide(leftX, stairOpeningZ + 1.0f, frontZ, bottomY, topY);
+    glassSide(leftX, stairOpeningZ - 1.0f, stairOpeningZ + 1.0f, 2.90f, topY);
 
     // ---------------------------------------------
     // RIGHT SIDE WALL
@@ -1002,6 +1095,12 @@ void Station::drawWalls() const {
     }
 
     glEnd();
+
+    // Frame the opening from the emergency landing.
+    palette::apply(palette::charcoal);
+    for (float z : {stairOpeningZ - 1.0f, stairOpeningZ + 1.0f})
+        drawBox(leftX, 1.70f, z, 0.14f, 2.40f, 0.12f);
+    drawBox(leftX, 2.90f, stairOpeningZ, 0.14f, 0.12f, 2.12f);
 
     glPopMatrix();
 }

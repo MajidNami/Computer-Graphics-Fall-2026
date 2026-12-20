@@ -2,6 +2,8 @@
 
 #include <array>
 
+namespace citylab { class Context; }
+
 namespace team16 {
 
 class Lake {
@@ -11,6 +13,7 @@ public:
     void reset();
     void draw() const;
     void drawFish() const;
+    void addWaterColliders(citylab::Context& ctx) const;
 
 private:
     float x_;

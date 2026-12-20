@@ -1,10 +1,12 @@
 
 #include <citylab/CityLab.h>
 #include "ScenePalette.h"
+#include "SceneColliders.h"
 #include "lake/Lake.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 #include "stations/Station.h"
 #include "tickets/TicketPavilion.h"
@@ -21,6 +23,76 @@ namespace team16 {
 using namespace citylab;
 
 namespace {
+
+// A seamless, staggered paving texture. Each tile covers four metres.
+constexpr int COBBLE_SIZE = 256;
+constexpr float COBBLE_METRES = 4.0f;
+
+std::uint32_t cobbleNoise(std::uint32_t x, std::uint32_t y) {
+    std::uint32_t n = x * 374761393u + y * 668265263u + 1442695041u;
+    n = (n ^ (n >> 13u)) * 1274126177u;
+    return n ^ (n >> 16u);
+}
+
+GLuint makeCobblestone(Context& ctx) {
+    // Periodic, jittered Voronoi stones. Missing sites create larger rocks.
+    constexpr int grid = 9;
+    struct Site { float x, y, tone; bool present; };
+    std::array<Site, grid * grid> sites{};
+    for (int j = 0; j < grid; ++j) {
+        for (int i = 0; i < grid; ++i) {
+            const auto h = cobbleNoise(i + 31u, j + 71u);
+            const auto k = cobbleNoise(i + 109u, j + 23u);
+            sites[j * grid + i] = {
+                0.12f + 0.76f * float(h & 1023u) / 1023.0f,
+                0.12f + 0.76f * float((h >> 10u) & 1023u) / 1023.0f,
+                float(k & 255u) / 255.0f, (k % 9u) != 0u
+            };
+        }
+    }
+    std::array<unsigned char, COBBLE_SIZE * COBBLE_SIZE * 4> pixels{};
+    constexpr float tau = 6.28318530718f;
+    for (int y = 0; y < COBBLE_SIZE; ++y) {
+        for (int x = 0; x < COBBLE_SIZE; ++x) {
+            const float u = (float(x) + 0.5f) / COBBLE_SIZE;
+            const float v = (float(y) + 0.5f) / COBBLE_SIZE;
+            // Periodic distortion softens the straight Voronoi boundaries.
+            const float px = u * grid + 0.065f * std::sin(tau * (v * 13.0f + u * 5.0f));
+            const float py = v * grid + 0.065f * std::sin(tau * (u * 11.0f - v * 4.0f));
+            const int cx = int(std::floor(px)), cy = int(std::floor(py));
+            float first = 100.0f, second = 100.0f, tone = 0.5f, localY = 0.0f;
+            for (int j = cy - 2; j <= cy + 2; ++j) {
+                for (int i = cx - 2; i <= cx + 2; ++i) {
+                    const Site& site = sites[((j % grid + grid) % grid) * grid
+                                           + (i % grid + grid) % grid];
+                    if (!site.present) continue;
+                    const float dx = px - (float(i) + site.x);
+                    const float dy = py - (float(j) + site.y);
+                    const float d = dx * dx + dy * dy;
+                    if (d < first) {
+                        second = first;
+                        first = d;
+                        tone = site.tone;
+                        localY = dy;
+                    } else if (d < second) {
+                        second = d;
+                    }
+                }
+            }
+            const float border = std::sqrt(second) - std::sqrt(first);
+            const float bevel = std::clamp((border - 0.025f) / 0.13f, 0.0f, 1.0f);
+            const float grain = float(cobbleNoise(x, y) % 17u) - 8.0f;
+            const float rock = 130.0f + tone * 43.0f - localY * 12.0f + grain;
+            const float value = 79.0f * (1.0f - bevel) + rock * bevel;
+            const auto index = static_cast<std::size_t>((y * COBBLE_SIZE + x) * 4);
+            pixels[index] = static_cast<unsigned char>(value + 5.0f);
+            pixels[index + 1] = static_cast<unsigned char>(value + 2.0f);
+            pixels[index + 2] = static_cast<unsigned char>(value - 5.0f);
+            pixels[index + 3] = 255;
+        }
+    }
+    return ctx.createTexture(COBBLE_SIZE, COBBLE_SIZE, pixels.data());
+}
 
 struct Point3 {
     float x;
@@ -46,7 +118,20 @@ constexpr float TURN_CONTROL = 0.55228475f * CABLE_X;
 constexpr float CONTROL_STEP = TURN_CONTROL;
 constexpr int ARC_SAMPLES = 64;
 constexpr float CAFE_X = 18.0f;
-constexpr float CAFE_Z = -35.0f;
+constexpr float CAFE_Z = -40.0f;
+constexpr float SHOP_X = 18.0f;
+constexpr float SHOP_Z = 30.0f;
+constexpr float RESTROOM_X = -17.0f;
+constexpr float RESTROOM_Z = 30.0f;
+constexpr float CONTROL_X = -18.0f;
+constexpr float CONTROL_Z = -40.0f;
+
+struct WaitingBench { float x, z, yaw; };
+constexpr std::array<WaitingBench, 5> WAITING_BENCHES{{
+    {-4.0f, 33.1f, 0.0f}, {0.0f, 33.1f, 0.0f},
+    { 4.0f, 33.1f, 0.0f},
+    {-8.0f, 40.8f, 180.0f}, {-4.0f, 40.8f, 180.0f}
+}};
 constexpr float CABIN_SPEED = 5.0f; // metres per second
 constexpr float CABIN_STOP_SECONDS = 7.0f;
 constexpr float MIN_CABIN_GAP = 8.0f;
@@ -246,6 +331,20 @@ void drawCableRouteAndControls() {
 class MyZone : public Zone {
 public:
     void init(Context& ctx) override {
+        cobblestone_ = makeCobblestone(ctx);
+        sceneColliders::station(ctx, 0.0f, 23.0f);
+        sceneColliders::station(ctx, 0.0f, -35.0f);
+        Station(0.0f, 23.0f).addEmergencyStairColliders(ctx);
+        Station(0.0f, -35.0f).addEmergencyStairColliders(ctx);
+        sceneColliders::cafe(ctx, CAFE_X, CAFE_Z);
+        sceneColliders::shop(ctx, SHOP_X, SHOP_Z);
+        sceneColliders::tickets(ctx, 9.0f, 39.5f);
+        for (const auto& bench : WAITING_BENCHES) {
+            ctx.addCollider({bench.x - 1.0f, 0.03f, bench.z - 0.34f},
+                            {bench.x + 1.0f, 0.94f, bench.z + 0.34f});
+        }
+        sceneColliders::lakeBridge(ctx, -30.0f, -5.0f);
+        lake_.addWaterColliders(ctx);
         scenery_ = glGenLists(1);
 
         glNewList(scenery_, GL_COMPILE);
@@ -392,6 +491,43 @@ private:
         glPopMatrix();
     }
 
+    void drawPathRect(float x, float z, float width, float depth, float y = 0.04f) const {
+        const float x0 = x - width / 2.0f, x1 = x + width / 2.0f;
+        const float z0 = z - depth / 2.0f, z1 = z + depth / 2.0f;
+        glBegin(GL_QUADS);
+        glNormal3f(0.0f, 1.0f, 0.0f);
+        glTexCoord2f(x0 / COBBLE_METRES, z1 / COBBLE_METRES); glVertex3f(x0, y, z1);
+        glTexCoord2f(x1 / COBBLE_METRES, z1 / COBBLE_METRES); glVertex3f(x1, y, z1);
+        glTexCoord2f(x1 / COBBLE_METRES, z0 / COBBLE_METRES); glVertex3f(x1, y, z0);
+        glTexCoord2f(x0 / COBBLE_METRES, z0 / COBBLE_METRES); glVertex3f(x0, y, z0);
+        glEnd();
+    }
+
+    void drawRoundedWaitingArea() const {
+        constexpr float halfWidth = 12.0f, halfDepth = 5.0f;
+        constexpr float radius = 2.0f, centerZ = 37.0f, y = 0.03f;
+        constexpr float radians = 3.14159265f / 180.0f;
+        auto vertex = [](float x, float z) {
+            glTexCoord2f(x / COBBLE_METRES, z / COBBLE_METRES);
+            glVertex3f(x, y, z);
+        };
+        glBegin(GL_TRIANGLE_FAN);
+        glNormal3f(0.0f, 1.0f, 0.0f);
+        vertex(0.0f, centerZ);
+        // Clockwise in X/Z, so the top faces upward.
+        for (int corner = 0; corner < 4; ++corner) {
+            const float cx = (corner < 2 ? 1.0f : -1.0f) * (halfWidth - radius);
+            const float cz = centerZ + ((corner == 0 || corner == 3) ? 1.0f : -1.0f)
+                * (halfDepth - radius);
+            for (int step = 0; step <= 12; ++step) {
+                const float angle = (90.0f - corner * 90.0f - step * 7.5f) * radians;
+                vertex(cx + radius * std::cos(angle), cz + radius * std::sin(angle));
+            }
+        }
+        vertex(halfWidth - radius, centerZ + halfDepth);
+        glEnd();
+    }
+
     // Draw a curved pedestrian path (circular arc).
     void drawCurvedPath(float cx, float cz, float radius, float width, float startAngle, float endAngle) const {
         const int segments = 24;
@@ -408,9 +544,13 @@ private:
             float outerRadius = radius + width / 2.0f;
             float innerRadius = radius - width / 2.0f;
 
-            glVertex3f(cx + outerRadius * cosA, 0.045f, cz + outerRadius * sinA);
-
-            glVertex3f(cx + innerRadius * cosA, 0.045f, cz + innerRadius * sinA);
+            const float ox = cx + outerRadius * cosA, oz = cz + outerRadius * sinA;
+            const float ix = cx + innerRadius * cosA, iz = cz + innerRadius * sinA;
+            glNormal3f(0.0f, 1.0f, 0.0f);
+            glTexCoord2f(ox / COBBLE_METRES, oz / COBBLE_METRES);
+            glVertex3f(ox, 0.045f, oz);
+            glTexCoord2f(ix / COBBLE_METRES, iz / COBBLE_METRES);
+            glVertex3f(ix, 0.045f, iz);
         }
 
         glEnd();
@@ -427,13 +567,13 @@ private:
         // Center: (-17, 23)
         // Size: 8 x 8
         palette::apply(palette::stone);
-        drawRect(-17.0f, 23.0f, 8.0f, 8.0f, 0.06f);
+        drawRect(RESTROOM_X, RESTROOM_Z, 8.0f, 8.0f, 0.06f);
 
         // Upper station - left: Control and maintenance
         // Center: (-18, -30)
         // Size: 12 x 10
         palette::apply(palette::steel);
-        drawRect(-18.0f, -35.0f, 12.0f, 10.0f, 0.06f);
+        drawRect(CONTROL_X, CONTROL_Z, 12.0f, 10.0f, 0.06f);
 
         // Upper station cafe, connected to the rear pedestrian path.
         Cafe cafe(CAFE_X, CAFE_Z);
@@ -453,9 +593,26 @@ private:
 
     // Draw waiting area and entrance marker.
     void drawPublicAreas() const {
-        // Waiting area
-        palette::apply(palette::lightStone);
-        drawRect(0.0f, 37.0f, 24.0f, 10.0f, 0.03f);
+        // Match the waiting area to the surrounding stone paths.
+        glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+        if (cobblestone_ != 0) {
+            glEnable(GL_TEXTURE_2D);
+            glBindTexture(GL_TEXTURE_2D, cobblestone_);
+            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+            glColor3f(1.0f, 1.0f, 1.0f);
+        } else {
+            palette::apply(palette::lightStone);
+        }
+        drawRoundedWaitingArea();
+        glPopAttrib();
+
+        for (const auto& bench : WAITING_BENCHES) {
+            glPushMatrix();
+            glTranslatef(bench.x, 0.03f, bench.z);
+            glRotatef(bench.yaw, 0.0f, 1.0f, 0.0f);
+            props::bench();
+            glPopMatrix();
+        }
 
         TicketPavilion tickets(9.0f, 39.5f);
         tickets.draw();
@@ -465,32 +622,38 @@ private:
     // Draw pedestrian paths.
 
     void drawPaths() const {
-        palette::apply(palette::stone);
+        glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+        if (cobblestone_ != 0) {
+            glEnable(GL_TEXTURE_2D);
+            glBindTexture(GL_TEXTURE_2D, cobblestone_);
+            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+            glColor3f(1.0f, 1.0f, 1.0f);
+        } else {
+            palette::apply(palette::stone);
+        }
 
         // =====================================
         // 1. MAIN ENTRANCE PATH
         // =====================================
 
         // Entrance to waiting area
-        drawRect(0.0f, 46.0f, 4.0f, 8.0f, 0.04f);
-        // Short spur from the entrance plaza to the selected ground-level lift.
-        drawRect(-3.6f, 33.75f, 7.2f, 2.0f, 0.04f);
+        drawPathRect(0.0f, 46.0f, 4.0f, 8.0f, 0.04f);
 
         // 2. SIDE PERIMETER WALKWAYS
 
         // Left perimeter walkway
-        drawRect(-30.0f, 5.75f, 2.0f, 58.5f, 0.04f);
+        drawPathRect(-30.0f, 5.75f, 2.0f, 58.5f, 0.04f);
 
         // Right perimeter walkway
-        drawRect(30.0f, 5.75f, 2.0f, 58.5f, 0.04f);
+        drawPathRect(30.0f, 5.75f, 2.0f, 58.5f, 0.04f);
 
         // =====================================
         // 3. WAITING AREA SIDE CONNECTIONS
         // =====================================
 
         // Left and right horizontal paths
-        drawRect(-19.0f, 37.0f, 18.0f, 2.0f, 0.04f);
-        drawRect(19.0f, 37.0f, 18.0f, 2.0f, 0.04f);
+        drawPathRect(-19.0f, 37.0f, 18.0f, 2.0f, 0.04f);
+        drawPathRect(19.0f, 37.0f, 18.0f, 2.0f, 0.04f);
 
         // Existing curved corners - unchanged
         drawCurvedPath(-28.0f, 35.0f, 2.0f, 2.0f, 90.0f, 180.0f);
@@ -501,33 +664,25 @@ private:
         // 4. LOWER STATION BUILDING BRANCHES
         // =====================================
 
-        // Left restroom: branch from left entrance-side path
-        // Reaches the front entrance at z = 27
-        drawRect(-17.0f, 32.0f, 2.0f, 10.0f, 0.04f);
+        // Short branches from the side paths to the relocated plots.
+        drawPathRect(RESTROOM_X, 35.0f, 2.0f, 2.0f, 0.04f);
+        drawPathRect(SHOP_X, 35.5f, 2.0f, 1.0f, 0.04f);
 
-        // Right control building: branch from right entrance-side path
-        // Reaches the front entrance at z = 28
-        drawRect(18.0f, 32.5f, 2.0f, 9.0f, 0.04f);
+        // Connect the lower emergency stair foot to the waiting area edge.
+        drawPathRect(-11.0f, 32.3f, 1.8f, 3.4f, 0.04f);
 
-        // =====================================
-        // 5. UPPER STATION ELEVATOR ACCESS
-        // =====================================
-
-        // Rear-side paths meet the elevator entrances at z = -45.75.
-        drawRect(-16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
-        drawRect(16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
-
-        // Round the ends of the perimeter walkways into the rear paths.
-        drawRect(-30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
-        drawRect(30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
+        // Rear paths meet the upper elevator entrances and nearby plots.
+        drawPathRect(-16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
+        drawPathRect(16.5f, -45.75f, 21.0f, 2.0f, 0.04f);
+        drawPathRect(-30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
+        drawPathRect(30.0f, -33.125f, 2.0f, 19.25f, 0.04f);
         drawCurvedPath(-27.0f, -42.75f, 3.0f, 2.0f, 180.0f, 270.0f);
         drawCurvedPath(27.0f, -42.75f, 3.0f, 2.0f, 270.0f, 360.0f);
 
-        // Connect the rear paths to the backs of the two upper building plots.
-        drawRect(-18.0f, -42.875f, 2.0f, 5.75f, 0.04f);
-        drawRect(18.0f, -42.875f, 2.0f, 5.75f, 0.04f);
-
-        // Upper building plots are reached by the new rear-side branches above.
+        // The upper stair foot is at z = -42.65.
+        drawPathRect(-11.0f, -43.7f, 1.8f, 2.2f, 0.04f);
+        // Both upper plots now meet the rear path directly.
+        glPopAttrib();
     }
 
     void drawScenery(const PlotInfo& plot) const {
@@ -560,11 +715,6 @@ tower1.draw();
 tower2.draw();
 
 
-
-lowerStation.draw(true);
-upperStation.draw();
-
-
 Cable cable;
 
 cable.draw();
@@ -576,13 +726,14 @@ drawPaths();
     }
 
     GLuint scenery_ = 0;
+    GLuint cobblestone_ = 0;
     std::array<float, CABIN_COUNT> cabinDistances_{};
     std::array<float, CABIN_COUNT> cabinDwells_{};
     bool cabinPositionsReady_ = false;
     bool showCableRoute_ = false;
     Passenger passenger_;
     Robot cafeRobot_{CAFE_X, CAFE_Z};
-    SouvenirShop souvenirShop_{18.0f, 23.0f};
+    SouvenirShop souvenirShop_{SHOP_X, SHOP_Z};
     Lake lake_{-30.0f, -5.0f};
 };
 

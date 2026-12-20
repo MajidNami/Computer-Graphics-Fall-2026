@@ -185,7 +185,7 @@ void SouvenirShop::drawBuilding() const {
 
     palette::apply(palette::stone);
     boxAt(0.0f, 0.13f, 0.0f, 12.0f, 0.20f, 10.0f);
-    palette::apply(palette::sage);
+    palette::apply(palette::terracotta);
     boxAt(0.0f, 1.90f, -4.85f, 11.8f, 3.35f, 0.20f);
     for (float side : {-1.0f, 1.0f}) {
         boxAt(side * 5.85f, 0.85f, 0.0f, 0.20f, 1.25f, 9.7f);

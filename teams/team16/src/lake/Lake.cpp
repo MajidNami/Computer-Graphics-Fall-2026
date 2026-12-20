@@ -4,6 +4,7 @@
 #include "ScenePalette.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace team16 {
 namespace {
@@ -104,8 +105,8 @@ void drawWater() {
 
 void warmWood(int variation) {
     const float shade = 0.88f + 0.06f * (variation % 3);
-    const palette::Color wood = palette::wood;
-    glColor3f(wood.r * shade, wood.g * shade, wood.b * shade);
+    const palette::Color color = palette::terracotta;
+    glColor3f(color.r * shade, color.g * shade, color.b * shade);
 }
 
 void ring(float inner, float outer, float innerY, float outerY) {
@@ -244,6 +245,40 @@ void Lake::drawFish() const {
     }
     glPopMatrix();
     glPopAttrib();
+}
+
+void Lake::addWaterColliders(citylab::Context& ctx) const {
+    // Sample the same shoreline spline used by the water. Thin boxes follow
+    // its outline while leaving the bridge deck clear.
+    constexpr int samples = SHORE_SEGMENTS * 2;
+    constexpr float rowDepth = 0.5f;
+    std::array<ShorePosition, samples> outline{};
+    float minZ = 0.0f, maxZ = 0.0f;
+    for (int i = 0; i < samples; ++i) {
+        outline[i] = shorePosition(2.0f * PI * i / samples, 0.98f);
+        minZ = std::min(minZ, outline[i].z);
+        maxZ = std::max(maxZ, outline[i].z);
+    }
+    for (float z0 = minZ; z0 < maxZ; z0 += rowDepth) {
+        const float z1 = std::min(z0 + rowDepth, maxZ);
+        const float mid = (z0 + z1) * 0.5f;
+        std::vector<float> crossings;
+        for (int i = 0; i < samples; ++i) {
+            const ShorePosition a = outline[i], b = outline[(i + 1) % samples];
+            if ((a.z > mid) != (b.z > mid))
+                crossings.push_back(a.x + (mid - a.z) * (b.x - a.x) / (b.z - a.z));
+        }
+        std::sort(crossings.begin(), crossings.end());
+        auto add = [&](float left, float right) {
+            if (right <= left) return;
+            ctx.addCollider(glm::vec3(x_ + left, -0.1f, z_ + z0),
+                            glm::vec3(x_ + right, 0.60f, z_ + z1));
+        };
+        for (std::size_t i = 0; i + 1 < crossings.size(); i += 2) {
+            add(crossings[i], std::min(crossings[i + 1], -1.22f));
+            add(std::max(crossings[i], 1.22f), crossings[i + 1]);
+        }
+    }
 }
 
 void Lake::drawShore() const {
