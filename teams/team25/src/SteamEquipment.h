@@ -11,6 +11,7 @@ namespace team25::steam {
 
 // The compact equipment yard sits behind the central electrical court.
 void draw(const citylab::PlotInfo& plot);
+void drawRotors(const citylab::PlotInfo& plot, float angleDegrees);
 void addColliders(citylab::Context& ctx);
 glm::vec3 switchgearPosition(const citylab::PlotInfo& plot);
 

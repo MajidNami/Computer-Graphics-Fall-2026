@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "BatteryStorage.h"
+#include "CoolingSpray.h"
 #include "SteamEquipment.h"
 
 namespace team25 {
@@ -61,6 +62,9 @@ constexpr float kWorkshopDoorOpenDegrees = -82.0f;
 constexpr float kWorkshopDoorTravelSeconds = 2.5f;
 constexpr float kWorkshopDoorHoldSeconds = 3.0f;
 constexpr float kCartSegmentSeconds = 4.0f;
+constexpr float kCartWheelRadius = 0.28f;  // m
+constexpr float kRatedShaftSpeed = 180.0f;  // degrees/s
+constexpr float kShaftResponseSeconds = 2.8f;
 constexpr std::array<float, 3> kBatteryOffsets{{-2.05f, 0.0f, 2.05f}};
 constexpr int kChargeSegments = 5;
 
@@ -391,15 +395,28 @@ void drawInverterHall(glm::vec3 position) {
     box(kSteel, {0.0f, 1.76f, 5.95f}, {3.47f, 2.92f, 0.14f});
     for (int side : {-1, 1}) {
         box(kAmber, {side * 2.18f, 1.95f, 5.9f}, {0.24f, 3.59f, 0.30f});
-        for (int louver = 0; louver < 7; ++louver) {
-            box(kInk, {side * 5.63f, 1.92f + 0.23f * louver, 5.85f},
-                {3.59f, 0.085f, 0.23f});
-        }
+        box(kInk, {side * 5.63f, 2.61f, 5.73f}, {3.67f, 1.67f, 0.13f});
     }
     glPushMatrix();
     move({0.0f, 4.93f, 0.0f});
     pitchedRoof(18.9f, 12.55f, 1.26f);
     glPopMatrix();
+    glPopMatrix();
+}
+
+void drawInverterLouvers(glm::vec3 position, float angleDegrees) {
+    glPushMatrix();
+    move(position);
+    glScalef(0.56f, 0.86f, 0.73f);
+    for (float side : {-1.0f, 1.0f}) {
+        for (int slat = 0; slat < 7; ++slat) {
+            glPushMatrix();
+            move({side * 5.63f, 1.92f + 0.23f * slat, 5.86f});
+            glRotatef(angleDegrees, 1.0f, 0.0f, 0.0f);
+            box(kSteel, {0.0f, 0.0f, 0.10f}, {3.59f, 0.067f, 0.20f});
+            glPopMatrix();
+        }
+    }
     glPopMatrix();
 }
 
@@ -834,6 +851,33 @@ float workshopDoorAngle(float timeSeconds) {
                     ease(travelTime / kWorkshopDoorTravelSeconds));
 }
 
+float louverAngle(double seconds) {
+    constexpr float kOpenDegrees = 52.0f;
+    constexpr double kCycleSeconds = 12.0;
+    constexpr double kTravelSeconds = 2.0;
+    const double phase = std::fmod(seconds, kCycleSeconds);
+    const double travel = std::min(phase, kCycleSeconds - 2.0 - phase);
+    return -kOpenDegrees * ease(static_cast<float>(travel / kTravelSeconds));
+}
+
+class TurbineDrive {
+public:
+    void update(float dt, float sunlight) {
+        const float target = kRatedShaftSpeed * sunlight;
+        const float difference = speed_ - target;
+        const float ramp = -std::expm1(-dt / kShaftResponseSeconds);
+        angle_ = std::fmod(angle_ + target * dt + difference * kShaftResponseSeconds * ramp, 360.0f);
+        speed_ += (target - speed_) * ramp;
+        if (target == 0.0f && speed_ < 0.1f) speed_ = 0.0f;
+    }
+
+    float angle() const { return angle_; }
+
+private:
+    float speed_ = 0.0f;
+    float angle_ = 0.0f;
+};
+
 struct CubicBezier {
     glm::vec2 p0;
     glm::vec2 p1;
@@ -874,7 +918,7 @@ CartPose cartPose(float timeSeconds) {
     return {segment.position(t), glm::degrees(std::atan2(direction.x, direction.y))};
 }
 
-void drawMaintenanceCart(const CartPose& pose) {
+void drawMaintenanceCart(const CartPose& pose, float wheelAngle) {
     glPushMatrix();
     move({pose.position.x, 0.05f, pose.position.y});
     glRotatef(pose.headingDegrees, 0.0f, 1.0f, 0.0f);
@@ -888,10 +932,14 @@ void drawMaintenanceCart(const CartPose& pose) {
         box(kIvory, {x * 0.74f, 0.59f, 1.20f}, {0.24f, 0.13f, 0.07f});
         for (float z : {-0.79f, 0.79f}) {
             glPushMatrix();
-            move({x - 0.11f, 0.28f, z});
+            move({x, kCartWheelRadius, z});
+            glRotatef(wheelAngle, 1.0f, 0.0f, 0.0f);
+            const float outside = x < 0.0f ? -0.12f : 0.12f;
+            box(kPaving, {outside, 0.085f, 0.0f}, {0.025f, 0.23f, 0.052f});
+            move({-0.11f, 0.0f, 0.0f});
             glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
             color(kInk);
-            shapes::cylinder(0.28f, 0.22f, 12);
+            shapes::cylinder(kCartWheelRadius, 0.22f, 12);
             glPopMatrix();
         }
     }
@@ -1038,13 +1086,16 @@ public:
         const Site site(ctx.plot());
         leverPosition_ = site.powerLever();
         tracker_.init(ctx, site);
+        spray_.init(ctx);
         workshopPosition_ = site.workshop;
+        inverterPosition_ = site.inverter;
         registerColliders(ctx, site);
         steam::addColliders(ctx);
         scenery_ = glGenLists(3);
         if (scenery_ == 0) throw std::runtime_error("Could not allocate the Team 25 display lists");
         glNewList(scenery_, GL_COMPILE);
         drawSite(site, ctx.plot());
+        spray_.drawFixture();
         glEndList();
         glNewList(scenery_ + kLitFixtures, GL_COMPILE);
         drawPowerFixtures(site, ctx.plot(), true);
@@ -1056,12 +1107,19 @@ public:
 
     void update(const citylab::Frame& frame) override {
         tracker_.update(frame.time);
-        storage_.update(frame.dt, solarOutput(frame));
+        const float sunlight = solarOutput(frame);
+        storage_.update(frame.dt, sunlight);
+        turbine_.update(frame.dt, sunlight);
+        spray_.update(frame.dt);
         const float target = storage_.usingBattery() ? kBatteryLeverAngle : kDirectLeverAngle;
         leverElapsed_ = std::min(leverElapsed_ + frame.dt, kLeverTravelSeconds);
         leverAngle_ = glm::mix(leverStartAngle_, target, ease(leverElapsed_ / kLeverTravelSeconds));
         doorAngle_ = workshopDoorAngle(frame.time);
-        cart_ = cartPose(frame.time);
+        louverAngle_ = louverAngle(frame.time);
+        const CartPose next = cartPose(frame.time);
+        const float travel = glm::length(next.position - cart_.position);
+        wheelAngle_ = std::fmod(wheelAngle_ + glm::degrees(travel / kCartWheelRadius), 360.0f);
+        cart_ = next;
     }
 
     void onKey(int key) override {
@@ -1075,11 +1133,15 @@ public:
 
     void reset() override {
         tracker_.reset();
+        spray_.reset();
+        turbine_ = TurbineDrive{};
         storage_ = BatteryStorage{};
         leverAngle_ = kDirectLeverAngle;
         leverStartAngle_ = kDirectLeverAngle;
         leverElapsed_ = kLeverTravelSeconds;
         doorAngle_ = kWorkshopDoorRestDegrees;
+        louverAngle_ = 0.0f;
+        wheelAngle_ = 0.0f;
         cart_ = cartPose(0.0f);
         showRoute_ = false;
     }
@@ -1091,7 +1153,10 @@ public:
         drawStorageControls(leverPosition_, leverAngle_, storage_.charge());
         tracker_.draw();
         drawWorkshopDoor(workshopPosition_, doorAngle_);
-        drawMaintenanceCart(cart_);
+        drawInverterLouvers(inverterPosition_, louverAngle_);
+        drawMaintenanceCart(cart_, wheelAngle_);
+        steam::drawRotors(ctx.plot(), turbine_.angle());
+        spray_.drawParticles();
         if (showRoute_) drawCartRoute();
     }
 
@@ -1101,12 +1166,17 @@ private:
     GLuint scenery_ = 0;
     glm::vec3 leverPosition_{0.0f};
     SolarTracker tracker_;
+    CoolingSpray spray_;
+    TurbineDrive turbine_;
     glm::vec3 workshopPosition_{0.0f};
+    glm::vec3 inverterPosition_{0.0f};
     BatteryStorage storage_;
     float leverAngle_ = kDirectLeverAngle;
     float leverStartAngle_ = kDirectLeverAngle;
     float leverElapsed_ = kLeverTravelSeconds;
     float doorAngle_ = kWorkshopDoorRestDegrees;
+    float louverAngle_ = 0.0f;
+    float wheelAngle_ = 0.0f;
     CartPose cart_ = cartPose(0.0f);
     bool showRoute_ = false;
 };
