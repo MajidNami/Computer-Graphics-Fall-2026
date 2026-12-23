@@ -977,6 +977,12 @@ void drawCartRoute() {
         }
     }
     glEnd();
+    const auto midpoint = kCartRoute.front().position(0.5f);
+    glPushMatrix();
+    move({midpoint.x, height, midpoint.y});
+    color({1.0f, 0.18f, 0.12f});
+    shapes::sphere(0.18f, 12, 8);
+    glPopMatrix();
     glPopAttrib();
 }
 

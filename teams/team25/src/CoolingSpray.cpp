@@ -18,7 +18,7 @@ constexpr float kMinLifetime = 0.42f, kMaxLifetime = 0.66f;  // s
 }  // namespace
 
 void CoolingSpray::init(citylab::Context& ctx) {
-    basin_ = {3.60f, 0.0f, -0.285f * ctx.plot().depth};
+    basin_ = {4.50f, 0.0f, -0.235f * ctx.plot().depth};
     ctx.addCollider(basin_ + glm::vec3(-kBasinHalfWidth, 0.0f, -kBasinHalfWidth),
                     basin_ + glm::vec3(kBasinHalfWidth, 1.0f, kBasinHalfWidth));
     reset();
