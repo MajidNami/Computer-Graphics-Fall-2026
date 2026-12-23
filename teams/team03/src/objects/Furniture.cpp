@@ -13,13 +13,15 @@ namespace team03 {
 namespace {
 
 constexpr float Pi = 3.14159265f;
+// These legs meet an opaque floor and the underside of a seat or tabletop.
+constexpr unsigned CoveredLegEnds = drawing::BoxTop | drawing::BoxBottom;
 
-void drawLocalBox(const Vec3& position, const Vec3& dimensions, const Color& color) {
+void drawLocalBox(const Vec3& position, const Vec3& dimensions, const Color& color, unsigned coveredFaces = 0) {
     Transform transform{};
     transform.position = position;
     transform.scale = dimensions;
 
-    drawing::drawBox(transform, color);
+    drawing::drawBox(transform, color, coveredFaces);
 }
 
 BookshelfPalette makeBookshelfPalette(const FurnitureInstance& item) {
@@ -46,7 +48,7 @@ void drawStudyTable(const FurnitureInstance& item) {
     for (float sx : {-1.0f, 1.0f}) {
         for (float sz : {-1.0f, 1.0f}) {
             drawLocalBox({sx * (w / 2.0f - 0.10f), h / 2.0f - 0.05f, sz * (d / 2.0f - 0.10f)},
-                         {0.10f, h - 0.10f, 0.10f}, item.secondaryColor);
+                         {0.10f, h - 0.10f, 0.10f}, item.secondaryColor, CoveredLegEnds);
         }
     }
 }
@@ -60,12 +62,12 @@ void drawRoundKidsTable(const FurnitureInstance& item) {
 
     drawLocalBox({0.0f, h - 0.04f, 0.0f}, {w * 0.52f, 0.08f, d * 0.94f}, item.primaryColor);
 
-    drawLocalBox({0.0f, h / 2.0f - 0.04f, 0.0f}, {0.14f, h - 0.08f, 0.14f}, item.secondaryColor);
+    drawLocalBox({0.0f, h / 2.0f - 0.04f, 0.0f}, {0.14f, h - 0.08f, 0.14f}, item.secondaryColor, CoveredLegEnds);
 
     drawLocalBox({0.0f, 0.10f, 0.0f}, {0.85f, 0.08f, 0.85f}, item.secondaryColor);
 }
 
-void drawChair(const FurnitureInstance& item) {
+void drawChair(const FurnitureInstance& item, unsigned coveredLegFaces) {
     const float w = item.transform.scale.x;
     const float d = item.transform.scale.z;
 
@@ -74,11 +76,11 @@ void drawChair(const FurnitureInstance& item) {
     for (float sx : {-1.0f, 1.0f}) {
         for (float sz : {-1.0f, 1.0f}) {
             drawLocalBox({sx * (w / 2.0f - 0.08f), 0.21f, sz * (d / 2.0f - 0.08f)}, {0.08f, 0.42f, 0.08f},
-                         item.secondaryColor);
+                         item.secondaryColor, coveredLegFaces);
         }
     }
 
-    drawLocalBox({0.0f, 0.68f, -d / 2.0f + 0.06f}, {w, 0.44f, 0.08f}, item.primaryColor);
+    drawLocalBox({0.0f, 0.68f, -d / 2.0f + 0.06f}, {w, 0.44f, 0.08f}, item.primaryColor, drawing::BoxBottom);
 }
 
 void drawStool(const FurnitureInstance& item) {
@@ -91,12 +93,12 @@ void drawStool(const FurnitureInstance& item) {
     for (float sx : {-1.0f, 1.0f}) {
         for (float sz : {-1.0f, 1.0f}) {
             drawLocalBox({sx * (w / 2.0f - 0.08f), (h - 0.10f) / 2.0f, sz * (d / 2.0f - 0.08f)},
-                         {0.07f, h - 0.10f, 0.07f}, item.secondaryColor);
+                         {0.07f, h - 0.10f, 0.07f}, item.secondaryColor, CoveredLegEnds);
         }
     }
 }
 
-void drawReadingBench(const FurnitureInstance& item) {
+void drawReadingBench(const FurnitureInstance& item, unsigned coveredLegFaces) {
     const float w = item.transform.scale.x;
     const float d = item.transform.scale.z;
 
@@ -107,7 +109,7 @@ void drawReadingBench(const FurnitureInstance& item) {
     for (float sx : {-1.0f, 1.0f}) {
         for (float sz : {-1.0f, 1.0f}) {
             drawLocalBox({sx * (w / 2.0f - 0.12f), 0.21f, sz * (d / 2.0f - 0.10f)}, {0.10f, 0.42f, 0.10f},
-                         item.secondaryColor);
+                         item.secondaryColor, coveredLegFaces);
         }
     }
 }
@@ -117,7 +119,7 @@ void drawReceptionDesk(const FurnitureInstance& item) {
     const float h = item.transform.scale.y;
     const float d = item.transform.scale.z;
 
-    drawLocalBox({0.0f, h / 2.0f - 0.08f, 0.0f}, {w, h - 0.16f, d}, item.primaryColor);
+    drawLocalBox({0.0f, h / 2.0f - 0.08f, 0.0f}, {w, h - 0.16f, d}, item.primaryColor, drawing::BoxBottom);
 
     drawLocalBox({0.0f, h - 0.04f, 0.0f}, {w + 0.18f, 0.08f, d + 0.18f}, item.secondaryColor);
 
@@ -147,7 +149,7 @@ void drawToyBox(const FurnitureInstance& item) {
     const float h = item.transform.scale.y;
     const float d = item.transform.scale.z;
 
-    drawLocalBox({0.0f, h / 2.0f, 0.0f}, {w, h, d}, item.primaryColor);
+    drawLocalBox({0.0f, h / 2.0f, 0.0f}, {w, h, d}, item.primaryColor, drawing::BoxBottom);
 
     drawLocalBox({0.0f, h - 0.06f, 0.0f}, {w + 0.10f, 0.12f, d + 0.10f}, item.secondaryColor);
 }
@@ -167,7 +169,7 @@ void drawBottomShelfSupport(const FurnitureInstance& item) {
                  item.secondaryColor);
 }
 
-void drawFurnitureItem(const FurnitureInstance& item) {
+void drawFurnitureItem(const FurnitureInstance& item, unsigned coveredLegFaces) {
     glPushMatrix();
 
     glTranslatef(item.transform.position.x, item.transform.position.y, item.transform.position.z);
@@ -179,11 +181,11 @@ void drawFurnitureItem(const FurnitureInstance& item) {
 
         case FurnitureKind::RoundKidsTable: drawRoundKidsTable(item); break;
 
-        case FurnitureKind::Chair: drawChair(item); break;
+        case FurnitureKind::Chair: drawChair(item, coveredLegFaces); break;
 
         case FurnitureKind::Stool: drawStool(item); break;
 
-        case FurnitureKind::ReadingBench: drawReadingBench(item); break;
+        case FurnitureKind::ReadingBench: drawReadingBench(item, coveredLegFaces); break;
 
         case FurnitureKind::ReceptionDesk: drawReceptionDesk(item); break;
 
@@ -277,9 +279,10 @@ void registerRotatedCollider(citylab::Context& ctx, const FurnitureInstance& ite
 
 }  // namespace
 
-void drawFurniture(const std::vector<FurnitureInstance>& items) {
+void drawFurniture(const std::vector<FurnitureInstance>& items, bool floorCoversFeet) {
+    const unsigned coveredLegFaces = floorCoversFeet ? CoveredLegEnds : drawing::BoxTop;
     for (const auto& item : items) {
-        drawFurnitureItem(item);
+        drawFurnitureItem(item, coveredLegFaces);
     }
 }
 

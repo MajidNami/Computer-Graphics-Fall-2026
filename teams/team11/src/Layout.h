@@ -7,6 +7,7 @@
 // moving a building, adding a tree or changing a colour never means editing a
 // vertex. The plan is made once, in Zone::init().
 
+#include <array>
 #include <vector>
 
 #include "Car.h"
@@ -20,6 +21,17 @@ struct Circuit {
     glm::vec2 center{0.0f, 0.0f};
     float radiusX = 27.0f, radiusZ = 13.5f;  // half sizes of the centre line
     float roadHalfWidth = 2.75f;
+
+    // The four cubic Bezier control polygons of the centre line, in plot (x, z).
+    // Each segment stores P0, P1, P2, P3. The road ribbon and the animated
+    // vehicle both use these same control points.
+    static constexpr int kArcSamples = 128;
+    std::vector<std::array<glm::vec2, 4>> segments;
+    // Arc-length lookup tables built once with the circuit, so drawing the
+    // animated car does not recompute path lengths or allocate every frame.
+    std::vector<std::array<float, kArcSamples + 1>> arcLengths;
+    std::vector<float> segmentLengths;
+    float pathLength = 0.0f;
 
     std::vector<glm::vec2> points;  // the centre line, sampled (x, z)
     std::vector<glm::vec2> tangents;  // unit tangent at every sample
@@ -90,7 +102,6 @@ struct SitePlan {
     Rect gatePlaza{0, 0, 0, 0};   // the paved square just inside the gate
     std::vector<Rect> paths;
     std::vector<Bay> bays;
-    std::vector<CarSpot> circuitCars;
 
     float carpetHalfWidth = 2.5f;
     std::vector<CarpetPiece> carpet;

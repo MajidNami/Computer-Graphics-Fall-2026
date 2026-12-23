@@ -3,19 +3,13 @@
   "plot": "CO-5",
   "result": "pass",
   "failures": 0,
-  "warnings": 2,
+  "warnings": 1,
   "checks": [
-    {
-      "id": "registry",
-      "title": "registered",
-      "status": "WARN",
-      "detail": "not in city/registry.json yet; checked on free plot CO-5"
-    },
     {
       "id": "folder",
       "title": "folder size",
       "status": "PASS",
-      "detail": "1.1 MB in 34 files (limit 15 MB)"
+      "detail": "10.7 MB in 57 files (limit 15 MB)"
     },
     {
       "id": "start",
@@ -27,13 +21,13 @@
       "id": "speed",
       "title": "fast enough",
       "status": "WARN",
-      "detail": "draw() 7.21 ms on average, 12.56 ms at most (use display lists for static parts)"
+      "detail": "draw() 6.04 ms on average, 25.81 ms at most (use display lists for static parts)"
     },
     {
       "id": "budget",
       "title": "vertex budget",
       "status": "PASS",
-      "detail": "77 838 of 100 000 vertices per frame"
+      "detail": "78 582 of 100 000 vertices per frame"
     },
     {
       "id": "bounds",
@@ -45,7 +39,7 @@
       "id": "animation",
       "title": "moving geometry",
       "status": "INFO",
-      "detail": "no moving geometry found in one second (colour or texture animation is not detected)"
+      "detail": "geometry moves over time"
     },
     {
       "id": "lights",
@@ -57,7 +51,7 @@
       "id": "textures",
       "title": "textures",
       "status": "PASS",
-      "detail": "0 of 16 textures, 105 colliders"
+      "detail": "0 of 16 textures, 103 colliders"
     },
     {
       "id": "gate",
@@ -73,14 +67,14 @@
     }
   ],
   "metrics": {
-    "folder_bytes": 1144186,
-    "files": 34,
-    "draw_ms_avg": 7.2071494,
-    "draw_ms_max": 12.564698,
-    "update_ms_avg": 0.000549422222,
-    "vertices": 77838,
-    "primitives": 25946,
-    "moving_geometry": false,
+    "folder_bytes": 11230708,
+    "files": 57,
+    "draw_ms_avg": 6.042584,
+    "draw_ms_max": 25.808206,
+    "update_ms_avg": 0.00347806667,
+    "vertices": 78582,
+    "primitives": 26290,
+    "moving_geometry": true,
     "lights_day": 0,
     "lights_night": 0
   },

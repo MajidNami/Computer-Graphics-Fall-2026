@@ -1,5 +1,11 @@
 #include <citylab/CityLab.h>
 
+#include "animation/BookDelivery.h"
+#include "animation/Fountain.h"
+#include "animation/LibraryDisplays.h"
+#include "animation/LibraryMechanisms.h"
+#include "animation/Orrery.h"
+
 #include "scene/Ground.h"
 #include "scene/LandscapeDetails.h"
 #include "scene/Landscaping.h"
@@ -27,77 +33,79 @@ using namespace citylab;
 
 class MyZone : public Zone {
 public:
+    ~MyZone() override {
+        if (staticList_ != 0) {
+            glDeleteLists(staticList_, 1);
+        }
+    }
+
     void init(Context& ctx) override {
-        // Create the scene layout.
         layout_ = createLayout(ctx.plot());
-
-        // Create ground and paths.
         ground_ = createGroundPlan(layout_);
-
-        // Create landscaping.
         gardens_ = createLandscaping(layout_, ground_);
 
-        // Main library.
         mainLibrary_ = createMainLibrary(layout_.mainLibrary);
-
-        // Reading pavilion.
         readingPavilion_ = createReadingPavilion(layout_.readingPavilion);
-
-        // Children's library.
         childrenLibrary_ = createChildrenLibrary(layout_.childrenLibrary);
-
-        // Custom sawtooth roof.
         libraryRoof_ = createLibraryRoof(mainLibrary_);
-
-        // Hinged entrance door.
         mainDoor_ = createMainDoor(mainLibrary_.placement);
-
-        // Hinged children's window.
         childrenWindow_ = createChildrenWindow(childrenLibrary_.placement);
-
-        // Bonus geometry.
         bonusGeometry_ = createBonusGeometry(layout_);
 
-        // Landscape detail colliders.
         registerLandscapeDetailColliders(ctx, layout_);
-
-        // Main library colliders.
         registerMainLibraryColliders(ctx, mainLibrary_);
-
-        // Main exterior entrance colliders.
         registerMainExteriorColliders(ctx, mainLibrary_.placement);
-
-        // Reading pavilion colliders.
         registerReadingPavilionColliders(ctx, readingPavilion_);
-
-        // Children's library colliders.
         buildingParts::registerColliders(ctx, childrenLibrary_);
-
-        // Children's exterior colliders.
         registerChildrenExteriorColliders(ctx, childrenLibrary_.placement);
-
-        // Landmark and plaza colliders.
         registerLandmarkColliders(ctx, layout_.landmark);
-
-        // Hinged door collider.
         registerHingedCollider(ctx, mainLibrary_.placement, mainDoor_);
-
-        // Hinged window collider.
         registerHingedCollider(ctx, childrenWindow_.isDoor ? mainLibrary_.placement : childrenLibrary_.placement,
                                childrenWindow_);
-
-        // Bonus geometry colliders.
         registerBonusColliders(ctx, bonusGeometry_);
 
-        // Compile all static geometry once.
-        compileDisplayList();
+        mechanisms_.init(layout_, ctx);
+        orrery_.init(layout_, ctx);
+        delivery_.init(layout_, ctx, gardens_);
+        fountain_.init(layout_, ctx, gardens_);
+        displays_.init(layout_, ctx);
+
+        // The delivery court and fountain reposition garden beds before compilation.
+        compileStaticScene();
 
         ctx.log("Public library initialized");
 
         ctx.log("Static geometry compiled into display list");
     }
 
-    void draw(const Context&) const override { glCallList(displayList_); }
+    void draw(const Context&) const override {
+        glCallList(staticList_);
+        drawDynamicScene();
+    }
+
+    void update(const Frame& frame) override {
+        mechanisms_.update(frame);
+        orrery_.update(frame.time);
+        delivery_.update(frame.time);
+        fountain_.update(frame.dt);
+        displays_.update(frame.time);
+    }
+
+    void onKey(int key) override {
+        if (key == 'h') {
+            mechanisms_.queueHatchToggle();
+        } else if (key == 'b') {
+            delivery_.queueOverlayToggle();
+        }
+    }
+
+    void reset() override {
+        mechanisms_.reset();
+        orrery_.update(0.0);
+        delivery_.reset();
+        fountain_.reset();
+        displays_.update(0.0);
+    }
 
 private:
     SceneLayout layout_{};
@@ -120,66 +128,58 @@ private:
 
     BonusGeometryModel bonusGeometry_{};
 
-    GLuint displayList_ = 0;
+    LibraryMechanisms mechanisms_{};
+    Orrery orrery_{};
+    BookDelivery delivery_{};
+    Fountain fountain_{};
+    LibraryDisplays displays_{};
 
-    // Compile the complete static scene.
-    void compileDisplayList() {
-        displayList_ = glGenLists(1);
+    GLuint staticList_ = 0;
 
-        if (displayList_ == 0) {
+    void compileStaticScene() {
+        staticList_ = glGenLists(1);
+
+        if (staticList_ == 0) {
             throw std::runtime_error("Failed to create scene display list");
         }
 
-        glNewList(displayList_, GL_COMPILE);
-
-        drawScene();
-
+        glNewList(staticList_, GL_COMPILE);
+        drawStaticScene();
         glEndList();
     }
 
-    // Draw all static scene geometry.
-    void drawScene() const {
-        // Ground and pedestrian paths.
+    void drawDynamicScene() const {
+        mechanisms_.drawDynamic();
+        orrery_.drawDynamic();
+        delivery_.drawDynamic();
+        fountain_.drawDynamic();
+        displays_.drawDynamic();
+        delivery_.drawOverlay();
+    }
+
+    void drawStaticScene() const {
         drawGround(layout_, ground_);
-
-        // Gardens and trees.
         drawLandscaping(gardens_);
-
-        // Outdoor decorations.
         drawLandscapeDetails(layout_, ground_, gardens_);
 
-        // Main library and furniture.
         drawMainLibrary(mainLibrary_);
-
-        // Main library exterior decorations.
         drawMainExterior(mainLibrary_.placement);
-
-        // Main library interior decorations.
         drawMainInteriorDetails(mainLibrary_);
-
-        // Reading pavilion.
         drawReadingPavilion(readingPavilion_);
-
-        // Children's library and furniture.
         buildingParts::draw(childrenLibrary_);
-
-        // Children's exterior decorations.
         drawChildrenExterior(childrenLibrary_.placement);
-
-        // Custom sawtooth roof.
         drawLibraryRoof(libraryRoof_, mainLibrary_.placement);
 
-        // Landmark and plaza furniture.
         drawLandmark(layout_.landmark);
-
-        // Hinged entrance door.
         drawHingedPart(mainLibrary_.placement, mainDoor_);
-
-        // Hinged children's window.
         drawHingedPart(childrenLibrary_.placement, childrenWindow_);
-
-        // Bonus geometry.
         drawBonusGeometry(bonusGeometry_);
+
+        mechanisms_.drawStatic();
+        orrery_.drawStatic();
+        delivery_.drawStatic();
+        fountain_.drawStatic();
+        displays_.drawStatic();
     }
 };
 

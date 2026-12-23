@@ -30,7 +30,7 @@ geometry while maintaining a functional and visually consistent environment.
 | Phase | What we built | Status |
 |---|---|---|
 | 1 | Static geometry, buildings, interiors, landscaping, transformations and bonus features | Completed |
-| 2 | - | Not started |
+| 2 | Animated library mechanisms, exhibits, delivery and landscape | Implemented |
 | 3 | - | Not started |
 
 ## 1. Master Plan
@@ -1327,3 +1327,203 @@ object proportions, collision handling and performance.
 
 The static scene satisfies the official CityLab check
 and remains within the specified vertex budget.
+
+## Phase 2 — Animate the Plot
+
+The Public Library adds book returns, a delivery route, and exhibits to the existing `CU-3` plot. The main library, children's library, reading pavilion, open-book landmark, paths, and Phase 1 interiors remain in service. Five of the 26 planted beds were repositioned to make room for the west delivery court and east fountain. The existing information stands, recursive trees, and vases retain their original placements.
+
+### Requirements and evidence
+
+| Phase 2 requirement | Implementation and evidence | Source files and functions |
+|---|---|---|
+| Six distinct moving elements in at least three areas, one visible from the gate | Seven types across the plaza, children's library and garden, west service court, reading pavilion, main foyer, and east garden. The eye-level entrance view shows the kiosk and pavilion shades. | [MyZone.cpp](src/MyZone.cpp) `MyZone::update()`, `MyZone::drawDynamicScene()`. The moving-elements table identifies each animation's functions. |
+| At least three nested frames and two simultaneous joints | The Sun axle carries the Earth frame, whose axle carries the Moon frame. Both joints rotate through 360°. | [Orrery.cpp](src/animation/Orrery.cpp) `Orrery::update()`, `Orrery::drawDynamic()` |
+| Key-triggered and time-triggered easing, at least one second each, with an offset rotation of at least 45° | The `h` hatch swings 65° in 1.4 seconds after any braking. The vent eases between 8° and 38° in 2.2-second legs. Both use upper-edge pivots. | [MyZone.cpp](src/MyZone.cpp) `MyZone::onKey()`. [LibraryMechanisms.cpp](src/animation/LibraryMechanisms.cpp) `ReturnHatchMotion::toggle()`, `ReturnHatchMotion::advance()`, `LibraryMechanisms::update()`, `smoothstep()`, `rotatePullUpPanel()` |
+| At least three cubic Bézier pieces, 30 m of path, C1 joins, derivative heading, and key-controlled display | Six pieces over 38.149 m. The cart points along the derivative and `b` shows the curve, control polygons, control points, and midpoint marker. | [BookRoute.cpp](src/animation/BookRoute.cpp) `BookRoute::init()`, `BookRouteSegment::point()`, `BookRouteSegment::derivative()`, `BookRoute::sampleAtDistance()`. [BookDelivery.cpp](src/animation/BookDelivery.cpp) `BookDelivery::update()`, `BookDelivery::drawOverlay()`. [MyZone.cpp](src/MyZone.cpp) `MyZone::onKey()` |
+| At least 100 simultaneous particles with Euler integration, gravity, a second acceleration, randomized emission, and aging | The fountain renders 128 continuously recycled droplets. Gravity and horizontal wind affect velocity. Direction, speed, lifetime, and radius vary by particle. Size and color change with age. | [Fountain.cpp](src/animation/Fountain.cpp) `FountainParticles::emit()`, `FountainParticles::update()`, `advanceDropletEuler()`, `Fountain::drawDynamic()` |
+| Phase 1 integration, reset, and performance | Initialization registers static colliders and compiles the scene once. Updates advance state and consume queued controls. Const drawing replays the static list and submits live geometry. F8 resets all motion and hides the overlay. See the validation results below. | [MyZone.cpp](src/MyZone.cpp) `MyZone::init()`, `MyZone::compileStaticScene()`, `MyZone::drawStaticScene()`, `MyZone::update()`, `MyZone::draw()`, `MyZone::reset()` |
+
+| Phase 1 feature | Regression evidence |
+|---|---|
+| Buildings, major paths, gate, and stairs | A manual walkthrough of the optimized static scene verified all three entrances and both directions on the stairs. The integrated scene's collision test reached all three buildings from the gate, climbed to the 4.70 m landing, and descended to the 0.20 m floor. [Layout](src/scene/Layout.cpp) · [Main library](src/buildings/MainLibrary.cpp) |
+| Landmark, custom shapes, and both Phase 1 pivots | The open book, curved page, roof prism, entrance door, and children's window still render at their accepted placements. [Landmark](src/objects/Landmark.cpp) · [Custom shapes](src/objects/CustomShapes.cpp) · [Hinges](src/objects/HingedParts.cpp) |
+| Reuse and hierarchy | The 10 study tables, 56 chairs, and 20 tall bookshelves keep their instances. The building → floor → shelf → book row chain stays in place. [Furniture](src/objects/Furniture.cpp) · [Bookshelves](src/objects/Bookshelf.cpp) |
+| Phase 1 bonuses and report | Static display list, sheared stands, recursive trees, and revolved vases all remain. The original 14 report PNGs and their links are preserved. [Bonus geometry](src/objects/BonusGeometry.cpp) |
+
+### Moving elements
+
+| Element and region | Parameters and behavior | Animation principle or dependency | Source files and functions |
+|---|---|---|---|
+| Book-return hatch and tray, entrance plaza | `h` toggles a 0°–65° swing around the upper hinge. The tray extends 0.43 m once the flap clears 42°. | Slow-in and slow-out at the endpoints. The tray follows the flap and retracts as it approaches the slot. | [LibraryMechanisms.cpp](src/animation/LibraryMechanisms.cpp) `ReturnHatchMotion::advance()`, `LibraryMechanisms::update()`, `LibraryMechanisms::drawDynamic()` |
+| Vent, children's library | Five timed keyframes over a 6.10 s cycle. Opens and closes over 2.20 s per leg with 0.85 s dwells. | Easing and an arc about the upper edge. | [LibraryMechanisms.cpp](src/animation/LibraryMechanisms.cpp) `LibraryMechanisms::loadVentKeyframes()`, `LibraryMechanisms::update()`, `LibraryMechanisms::drawDynamic()` |
+| Orrery, children's garden | Runs continuously with Earth and Moon joint periods of 16 s and 5 s. | Orbital arcs and parent-child motion. | [Orrery.cpp](src/animation/Orrery.cpp) `Orrery::update()`, `Orrery::drawDynamic()` |
+| Book-delivery cart, west service court | Travels continuously at 1.4 m/s along the closed route. The wheels roll with distance and the front tracks the tangent. | The wheels follow the cart's travel and the path determines its orientation. | [BookDelivery.cpp](src/animation/BookDelivery.cpp) `BookDelivery::update()`, `BookDelivery::drawDynamic()` |
+| Four shade panels, reading pavilion | One continuously running motion type with a 9 s period, 12° center, 12° amplitude, and four quarter-cycle offsets. | Staggered pendular arcs above the pedestrian approach. | [LibraryDisplays.cpp](src/animation/LibraryDisplays.cpp) `LibraryDisplays::update()`, `LibraryDisplays::drawDynamic()` |
+| Book carousel, main-library foyer | The display rotates around its post once every 30 s. | Continuous 12°/s rotation for browsing covers from the aisle. | [LibraryDisplays.cpp](src/animation/LibraryDisplays.cpp) `LibraryDisplays::update()`, `LibraryDisplays::drawDynamic()` |
+| Fountain, east garden | The nozzle continuously emits new droplets as the 128 live droplets rise and descend into the basin. | Ballistic arcs and tapering droplet size and color as the spray disperses. | [Fountain.cpp](src/animation/Fountain.cpp) `FountainParticles::emit()`, `FountainParticles::update()`, `Fountain::drawDynamic()` |
+
+### Bézier path and constant travel speed
+
+The stops in court-local XZ metres are `(-6,0)`, `(-3,-5)`, `(4,-5)`, `(7,0)`, `(3,5)`, and `(-3,5)`. The cart uses the uniform Catmull–Rom curve through those stops. With wraparound indices, the derivative at stop `Sᵢ` is `(Sᵢ₊₁ − Sᵢ₋₁)/2`. Converting each Hermite interval to Bézier divides the derivative by three to obtain the displacement from an endpoint to its adjacent control point.
+
+| Segment | P₀ | P₁ | P₂ | P₃ |
+|---|---|---|---|---|
+| 0 | `(-6,0)` | `(-6,-5/3)` | `(-14/3,-25/6)` | `(-3,-5)` |
+| 1 | `(-3,-5)` | `(-4/3,-35/6)` | `(7/3,-35/6)` | `(4,-5)` |
+| 2 | `(4,-5)` | `(17/3,-25/6)` | `(43/6,-5/3)` | `(7,0)` |
+| 3 | `(7,0)` | `(41/6,5/3)` | `(14/3,25/6)` | `(3,5)` |
+| 4 | `(3,5)` | `(4/3,35/6)` | `(-3/2,35/6)` | `(-3,5)` |
+| 5 | `(-3,5)` | `(-9/2,25/6)` | `(-6,5/3)` | `(-6,0)` |
+
+`B(u) = (1−u)³P₀ + 3(1−u)²uP₁ + 3(1−u)u²P₂ + u³P₃`. Adjacent endpoint positions agree in both components, including the final join. The derivative endpoints `3(P₃−P₂)` and `3(Q₁−Q₀)` also agree in both components.
+
+| Join | Shared position (m) | Incoming derivative | Outgoing derivative |
+|---|---|---|---|
+| 0 → 1 | `(-3,-5)` | `(5,-2.5)` | `(5,-2.5)` |
+| 1 → 2 | `(4,-5)` | `(5,2.5)` | `(5,2.5)` |
+| 2 → 3 | `(7,0)` | `(-0.5,5)` | `(-0.5,5)` |
+| 3 → 4 | `(3,5)` | `(-5,2.5)` | `(-5,2.5)` |
+| 4 → 5 | `(-3,5)` | `(-4.5,-2.5)` | `(-4.5,-2.5)` |
+| 5 → 0 | `(-6,0)` | `(0,-5)` | `(0,-5)` |
+
+For segment 0 at `u = 1/2`, de Casteljau interpolation gives the following successive midpoint levels.
+
+```text
+First    (-6,-5/6), (-16/3,-35/12), (-23/6,-55/12)
+Second   (-17/3,-15/8), (-55/12,-15/4)
+Final    (-41/8,-45/16) = (-5.125,-2.8125)
+```
+
+The marker is drawn at `(-35.125, 0.19, -25.8125)` in plot coordinates, in the raised debug plane. The route table sums 96 chord intervals per piece for a length of **38.14888 m**. The denser cross-check measured **38.14931 m**, with a largest measured join discrepancy below `5 × 10⁻⁷` in the float implementation. The cart samples the table by binary search at `s = (1.4 t) mod L`. Equal parameter travel has a speed range of **1.1009–1.7615 m/s** for the same lap duration. At 0.1-second intervals, the arc-length implementation measured **1.3986–1.4006 m/s**. Tangent heading is `atan2(B′ₓ, B′𝓏)` because the model faces +Z. The wheels have a radius of 0.19 m and roll through `1.4t / 0.19` radians before angle wrapping.
+
+The control hull, expanded by 0.84 m for the cart, clears the inside faces of the fence colliders by at least 0.122 m. Four visually marked fence sides define the service court. The fence sits west of the main library and away from the visitor approaches.
+
+### Easing, pivots, and keyframes
+
+The ease function is `E(u) = 3u² − 2u³` for `u` clamped to `[0,1]`. The derivative is `E′(u) = 6u − 6u²`, so `E′(0) = E′(1) = 0`. A complete hatch leg is 1.4 s. A mid-motion retrigger keeps the current angle and velocity, then decelerates for up to 0.18 s before starting the return ease. The deceleration travel is limited to 90% of the remaining angular distance to the old stop. An implementation test measured 32.5° at 0.7 s, 37.2009° after an additional 0.09 s in the braking phase, and 0° once the reversal finished. At 1.2 s, updates of 0.1 s and 0.008 s differed by 0.000027°.
+
+The panel chain is `T(kiosk) · T(p) · Rₓ(−θ) · T(−p)`. For the kiosk's upper edge, `p = (0, 1.16, 0.50)` m. Applying the chain to `p` gives the same plot-local hinge at every angle because `T(−p)` first sends it to the origin. The tray's conservative clearance when it starts moving is 0.0296 m. The separate vent uses the same hinge operation above the children's library mural.
+
+The vent reads [five seconds/degrees pairs](assets/vent-cycle.txt) during `init` using `Context::assetPath`. Times are `0, 2.20, 3.05, 5.25, 6.10` with angles `8, 38, 38, 8, 8`. At the loop boundary the angle and slope match. Using the same executable and camera, an external copy of the data file with a 22° open stop changed the vent's silhouette. An 89° value triggered fallback to the default cycle and reproduced the original image exactly.
+
+### Orrery hierarchy
+
+```text
+Plot
+└─ Orrery root at (7, 0.01, 12) m
+   ├─ Static plinth and Sun
+   └─ Sun axle at root + (0, 1.56, 0)
+      └─ Earth carrier, Rᵧ(360°t / 16 s)
+         └─ Earth axle translated 0.88 m along local +X
+            ├─ Earth sphere centered 0.26 m above the carrier
+            └─ Moon carrier, Rᵧ(360°t / 5 s)
+               └─ Moon sphere at local (0.41, 0.16, 0) m
+```
+
+At two seconds the relative joint angles are 45° and 144°. The Moon’s outward direction therefore uses 189° in the plot frame. Each sphere is scaled in its own leaf draw. An OpenGL feedback probe matched all 192 vertices on each animated sphere to the predicted location, shifted every animated vertex by 2 m when the root moved by 2 m, and restored the starting geometry at time zero. Maximum root-translation measurement error was 0.000004 m.
+
+### Fountain integration
+
+The reusable pool contains 128 droplets. New particles start at local `(0,0.86,0)` and use speed 3.5–4.5 m/s, azimuth 0–2π, cone tilt 0–14°, lifetime 0.85–1.14 s, and radius 0.028–0.052 m. Wind acceleration is `(0.38,0,0.10) m/s²` and gravity contributes `(0,−9.81,0) m/s²`. The CPU applies explicit Euler in this order.
+
+```text
+pₙ₊₁ = pₙ + vₙ h
+vₙ₊₁ = vₙ + a h
+ageₙ₊₁ = ageₙ + h
+```
+
+The following checks use the same Euler function with `h = 0.1 s` and start at `p₀ = (0,0.86,0) m`, `v₀ = (0.5,4,0.2) m/s`.
+
+| Step | Position (m) | Velocity (m/s) |
+|---|---|---|
+| 1 | `(0.0500,1.2600,0.0200)` | `(0.5380,3.0190,0.2100)` |
+| 2 | `(0.1038,1.5619,0.0410)` | `(0.5760,2.0380,0.2200)` |
+
+The runtime accumulates `frame.dt` and integrates at 120 Hz. A particle that reaches its lifetime or the water plane recycles immediately. Radius is multiplied by `1 − 0.55(age/lifetime)` and the color fades toward pale blue. A 300-s simulation measured a maximum radial extent of 1.2052 m including particle radius, inside the 1.63 m basin. It kept the count at 128 and produced zero position difference after equal elapsed time at frame steps of 0.1 s and 0.008 s. F8 resets the fixed generator seed and staggered starting ages.
+
+### Optional extensions implemented
+
+| Extension | Implementation and verification |
+|---|---|
+| Four periodic phases | `θᵢ(t) = 12° + 12° sin(2πt/9 + iπ/2)`. The four panels use distinct phases in `LibraryDisplays::update()`. [LibraryDisplays.cpp](src/animation/LibraryDisplays.cpp) |
+| Constant world speed | The arc-length lookup table in `BookRoute::sampleAtDistance()` produces the measured 1.3986–1.4006 m/s travel documented above. [BookRoute.cpp](src/animation/BookRoute.cpp) |
+| Catmull–Rom conversion | `BookRoute::init()` converts the six specified stops to the cubic Bézier control polygons listed above. [BookRoute.cpp](src/animation/BookRoute.cpp) |
+| File-driven keyframes | `LibraryMechanisms::loadVentKeyframes()` reads the supplied asset at startup. The runtime override and fallback results are documented above. [LibraryMechanisms.cpp](src/animation/LibraryMechanisms.cpp) · [vent-cycle.txt](assets/vent-cycle.txt) |
+
+### F12 evidence
+
+| View | Capture |
+|---|---|
+| Visitor approach at 1.70 m with the kiosk at the left of the landmark | [Entrance](report/phase2-entrance.jpg) |
+| Orrery at two times from the same view at the children's garden | [First pose](report/phase2-orrery-t1.jpg) · [Second pose](report/phase2-orrery-t2.jpg) |
+| Delivery court with the curve, control polygons, and amber control points | [Route overview](report/phase2-bezier-controls.jpg) |
+| Segment 0's red midpoint marker | [Midpoint close-up](report/phase2-bezier-midpoint.jpg) |
+| Particles and the east basin | [Fountain](report/phase2-fountain.jpg) |
+| Hatch and tray, timed shades, and carousel | [Book return](report/phase2-book-return.jpg) · [Pavilion shades](report/phase2-shades.jpg) · [Book carousel](report/phase2-carousel.jpg) |
+
+All views use the noon city lighting. Camera positions use city-world metres, with angles given as yaw and pitch in degrees. The entrance camera is at `(-190,1.70,-372)` looking at `180°,−2°`. The orrery pair uses `(-194.2,3.55,-335)` at `223°,−24°`, sampled at two distinct positions in the orbit. The route overview uses `(-160,16.5,-310)` at `180°,−52°`, and the midpoint detail uses `(-156,5,-298.5)` at `165°,−48°`. The fountain uses `(-211.8,2.1,-360)` at `216°,−9°`. The book-return view uses `(-176.5,1.63,-358)` at `202°,−8°` with the hatch open and tray extended.
+
+### Validation and budget
+
+| Measurement | Accepted Phase 1 | Optimized static scene | Phase 2 with overlay off | Phase 2 with overlay on |
+|---|---:|---:|---:|---:|
+| Expanded vertices | 99,441 | 87,465 | 94,227 | 94,623 |
+| Static colliders | 376 | 376 | 385 | 385 |
+| Remaining vertices under the hard limit | 559 | 12,535 | 5,773 | 5,377 |
+
+The [Phase 1 review](https://github.com/MajidNami/Computer-Graphics-Fall-2026/pull/11#issuecomment-7440167997) identified the 559-vertex margin and the space used by PNG screenshots. Removing degenerate polar quads and covered interior faces saved 11,976 vertices from the static scene. Batching book faces saved draw calls while keeping their vertex count. All nine new report views use JPG encoding. The 94,623-vertex maximum includes the 396-vertex debug overlay and is 377 vertices below the 95,000 project target.
+
+Using the same city data and alternating the two builds, the official checker averaged 5.80 ms for the accepted Phase 1 scene and 5.53 ms for the optimized static scene. The 120-frame fixed-camera benchmark measured 5.74 ms and 5.42 ms, respectively. A separately timed Phase 1 run measured 3.15 ms under different conditions. At the delivery-court camera, the Phase 2 scene averaged 3.09 ms with the overlay hidden and 3.16 ms with it enabled across two 120-frame runs per setting. These are zone draw times. The F3 entrance capture showed 2.86 ms.
+
+The Release build, official lint, and checker passed. Two isolated Phase 2 checker runs on AC power each averaged 3.19 ms, with maxima of 4.64 ms and 5.47 ms. A subsequent run averaged 3.41 ms with a 5.66 ms maximum. These runs reported motion, an open gate, balanced OpenGL state, zero failures, and zero warnings. The checker measured 94,227 vertices, 385 colliders, and 9.8 MiB in 81 team files.
+
+A separate integration test measured 94,623 vertices with the overlay, found zero out-of-bounds vertices across poses sampled over 300 simulated seconds, and verified the walking routes and stairs through the CityLab collision solver. After eight resets, the collider count remained at 385 and the overlay was hidden. A CityLab soak test rendered 3,000 frames at a fixed 0.1 s step, completing 300 simulated seconds in 66.2 wall seconds. The rendered fountain view at 2.0 simulated seconds was pixel-identical at frame steps of 0.1 s and 0.008 s.
+
+A team member completed and approved the final hands-on Phase 2 walkthrough. They confirmed all seven animation types, `h` and `b`, the F8 reset, preservation of the accepted Phase 1 appearance, building entrances, stairs, pedestrian access, and collision behavior.
+
+### Controls and reproduction
+
+| Control | Action |
+|---|---|
+| `h` | Toggle the book-return hatch while the library plot is focused. |
+| `b` | Toggle the Bézier curve, control polygons and points, and midpoint marker. |
+| F8 | Restore the starting poses, close the hatch, reset the fountain, and hide the debug overlay. |
+| F3 | Show timing and other statistics. |
+| F9 | Cycle through walk, fly, and orbit cameras. |
+| F12 | Save a screenshot. |
+
+Run the following commands at the repository root in PowerShell. Use `--fixed-dt 0.1` and `--fixed-dt 0.008` on separate run commands to compare motion at equal elapsed time.
+
+```powershell
+py tools/citylab.py lint team03
+py tools/citylab.py check team03
+py tools/citylab.py run team03
+```
+
+### Team Contributions
+
+The team agreed on the following Phase 2 responsibilities.
+
+**Mohammadhosein Hasanpour — 50%**
+
+- Book-return and ventilation mechanisms.
+- Bézier path and book-delivery cart.
+- Animated pavilion shades.
+- Rendering architecture and geometry optimization review.
+- Animation mathematics and technical documentation review.
+
+**Amirhasan Rezaei — 50%**
+
+- Hierarchical solar system model.
+- Fountain and particle system.
+- Rotating book display.
+- Phase 1 preservation and collision validation.
+- Performance testing and technical documentation review.
+
+Both members share responsibility for reviewing the implementation, meeting the project requirements, understanding the technical details, and preparing the final submission.
+
+### AI use and assets
+
+OpenAI Codex assisted with Phase 2 implementation, mathematical derivations, rendering and collision tests, benchmarking, and report preparation. Both team members share responsibility for reviewing the AI-assisted work. The project follows the [CityLab rules](../../docs/rules.md) and uses the course-provided C++ SDK alongside the original team03 model.
+
+The Phase 2 JPEGs are F12 captures from the running CityLab application. The ventilation keyframe file was authored for this project. The Phase 1 sources and licences remain documented above.
