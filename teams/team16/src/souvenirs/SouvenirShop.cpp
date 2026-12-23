@@ -209,6 +209,7 @@ void SouvenirShop::drawBuilding() const {
     glPopAttrib();
 }
 
+//T(p), R, T(-p)
 void SouvenirShop::drawDisplay() const {
     glPushAttrib(GL_CURRENT_BIT | GL_ENABLE_BIT);
     glPushMatrix();

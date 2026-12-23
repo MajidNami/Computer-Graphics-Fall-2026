@@ -3,6 +3,7 @@
 #include "ScenePalette.h"
 #include "SceneColliders.h"
 #include "lake/Lake.h"
+#include "waterfall/Waterfall.h"
 #include "flower_park/FlowerPark.h"
 #include "flower_shop/FlowerShop.h"
 #include <algorithm>
@@ -332,8 +333,9 @@ public:
         cobblestone_ = makeCobblestone(ctx);
         // Register protected areas first, within CityLab's collider limit.
         lake_.addWaterColliders(ctx);
+        waterfall_.addColliders(ctx);
         flowerPark_.addColliders(ctx);
-        pathFlowerBeds_.addColliders(ctx);
+        //pathFlowerBeds_.addColliders(ctx);
         sceneColliders::station(ctx, 0.0f, 23.0f);
         sceneColliders::station(ctx, 0.0f, -35.0f);
         Station(0.0f, 23.0f).addEmergencyStairColliders(ctx);
@@ -363,6 +365,7 @@ public:
         cafeRobot_.update(frame.dt);
         souvenirShop_.update(frame.dt);
         lake_.update(frame.dt);
+        waterfall_.update(frame.dt);
         const RouteTable& route = cableRouteTable();
         const float upperStop = route.segments[3].startDistance
             + route.segments[3].length;
@@ -435,6 +438,7 @@ public:
         cafeRobot_.draw();
         souvenirShop_.drawDisplay();
         lake_.drawFish();
+        waterfall_.drawFlow();
 
         for (std::size_t i = 0; i < CABIN_COUNT; ++i) {
             const RoutePosition position = sampleCableRoute(cabinDistances_[i]);
@@ -466,6 +470,7 @@ public:
         cafeRobot_.reset();
         souvenirShop_.reset();
         lake_.reset();
+        waterfall_.reset();
     }
 
     void onKey(int key) override {
@@ -702,6 +707,8 @@ private:
 
         // The left perimeter walkway crosses the lake on a bridge.
         lake_.draw();
+        // Waterfall left of the upper station; its stream runs into the lake.
+        waterfall_.draw();
         flowerPark_.draw(cobblestone_);
         pathFlowerBeds_.draw();
         flowerShop_.draw();
@@ -748,6 +755,9 @@ drawPaths();
     Robot cafeRobot_{CAFE_X, CAFE_Z};
     SouvenirShop souvenirShop_{SHOP_X, SHOP_Z};
     Lake lake_{-30.0f, -5.0f};
+    // Plunge pool left of the upper station; the stream enters the lake's
+    // north shore at (-26.6, -16.3).
+    Waterfall waterfall_{-21.0f, -34.0f, -26.6f, -16.3f};
     FlowerPark flowerPark_;
     PathFlowerBeds pathFlowerBeds_;
     FlowerShop flowerShop_;

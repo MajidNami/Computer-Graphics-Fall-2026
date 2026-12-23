@@ -80,6 +80,7 @@ void drawJoint() {
 }
 
 // Solve the two link arm in the vertical plane facing the target.
+//T(p), R, T(-p)
 void drawArm(float baseX, float baseZ, Vec3 target) {
     glPushMatrix();
     glTranslatef(baseX, 1.43f, baseZ);

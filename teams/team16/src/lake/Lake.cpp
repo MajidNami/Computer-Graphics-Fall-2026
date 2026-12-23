@@ -175,6 +175,7 @@ void drawKoi(float phase, int pattern) {
     }
 
     // The tail pivots at the narrow end of the body.
+    //T(p), R, T(-p)
     glPushMatrix();
     glTranslatef(0.0f, 0.0f, -0.34f);
     glRotatef(24.0f * std::sin(phase * 12.0f), 0.0f, 1.0f, 0.0f);
