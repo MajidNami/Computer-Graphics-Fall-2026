@@ -1,18 +1,21 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string>
 
 #include <citylab/CityLab.h>
 
 #include "Buildings.h"
 #include "Dimensions.h"
 #include "Doors.h"
+#include "Drone.h"
 #include "Draw.h"
 #include "Environment.h"
 #include "Barrier.h"
 #include "BezierPath.h"
 #include "Flags.h"
 #include "Gondola.h"
+#include "Keyframes.h"
 #include "LiftDoors.h"
 #include "Particles.h"
 #include "PoolFloaters.h"
@@ -87,6 +90,10 @@ public:
         particles_.setWind(&wind_);
         particles_.init(ctx);
         gondola_.init(ctx);
+        drone_.setCentre(environment_.plazaZ());
+        drone_.init(ctx);
+        fountainShowPath_ = ctx.assetPath("assets/fountain_show.txt");
+        fountainShow_.load(fountainShowPath_);
         liftDoors_.init(ctx);
         floaters_.init(ctx);
         ctx.log("hello from " + ctx.teamId() + " on plot " + ctx.plot().id);
@@ -101,7 +108,9 @@ public:
         path_.update(frame);
         shuttle_.update(frame);                       // reads the barrier
         flags_.update(frame);
+        particles_.setPressure(fountainShow_.valueAt(frame.time));
         particles_.update(frame);
+        drone_.update(frame);
         gondola_.update(frame);
         liftDoors_.update(frame);
         floaters_.update(frame);
@@ -142,6 +151,7 @@ public:
         shuttle_.draw(ctx);
         flags_.draw(ctx);
         gondola_.draw(ctx);
+        drone_.draw(ctx);
         floaters_.draw(ctx);
         if (nearTower && (!here.inside || here.floor < 0)) liftDoors_.draw(ctx);  // inside the lobby
         path_.draw(ctx);                                                          // only after P
@@ -164,6 +174,8 @@ public:
         flags_.reset();
         particles_.reset();
         gondola_.reset();
+        drone_.reset();
+        fountainShow_.load(fountainShowPath_);
         liftDoors_.reset();
         floaters_.reset();
     }
@@ -174,6 +186,7 @@ public:
         barrier_.onKey(key);
         path_.onKey(key);
         gondola_.onKey(key);
+        shuttle_.onKey(key);
     }
 
 private:
@@ -236,6 +249,9 @@ private:
     Flags flags_;
     Particles particles_;
     Gondola gondola_;
+    Drone drone_;
+    Keyframes fountainShow_;
+    std::string fountainShowPath_;
     LiftDoors liftDoors_;
     PoolFloaters floaters_;
     GLuint exterior_ = 0, stairs_ = 0, lobby_ = 0, restaurantInside_ = 0, spaInside_ = 0, glass_ = 0;
