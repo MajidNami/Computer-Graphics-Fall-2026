@@ -301,6 +301,27 @@ python tools/citylab.py pack team26 --phase 1
 
 Host keys: `F9` camera mode, `F11` collision, `F12` screenshot, `F3` statistics. The marker and order experiments are compile-time switches in `src/Mechanisms.h`; both must be `false` in the delivered version.
 
+## Phase 2
+
+Hossein Goodarzi animated the turbines and the yard. Mobin Kabiri adds the inspection path and the dust below the marker at the end of this section.
+
+| Motion | Meaning | How it moves | Starts | Where |
+|---|---|---|---|---|
+| Rotor | The turbine is generating | 36 degrees/second, about 6 rpm | Always | `TurbineMotion.h` |
+| Nacelle | The head turns into the wind | Smoothstep sweep, -15 to 60 degrees, 5 seconds | Always | `TurbineMotion.h` |
+| Hatch | A technician opens the nacelle cover | Smoothstep, 35 to 110 degrees about the hinge, 1.6 seconds. Pressing H again starts from the current angle | Key H | `SiteMotion.h`, `Turbine.h` `drawNacelleHatch` |
+| Barrier | The side road opens and closes | 80 degree swing about the post, with a short opposite dip before it moves | Repeating timer | `SiteMotion.h` `drawBarrier` |
+| Anemometer | It measures the wind | 140 degrees/second | Always | `SiteMotion.h` |
+| Windsocks | They show the gusts | 28 degree swing, period 2.6 seconds, four poles at different phases | Always | `SiteMotion.h` `drawWindsocks` |
+
+The rotor and the nacelle move together: the rotor is drawn inside the nacelle's yaw, so changing `farmRoot_` still carries every joint. F8 returns the rotors, the nacelle, the hatch, the barrier and the anemometer to the start. Press H inside the plot.
+
+Smoothstep is `s(u) = 3u^2 - 2u^3`. Its derivative is `s'(u) = 6u(1-u)`, so `s'(0) = 0` and `s'(1) = 0`. A sweep therefore leaves slowly and arrives slowly. The nacelle uses it on a timer. The hatch uses it when H is pressed.
+
+### Mobin Kabiri
+
+Add the Bezier inspection path and the particle system below this line. Edit only `src/InspectionPath.h` and `src/WindParticles.h`, plus new images under `report/` and the text you add here. Do not edit `MyZone.cpp`, `Turbine.h`, `TurbineMotion.h`, `SiteMotion.h` or `Motion.h`.
+
 ## Sources
 
 - [CityLab Phase 1 assignment](../../docs/phases/phase1-build-the-plot.pdf).
