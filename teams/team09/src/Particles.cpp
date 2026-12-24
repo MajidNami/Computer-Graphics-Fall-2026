@@ -82,7 +82,7 @@ void Particles::emit(Drop& d) {
     std::uniform_real_distribution<float> cone(glm::radians(kConeMinDeg), glm::radians(kConeMaxDeg));
     std::uniform_real_distribution<float> around(0.0f, kTwoPi);
     std::uniform_real_distribution<float> life(kLifeMin, kLifeMax);
-    const float s = speed(rng_), tilt = cone(rng_), yaw = around(rng_);
+    const float s = speed(rng_) * pressure_, tilt = cone(rng_), yaw = around(rng_);
     d.p = nozzle_;
     d.v = s * glm::vec3(std::sin(tilt) * std::cos(yaw), std::cos(tilt), std::sin(tilt) * std::sin(yaw));
     d.age = 0.0f;

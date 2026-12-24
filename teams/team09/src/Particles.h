@@ -17,6 +17,8 @@ public:
     void init(citylab::Context& ctx);
     void setSource(const glm::vec3& nozzle) { nozzle_ = nozzle; }  // tip of the fountain (plot frame)
     void setWind(const Wind* wind) { wind_ = wind; }
+
+    void setPressure(float pressure) { pressure_ = pressure; }
     void update(const citylab::Frame& frame);
     void draw(const citylab::Context& ctx) const;  // transparent: call after the opaque geometry
     void reset();
@@ -40,6 +42,7 @@ private:
     float toEmit_ = 0.0f;           // emission carried over between frames
     glm::vec3 nozzle_{0.0f, 6.8f, 22.0f};
     const Wind* wind_ = nullptr;
+    float pressure_ = 1.0f;
 };
 
 }  // namespace team09
