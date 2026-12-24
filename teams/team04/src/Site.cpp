@@ -16,6 +16,7 @@ namespace {
 constexpr float kLawnY = 0.01f;
 constexpr float kSurfaceY = 0.02f;
 constexpr float kMarkingY = 0.03f;
+constexpr float kDrivewayY = 0.035f;  // above the plaza bands it crosses
 constexpr float kCarpetY = 0.04f;
 constexpr float kCarpetEdgeY = 0.05f;
 }  // namespace
@@ -27,6 +28,7 @@ Scene makeScene(const PlotInfo& plot) {
     scene.popcornBucket = makeRevolvedMesh({{0.0f, 0.0f}, {0.33f, 0.0f}, {0.5f, 0.9f}, {0.54f, 0.95f}, {0.0f, 0.95f}}, 14);
     scene.popcornTop = makeRevolvedMesh(
         {{0.0f, 0.9f}, {0.5f, 0.92f}, {0.5f, 1.04f}, {0.42f, 1.16f}, {0.26f, 1.26f}, {0.0f, 1.3f}}, 14);
+    scene.dronePath = BezierPath::catmullRomLoop(scene.layout.droneWaypoints);
     return scene;
 }
 
@@ -45,6 +47,7 @@ void drawGround(const Layout& L) {
     drawGroundRect(L.openAirGround, kSurfaceY);
     setColour(colour::kAsphalt);
     drawGroundRect(L.parking, kSurfaceY);
+    drawGroundRect(L.driveway, kDrivewayY);
 
     setColour(colour::kPavingBand);
     for (float z : L.plazaBandsZ) drawGroundRect({L.plaza.x0, z - 0.2f, L.plaza.x1, z + 0.2f}, kMarkingY);
@@ -165,26 +168,7 @@ void drawLandmark(const Layout& L) {
 
     const float hubY = 0.95f + kPostHeight;
     glPushMatrix();
-    glTranslatef(0.0f, hubY, 0.0f);  // the reel's centre; the reel faces the street
-
-    setColour(colour::kFilm);
-    glPushMatrix();
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);  // the torus lies in xz; stand it up in xy
-    shapes::torus(kReelRadius, 0.25f, 24, 8);
-    glPopMatrix();
-
-    setColour(colour::kMetal);
-    for (int k = 0; k < kReelSpokes; ++k) {  // spokes, turned about the reel's axis (z)
-        glPushMatrix();
-        glRotatef(360.0f / kReelSpokes * k, 0.0f, 0.0f, 1.0f);
-        drawBlock(0.35f, kReelRadius, 0.2f);
-        glPopMatrix();
-    }
-    glPushMatrix();
-    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);  // hub: a cylinder along z
-    glTranslatef(0.0f, -0.35f, 0.0f);
-    shapes::cylinder(0.6f, 0.7f, 12);
-    glPopMatrix();
+    glTranslatef(0.0f, hubY, 0.0f);  // the reel's centre; the reel itself turns (drawReel)
 
     // The film strip hangs from the rim down to the ground, frame by frame.
     // Frame i runs from point i+1 up to point i, tilted to follow the strip.
@@ -208,13 +192,41 @@ void drawLandmark(const Layout& L) {
     glPopMatrix();
 }
 
+void drawReel(const Layout& L, float angleDeg) {
+    glPushMatrix();
+    glTranslatef(L.landmark.x, L.landmark.y + 0.95f + kPostHeight, L.landmark.z);  // the hub
+    glRotatef(angleDeg, 0.0f, 0.0f, 1.0f);  // the reel turns about its axle (z), facing the street
+
+    setColour(colour::kFilm);
+    glPushMatrix();
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);  // the torus lies in xz; stand it up in xy
+    shapes::torus(kReelRadius, 0.25f, 24, 8);
+    glPopMatrix();
+
+    setColour(colour::kMetal);
+    for (int k = 0; k < kReelSpokes; ++k) {  // spokes, turned about the reel's axis (z)
+        glPushMatrix();
+        glRotatef(360.0f / kReelSpokes * k, 0.0f, 0.0f, 1.0f);
+        drawBlock(0.35f, kReelRadius, 0.2f);
+        glPopMatrix();
+    }
+    glPushMatrix();
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);  // hub: a cylinder along z
+    glTranslatef(0.0f, -0.35f, 0.0f);
+    shapes::cylinder(0.6f, 0.7f, 12);
+    glPopMatrix();
+
+    glPopMatrix();
+}
+
 // ---------------------------------------------------------------------------
 // A billboard for the next film, leaning forward with a shear (bonus)
 // ---------------------------------------------------------------------------
 
-void drawBillboard(const Layout& L) {
+void drawBillboard(const Scene& scene) {
     constexpr float kLegHeight = 3.0f;
     constexpr float kLean = 0.25f;  // x moves 0.25 m for every metre up
+    const Layout& L = scene.layout;
     glPushMatrix();
     glTranslatef(L.billboard.x, L.billboard.y, L.billboard.z);
 
@@ -233,13 +245,13 @@ void drawBillboard(const Layout& L) {
     drawBlock(7.0f, 3.5f, 0.3f);
     glTranslatef(0.0f, 0.2f, 0.16f);
     setColour({0.10f, 0.12f, 0.35f});
-    drawBlock(6.6f, 3.1f, 0.02f);  // the poster
-    setColour(colour::kBulb);
-    glTranslatef(0.0f, 2.2f, 0.02f);
-    drawBlock(5.0f, 0.5f, 0.02f);  // the title
-    setColour(colour::kStripeRed);
-    glTranslatef(1.8f, -1.6f, 0.0f);
-    drawBlock(1.6f, 1.2f, 0.02f);  // "coming soon"
+    drawBlock(6.6f, 3.1f, 0.02f);  // the board
+    glPushMatrix();
+    glTranslatef(-2.0f, 0.0f, 0.02f);
+    drawTexturedPanel(scene.posters[kAvengersDoomsday], 2.07f, 3.1f);  // the coming film, 2:3
+    glPopMatrix();
+    glTranslatef(1.2f, 0.15f, 0.02f);
+    drawTexturedPanel(scene.signs[kSignComingSoon], 4.0f, 2.8f);  // "coming soon" and the release date
     glPopMatrix();
 
     glPopMatrix();
@@ -337,7 +349,6 @@ void drawOpenAirCinema(const Layout& L) {
 
 namespace {
 constexpr float kBarrierLength = 5.6f;
-constexpr float kBarrierRaiseDeg = 70.0f;
 constexpr int kBarrierStripes = 7;
 }  // namespace
 
@@ -371,15 +382,18 @@ void drawParking(const Layout& L) {
     glTranslatef(postX, 0.0f, L.barrierZ);
     drawBlock(0.35f, 1.1f, 0.35f);
     glPopMatrix();
+}
 
-    // The barrier arm, raised. In its own frame the arm lies along x, centred
-    // on the origin; its pivot is the end at the post, p = (len/2, 0.06, 0).
+void drawBarrierArm(const Layout& L, float raiseDeg) {
+    // In its own frame the arm lies along x, centred on the origin; its pivot
+    // is the end at the post, p = (len/2, 0.06, 0).
+    const float postX = L.parkingAisleX + 3.0f;
     glPushMatrix();
     glTranslatef(postX - kBarrierLength / 2.0f, 1.0f, L.barrierZ);
     const glm::vec3 pivot{kBarrierLength / 2.0f, 0.06f, 0.0f};
-    glTranslatef(pivot.x, pivot.y, pivot.z);          // T(p)
-    glRotatef(-kBarrierRaiseDeg, 0.0f, 0.0f, 1.0f);   // R: the free end (-x) goes up
-    glTranslatef(-pivot.x, -pivot.y, -pivot.z);       // T(-p)
+    glTranslatef(pivot.x, pivot.y, pivot.z);         // T(p)
+    glRotatef(-raiseDeg, 0.0f, 0.0f, 1.0f);          // R: the free end (-x) goes up
+    glTranslatef(-pivot.x, -pivot.y, -pivot.z);      // T(-p)
     for (int s = 0; s < kBarrierStripes; ++s) {
         setColour(s % 2 == 0 ? colour::kStripeRed : colour::kStripeWhite);
         glPushMatrix();
@@ -398,12 +412,13 @@ namespace {
 constexpr int kTreeDepth = 3;  // levels of branches above the trunk
 }  // namespace
 
-void drawPlazaDetails(const Layout& L) {
+void drawPlazaDetails(const Scene& scene) {
+    const Layout& L = scene.layout;
     for (const PosterSpot& p : L.posters) {
         glPushMatrix();
         glTranslatef(p.spot.x, 0.0f, p.spot.z);
         glRotatef(p.spot.yawDeg, 0.0f, 1.0f, 0.0f);
-        drawPosterStand(p.poster, p.accent);
+        drawPosterStand(scene.posters[p.poster]);
         glPopMatrix();
     }
     for (const Spot& t : L.trees) {
@@ -440,16 +455,82 @@ void drawLamps(const Layout& L, float glow) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Velvet ropes along the carpet: gold posts, and ropes that sag between them
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr float kRopePostHeight = 0.95f;
+constexpr float kRopeSag = 0.3f;  // how far the middle of a rope hangs below its ends
+constexpr int kRopeSteps = 8;
+
+// A quadratic Bézier: B(t) = (1-t)^2 P0 + 2(1-t)t P1 + t^2 P2.
+glm::vec3 quadraticBezier(const glm::vec3& p0, const glm::vec3& p1, const glm::vec3& p2, float t) {
+    const float s = 1.0f - t;
+    return s * s * p0 + 2.0f * s * t * p1 + t * t * p2;
+}
+
+// One rope from a to b, both at the same height. Its middle control point is
+// lowered by 2 * sag, because B(0.5) = (P0 + 2 P1 + P2) / 4 only goes half
+// of P1's way down. Drawn as two thin ribbons in a cross, so it reads from
+// above and from the side.
+void drawRope(const glm::vec3& a, const glm::vec3& b) {
+    const glm::vec3 mid = (a + b) * 0.5f - glm::vec3(0.0f, 2.0f * kRopeSag, 0.0f);
+    constexpr float kHalf = 0.035f;
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    glBegin(GL_QUAD_STRIP);  // the flat ribbon (across x)
+    for (int j = 0; j <= kRopeSteps; ++j) {
+        const glm::vec3 p = quadraticBezier(a, mid, b, static_cast<float>(j) / kRopeSteps);
+        glVertex3f(p.x - kHalf, p.y, p.z);
+        glVertex3f(p.x + kHalf, p.y, p.z);
+    }
+    glEnd();
+    glNormal3f(1.0f, 0.0f, 0.0f);
+    glBegin(GL_QUAD_STRIP);  // the upright ribbon (along y)
+    for (int j = 0; j <= kRopeSteps; ++j) {
+        const glm::vec3 p = quadraticBezier(a, mid, b, static_cast<float>(j) / kRopeSteps);
+        glVertex3f(p.x, p.y - kHalf, p.z);
+        glVertex3f(p.x, p.y + kHalf, p.z);
+    }
+    glEnd();
+}
+
+}  // namespace
+
+void drawVelvetRopes(const Layout& L) {
+    for (float side : {-1.0f, 1.0f}) {
+        const float x = side * L.ropePostX;
+        setColour(colour::kGold);
+        for (float z : L.ropePostZ) {
+            glPushMatrix();
+            glTranslatef(x, 0.0f, z);
+            drawBlock(0.3f, 0.05f, 0.3f);  // foot
+            shapes::cylinder(0.04f, kRopePostHeight, 6, false);
+            glTranslatef(0.0f, kRopePostHeight, 0.0f);
+            drawBlock(0.12f, 0.1f, 0.12f);  // cap
+            glPopMatrix();
+        }
+        glPushAttrib(GL_ENABLE_BIT);
+        glDisable(GL_CULL_FACE);  // a ribbon is seen from both sides
+        setColour({0.50f, 0.04f, 0.08f});
+        for (size_t i = 0; i + 1 < L.ropePostZ.size(); ++i)
+            drawRope({x, kRopePostHeight - 0.05f, L.ropePostZ[i]}, {x, kRopePostHeight - 0.05f, L.ropePostZ[i + 1]});
+        glPopAttrib();
+    }
+}
+
 void drawStaticScene(const Scene& scene) {
     const Layout& L = scene.layout;
     drawGround(L);
-    drawBuilding(L);
+    drawBuilding(scene);
     drawKiosk(scene);
     drawLandmark(L);
-    drawBillboard(L);
+    drawBillboard(scene);
     drawOpenAirCinema(L);
     drawParking(L);
-    drawPlazaDetails(L);
+    drawPlazaDetails(scene);
+    drawVelvetRopes(L);
 }
 
 // ---------------------------------------------------------------------------
@@ -465,12 +546,59 @@ void addBox(Context& ctx, float cx, float cz, float sx, float sz, float height) 
 
 }  // namespace
 
+// The building, which can now be walked into: its floor and steps, its
+// walls with the openings, and the furniture inside. In the building's frame,
+// moved by T_b (a translation, so only its x and z are added).
+void addBuildingColliders(Context& ctx, const Layout& L) {
+    using namespace building;
+    const float bx = L.building.x, bz = L.building.z;
+    const float top = kPodiumHeight + kAuditoriumHeight;
+    auto box = [&](float x0, float z0, float x1, float z1, float height) {
+        ctx.addCollider({bx + x0, 0.0f, bz + z0}, {bx + x1, height, bz + z1});
+    };
+    const float hw = kWidth / 2.0f;
+
+    box(-hw - 0.5f, -kFrontZ - 0.5f, hw + 0.5f, kFrontZ + 0.5f, kPodiumHeight);  // the podium is the floor
+    for (int k = 0; k < 3; ++k)  // the entrance steps, 0.2 m each
+        box(-5.0f, kFrontZ + 0.5f + 0.5f * k, 5.0f, kFrontZ + 1.0f + 0.5f * k, kPodiumHeight - 0.2f * k);
+
+    box(-hw, kFrontZ - kWall, -kDoorGapHalf, kFrontZ + 0.2f, top);  // front wall, either side of the doors
+    box(kDoorGapHalf, kFrontZ - kWall, hw, kFrontZ + 0.2f, top);
+    box(-hw, -kFrontZ, -hw + kWall, kFrontZ, top);  // side walls
+    box(hw - kWall, -kFrontZ, hw, kFrontZ, top);
+    box(-hw, -kFrontZ, hw, -kFrontZ + kWall, top);  // back wall
+    box(-hw, kHallFrontZ - kWall, kHallDoorX0, kHallFrontZ, top);  // lobby / hall, with the doorway
+    box(kHallDoorX1, kHallFrontZ - kWall, hw, kHallFrontZ, top);
+
+    // The lobby: counters and columns.
+    box(-kCounterX - 0.7f, kTicketZ - kTicketLength / 2.0f, -kCounterX + 0.7f, kTicketZ + kTicketLength / 2.0f, 1.8f);
+    box(kCounterX - 0.7f, kSnackZ - kSnackLength / 2.0f, kCounterX + 0.7f, kSnackZ + kSnackLength / 2.0f, 1.8f);
+    for (float side : {-1.0f, 1.0f})
+        box(side * kColumnX - kColumnRadius, kColumnZ - kColumnRadius, side * kColumnX + kColumnRadius,
+            kColumnZ + kColumnRadius, top);
+
+    // The hall: the stage, the platforms (each a walkable step up), and the
+    // seats, which leave the centre aisle free for climbing the rows.
+    box(-kStageHalfWidth, -kFrontZ, kStageHalfWidth, kStageFrontZ, kPodiumHeight + kStageHeight);
+    for (int row = 0; row < kHallRows; ++row) {
+        const float z = rowZ(row);
+        const float floor = kPodiumHeight + row * kRowRise;
+        if (row > 0) {
+            const float z1 = row == kHallRows - 1 ? kHallFrontZ - kWall : z + kRowDepth / 2.0f;
+            box(-kPlatformHalfWidth, z - kRowDepth / 2.0f, kPlatformHalfWidth, z1, floor);
+        }
+        const float seatsEnd = kAisleHalf + kSeatsPerHalfRow * kSeatPitch;
+        box(-seatsEnd, z - 0.35f, -kAisleHalf, z + 0.3f, floor + 1.0f);
+        box(kAisleHalf, z - 0.35f, seatsEnd, z + 0.3f, floor + 1.0f);
+    }
+}
+
 void addColliders(Context& ctx, const Layout& L) {
-    addBox(ctx, L.building.x, L.building.z, building::kWidth + 1.0f, building::kDepth + 1.0f,
-           building::kPodiumHeight + building::kAuditoriumHeight);
+    addBuildingColliders(ctx, L);
     addBox(ctx, L.kiosk.x, L.kiosk.z, 3.4f, 4.4f, 3.2f);  // turned by 90 degrees
     addBox(ctx, L.landmark.x, L.landmark.z, 3.0f, 3.0f, 8.0f);
     for (float side : {-1.0f, 1.0f}) addBox(ctx, L.billboard.x + side * 2.5f, L.billboard.z, 0.3f, 0.3f, 3.0f);
+    addBox(ctx, L.crane.x, L.crane.z, 2.4f, 1.6f, 2.4f);  // the camera crane's dolly and column
     addBox(ctx, L.screen.x, L.screen.z, 14.0f, 1.6f, 8.9f);
     addBox(ctx, L.screen.x, L.openAirGround.z1 - 2.0f, 2.6f, 2.2f, 2.8f);  // projector booth
     for (int row = 1; row < L.seatRows; ++row)  // the platforms are low enough to step onto

@@ -60,13 +60,13 @@ constexpr std::array<Vec3, 4> BenchPositions{
 // Drawing helpers
 // ============================================================
 
-void drawLocalBox(const Vec3& position, const Vec3& dimensions, const Color& color) {
+void drawLocalBox(const Vec3& position, const Vec3& dimensions, const Color& color, unsigned coveredFaces = 0) {
     Transform transform{};
 
     transform.position = position;
     transform.scale = dimensions;
 
-    drawing::drawBox(transform, color);
+    drawing::drawBox(transform, color, coveredFaces);
 }
 
 FurnitureInstance makeFurniture(FurnitureKind kind, const Vec3& position, const Vec3& dimensions, float rotation,
@@ -338,7 +338,7 @@ void drawPavilionSign(float halfDepth, float height) {
 // True circular table geometry
 // ============================================================
 
-void drawCylinder(float radius, float bottomY, float height, const Color& color) {
+void drawCylinder(float radius, float bottomY, float height, const Color& color, bool capped = true) {
     const float topY = bottomY + height;
 
     drawing::setColor(color);
@@ -370,6 +370,10 @@ void drawCylinder(float radius, float bottomY, float height, const Color& color)
     }
 
     glEnd();
+
+    if (!capped) {
+        return;
+    }
 
     // Top surface.
     glNormal3f(0.0f, 1.0f, 0.0f);
@@ -410,10 +414,11 @@ void drawClosedBook(const Vec3& position, float rotation, const Color& coverColo
     glRotatef(rotation, 0.0f, 1.0f, 0.0f);
 
     // Lower cover.
-    drawLocalBox({0.0f, 0.004f, 0.0f}, {0.19f, 0.008f, 0.25f}, coverColor);
+    drawLocalBox({0.0f, 0.004f, 0.0f}, {0.19f, 0.008f, 0.25f}, coverColor, drawing::BoxBottom);
 
     // Paper pages.
-    drawLocalBox({0.0f, 0.023f, 0.0f}, {0.18f, 0.030f, 0.24f}, Cream);
+    drawLocalBox({0.0f, 0.023f, 0.0f}, {0.18f, 0.030f, 0.24f}, Cream,
+                 drawing::BoxTop | drawing::BoxBottom | drawing::BoxLeft);
 
     // Upper cover.
     drawLocalBox({0.0f, 0.042f, 0.0f}, {0.19f, 0.008f, 0.25f}, coverColor);
@@ -432,8 +437,8 @@ void drawRoundTable(const Vec3& position, int index) {
     // Circular base.
     drawCylinder(0.36f, 0.0f, 0.07f, DarkTimber);
 
-    // Central pedestal.
-    drawCylinder(0.10f, 0.07f, 0.61f, colors::Metal);
+    // Both ends of the pedestal meet the base or the tabletop.
+    drawCylinder(0.10f, 0.07f, 0.61f, colors::Metal, false);
 
     // Circular tabletop.
     drawCylinder(TableRadius, TableHeight - 0.08f, 0.08f, LightTimber);
@@ -605,7 +610,8 @@ SecondaryBuildingModel createReadingPavilion(const BuildingPlacement& placement)
 
 void drawReadingPavilion(const SecondaryBuildingModel& model) {
     // Draw the architecture and standard furniture.
-    buildingParts::draw(model);
+    // Pavilion seats sit slightly above the wood floor to avoid z-fighting.
+    buildingParts::draw(model, false);
 
     const auto& placement = model.placement;
 

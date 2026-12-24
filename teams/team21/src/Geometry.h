@@ -34,6 +34,7 @@ enum class Accent : GLubyte {
 
 struct Appearance {
     bool night;
+    bool distant = false;
 };
 
 constexpr float accentStrength(Accent accent) {
@@ -45,7 +46,7 @@ inline void glow(const Appearance& appearance, Accent accent) {
     if (appearance.night) emission(warmWhite(accentStrength(accent)));
 }
 
-inline void boxFaces(float x, float y, float z, float w, float h, float d) {
+inline void boxFaces(float x, float y, float z, float w, float h, float d, bool omitBack = false) {
     // All coordinates are in the parent's frame. These untextured details
     // can submit their six faces without a stack operation for every box.
     const float left = x - w / 2, right = x + w / 2;
@@ -62,6 +63,7 @@ inline void boxFaces(float x, float y, float z, float w, float h, float d) {
         {0, 1, 2, 3}, {5, 4, 7, 6}, {1, 5, 6, 2}, {4, 0, 3, 7}, {3, 2, 6, 7}, {4, 5, 1, 0},
     };
     for (int face = 0; face < 6; ++face) {
+        if (omitBack && face == 1) continue;
         glNormal3fv(normals[face]);
         for (int point : faces[face]) glVertex3fv(corners[point]);
     }

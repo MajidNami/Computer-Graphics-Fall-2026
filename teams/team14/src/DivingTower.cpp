@@ -4,6 +4,8 @@
 #include "Primitives.h"
 #include "Structures.h"
 
+#include <cmath>
+
 namespace team14 {
 
 using namespace citylab;
@@ -68,17 +70,36 @@ void drawDivingTower(const SiteLayout& site) {
     ladder(kDivingTopHeight + 1.0f, 0.6f);
     glPopMatrix();
 
-    // A flag mast and a blue-and-white flag on top, the sign of the plot from afar.
+    // A flag mast on top, the sign of the plot from afar (the waving flag is drawn dynamically).
     glPushMatrix();
     glTranslatef(-kPylonX, kDivingTopHeight + 0.6f, kBackZ + 0.4f);
     setColor(palette::kSteel);
     shapes::cylinder(0.05f, 3.0f, 6);
-    setColor(palette::kAccentBlue);
-    blockAt({0.65f, 2.2f, 0.0f}, 1.2f, 0.4f, 0.03f);
-    setColor(palette::kCanvasWhite);
-    blockAt({0.65f, 2.6f, 0.0f}, 1.2f, 0.35f, 0.03f);
     glPopMatrix();
 
+    glPopMatrix();
+}
+
+void drawDivingFlag(const SiteLayout& site, float timeSec) {
+    constexpr int kSegments = 3;
+    constexpr float kSegLen = 0.42f;
+    constexpr float kPeriodSec = 1.6f;
+    constexpr float kTwoPi = 6.28318530718f;
+
+    glPushMatrix();
+    applyPlacement(site.divingTower);
+    glTranslatef(-kPylonX, kDivingTopHeight + 0.6f, kBackZ + 0.4f);
+    glTranslatef(0.05f, 2.2f, 0.0f);
+
+    for (int i = 0; i < kSegments; ++i) {
+        const float waveDeg = 14.0f * std::sin(kTwoPi * timeSec / kPeriodSec - 0.9f * static_cast<float>(i));
+        glRotatef(waveDeg, 0.0f, 1.0f, 0.0f);
+        setColor(palette::kAccentBlue);
+        blockAt({kSegLen * 0.5f, 0.0f, 0.0f}, kSegLen, 0.4f, 0.03f);
+        setColor(palette::kCanvasWhite);
+        blockAt({kSegLen * 0.5f, 0.4f, 0.0f}, kSegLen, 0.35f, 0.03f);
+        glTranslatef(kSegLen, 0.0f, 0.0f);
+    }
     glPopMatrix();
 }
 

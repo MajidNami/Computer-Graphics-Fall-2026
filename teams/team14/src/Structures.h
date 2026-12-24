@@ -19,9 +19,11 @@ void drawOutdoorPools(const SiteLayout& site);
 
 // DivingTower.cpp: the 10 m diving tower, the landmark seen from the street.
 void drawDivingTower(const SiteLayout& site);
+void drawDivingFlag(const SiteLayout& site, float timeSec);
 
-// LockerPavilion.cpp: the two-storey changing rooms with the half-open door.
+// LockerPavilion.cpp: the two-storey changing rooms with the hinged door.
 void drawLockerPavilion(const SiteLayout& site);
+void drawLockerDoor(const SiteLayout& site, float openDeg);
 
 // SlideTower.cpp: the slide tower, the slide and the snack kiosk.
 void drawSlideTower(const SiteLayout& site);

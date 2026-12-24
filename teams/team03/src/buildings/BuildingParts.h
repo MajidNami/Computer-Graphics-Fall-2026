@@ -36,18 +36,16 @@ inline void addBlock(SecondaryBuildingModel& model, float minX, float maxX, floa
     model.parts.push_back({transform, color, collidable});
 }
 
-inline void draw(const SecondaryBuildingModel& model) {
+inline void draw(const SecondaryBuildingModel& model, bool floorCoversFeet = true) {
     glPushMatrix();
 
     glTranslatef(model.placement.position.x, model.placement.position.y, model.placement.position.z);
 
     // Draw architectural parts.
-    for (const auto& part : model.parts) {
-        drawing::drawBox(part.transform, part.color);
-    }
+    drawing::drawBoxGroup(model.parts);
 
     // Draw furniture in the building coordinate system.
-    drawFurniture(model.furniture);
+    drawFurniture(model.furniture, floorCoversFeet);
 
     glPopMatrix();
 }

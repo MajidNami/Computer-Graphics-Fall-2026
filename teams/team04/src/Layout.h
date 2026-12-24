@@ -65,10 +65,26 @@ struct Spot {
     float x, z, yawDeg, scale;
 };
 
-// A movie poster stand: where it stands and the colours of its poster.
+// The film posters, as image files in assets/posters/ (sources in README.md).
+enum Poster {
+    kTwelveAngryMen, kTheKid, kCinemaParadiso, kChildrenOfHeaven,
+    kEternalSunshine, kTheDeparted, kInterstellar, kAvengersDoomsday, kPosterCount
+};
+constexpr const char* kPosterFiles[kPosterCount] = {
+    "assets/posters/12-angry-men.jpg",      "assets/posters/the-kid.jpg",
+    "assets/posters/cinema-paradiso.jpg",   "assets/posters/children-of-heaven.jpg",
+    "assets/posters/eternal-sunshine.jpg",  "assets/posters/the-departed.jpg",
+    "assets/posters/interstellar.jpg",      "assets/posters/avengers-doomsday.jpg"};
+
+// Lettering for the signs, as our own images in assets/signs/.
+enum Sign { kSignComingSoon, kSignMarquee, kSignBlade, kSignCount };
+constexpr const char* kSignFiles[kSignCount] = {
+    "assets/signs/coming-soon.png", "assets/signs/marquee.png", "assets/signs/blade.png"};
+
+// A movie poster stand: where it stands and which film it shows.
 struct PosterSpot {
     Spot spot;
-    Rgb poster, accent;
+    Poster poster;
 };
 
 // A parked car: where it stands and its paint.
@@ -92,6 +108,27 @@ constexpr float kDepth = kLobbyDepth + kAuditoriumDepth;
 constexpr float kFrontZ = kDepth / 2.0f;   // the facade, in the building's frame
 constexpr int kEntranceBayFirst = 4;       // bays 4 and 5 hold the doors
 constexpr int kEntranceBayLast = 5;
+
+// Inside: the lobby on the ground floor and one hall behind it.
+constexpr float kWall = 0.3f;                          // outer walls and the wall between lobby and hall
+constexpr float kHallFrontZ = kFrontZ - kLobbyDepth;   // the wall between them
+constexpr float kDoorGapHalf = 3.85f;                  // the opening in the front wall for the 4 doors
+constexpr float kHallDoorX0 = 16.5f, kHallDoorX1 = 19.5f, kHallDoorHeight = 3.2f;  // lobby -> hall
+constexpr float kCounterX = 17.5f;                     // ticket counter at -x, snack counter at +x
+constexpr float kTicketZ = 11.0f, kTicketLength = 7.0f;
+constexpr float kSnackZ = 11.5f, kSnackLength = 6.0f;
+constexpr float kColumnX = 7.0f, kColumnZ = 12.5f, kColumnRadius = 0.35f;
+
+// The hall: rows of seats on platforms that rise towards the lobby, a
+// centre aisle, and the screen on a stage at the back wall.
+constexpr int kHallRows = 8;
+constexpr int kSeatsPerHalfRow = 12;
+constexpr float kFirstRowZ = -8.0f, kRowDepth = 1.6f, kRowRise = 0.35f;  // a step < 0.4 m: walkable
+constexpr float kSeatPitch = 0.72f, kAisleHalf = 0.75f, kPlatformHalfWidth = 10.0f;
+constexpr float kStageFrontZ = -14.2f, kStageHeight = 0.8f, kStageHalfWidth = 15.0f;
+constexpr float kScreenBottom = kStageHeight + 0.6f;  // above the hall floor
+constexpr float kScreenWidth = 18.0f, kScreenHeight = 8.0f, kScreenZ = -16.45f;
+inline float rowZ(int row) { return kFirstRowZ + row * kRowDepth; }
 }  // namespace building
 
 struct Layout {
@@ -99,7 +136,7 @@ struct Layout {
     float halfDepth = 50.0f;
 
     // Ground surfaces.
-    Rect plaza{}, gateApron{}, carpet{}, openAirGround{}, parking{};
+    Rect plaza{}, gateApron{}, carpet{}, openAirGround{}, parking{}, driveway{};
     std::vector<float> plazaBandsZ;  // darker paving bands across the plaza
     std::vector<Rect> lawnIslands;   // planted squares in the plaza
 
@@ -110,6 +147,8 @@ struct Layout {
     glm::vec3 landmark{};  // the film reel on its pylon
     glm::vec3 billboard{};
     glm::vec3 screen{};    // the open-air screen (centre of its base)
+    float projectorZ = 0.0f;  // the projector's lens, in the booth behind the seats
+    glm::vec3 crane{};     // the camera crane filming the red carpet
 
     // Open-air cinema seats: a grid of rows in front of the screen.
     int seatRows = 6, seatsPerRow = 7;
@@ -119,6 +158,17 @@ struct Layout {
     float parkingAisleX = 0.0f, barrierZ = 0.0f;
     float bayFirstZ = 0.0f, baySpacing = 3.0f;
     int bays = 11;
+    float valetWaitZ = 0.0f, valetParkZ = 0.0f;  // where the valet car waits and where it stops
+
+    // Velvet ropes along both edges of the carpet: posts at x = +-ropePostX.
+    float ropePostX = 0.0f;
+    std::vector<float> ropePostZ;
+
+    // Premiere searchlights on the front corners of the lobby roof.
+    std::vector<glm::vec3> searchlights;
+
+    // The camera drone's path: the points it flies through (a closed loop).
+    std::vector<glm::vec3> droneWaypoints;
 
     // Instances of the reusable parts.
     std::vector<Spot> trees, lamps, benches, flowerBeds;

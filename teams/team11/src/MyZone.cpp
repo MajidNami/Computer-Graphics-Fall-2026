@@ -19,6 +19,7 @@
 #include <citylab/CityLab.h>
 
 #include "Displays.h"
+#include "Animation.h"
 #include "Ground.h"
 #include "Hall.h"
 #include "Landmark.h"
@@ -47,6 +48,8 @@ class AutoShowZone : public Zone {
 public:
     void init(Context& ctx) override {
         plan_ = makeSitePlan(ctx.plot());
+        animation_.setPlotBounds(ctx.plot().width, ctx.plot().depth, ctx.plot().height);
+        animation_.reset();
 
         hall::addColliders(ctx, plan_.hall);
         service::addColliders(ctx, plan_.serviceCenter);
@@ -65,7 +68,35 @@ public:
             drawGlass();
             glEndList();
         }
+        // Cache the two moving cars' local geometry so moving their transforms
+        // costs a single list call per frame instead of rebuilding every part.
+        animationLists_ = glGenLists(2);
+        glNewList(animationLists_, GL_COMPILE);
+        {
+            CarSpec demoCar;
+            demoCar.style = CarStyle::Sport;
+            demoCar.paint = {0.08f, 0.62f, 0.78f};
+            drawCar(demoCar);
+        }
+        glEndList();
+        glNewList(animationLists_ + 1, GL_COMPILE);
+        {
+            CarSpec coupe;
+            coupe.style = CarStyle::Sport;
+            coupe.paint = palette::kYellow;
+            coupe.doorAjarDegrees = 45.0f;
+            drawCar(coupe);
+        }
+        glEndList();
     }
+
+    void update(const Frame& frame) override {
+        animation_.update(frame.dt, frame.time);
+    }
+
+    void reset() override { animation_.reset(); }
+
+    void onKey(int key) override { animation_.onKey(static_cast<char>(key)); }
 
     void draw(const Context& /*ctx*/) const override {
         if (kUseDisplayLists) {
@@ -75,6 +106,9 @@ public:
             drawSolid();
             drawGlass();
         }
+        // Animated geometry is deliberately excluded from the static display lists.
+        displays::drawOutdoorTurntableCar(plan_.outdoorTurntable, animation_.turntableYawDegrees(), animationLists_ + 1);
+        drawAnimations(animation_, plan_.circuit, animationLists_);
     }
 
 private:
@@ -87,7 +121,7 @@ private:
         pit::draw(plan_.pitTower, Pass::Opaque);
         landmark::draw(plan_.landmark);
         displays::drawHillClimb(plan_.hillClimb);
-        displays::drawOutdoorTurntable(plan_.outdoorTurntable);
+        displays::drawOutdoorTurntableBase(plan_.outdoorTurntable);
         if (kShowVerificationMarker) {
             glPushMatrix();
             glTranslatef(kVerificationVertex.x, kVerificationVertex.y, kVerificationVertex.z);
@@ -110,8 +144,10 @@ private:
     }
 
     SitePlan plan_;
+    AnimationState animation_;
     GLuint solidList_ = 0;
     GLuint glassList_ = 0;
+    GLuint animationLists_ = 0;
 };
 
 }  // namespace team11

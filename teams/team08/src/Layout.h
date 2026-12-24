@@ -37,6 +37,18 @@ constexpr int kFoodCourtVaults = 3;
 constexpr float kBoulevardHalfWidth = 5.0f;
 constexpr float kPlazaRadius = 9.0f;
 
+// The fountain (fountain frame: origin at the centre of the basin floor).
+constexpr float kFountainRadius = 4.2f;      // basin rim
+constexpr float kFountainWaterY = 0.62f;     // water surface in the basin
+constexpr float kFountainBowlRadius = 1.65f; // water in the raised bowl
+constexpr float kFountainBowlWaterY = 2.22f;
+constexpr float kFountainNozzleY = 2.47f;    // top of the central nozzle
+
+// Phase 2: the paved pick-up turnaround at the street end of the driveway,
+// where the animated car turns round, and its planted centre island.
+constexpr float kPickupRadius = 6.0f;
+constexpr float kPickupIslandRadius = 2.4f;
+
 // ---- Instance data ------------------------------------------------------------
 // One entry per copy of a reusable object: the same geometry, drawn many
 // times with a different transform.
@@ -69,6 +81,7 @@ struct SiteLayout {
     Placement foodCourt;
     Placement fountain;
     Placement barrier;  // the boom gate on the garage driveway
+    Placement pickup;   // centre of the pick-up turnaround (phase 2)
 
     float mallFrontZ;     // z of the mall facade (plot frame)
     float driveX;         // centre line of the car driveway

@@ -1,4 +1,4 @@
-#include "GalleryGeometry.h"
+#include "CourtyardAnimation.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +22,44 @@ constexpr float kPath = 0.036f;
 constexpr float kTerrace = 0.060f;
 constexpr float kFloor = 0.18f;
 constexpr float kDoorSwing = 65.0f;
+constexpr float kDoorSeconds = 1.4f;
+constexpr double kTreeCycleSeconds = 7.0;
+constexpr float kTrunkSwingDegrees = 34.0f;
+constexpr float kCrownSwingDegrees = 38.0f;
+constexpr float kCrownPhaseRadians = -0.85f;
+constexpr double kCurtainCycleSeconds = 10.0;
+constexpr float kCurtainSeconds = 2.4f;
+constexpr float kCurtainOpeningStartSeconds = 1.0f;
+constexpr float kCurtainClosingEndSeconds = 9.3f;
+constexpr float kChairCycleSeconds = 12.0f;
+constexpr float kChairWaitSeconds = 7.65f;
+constexpr float kChairDropSeconds = 1.18f;
+constexpr float kChairDropMetres = 0.92f;
+constexpr float kChairReboundHalfSeconds = 0.275f;
+constexpr float kChairReboundMetres = 0.20f;
+constexpr float kChairSettleSeconds = 0.60f;
+constexpr float kChairReturnSeconds = 1.70f;
+constexpr float kFloorRunThreshold = 5.0f;
+constexpr float kFloorExtraSpeed = 5.0f;  // m/s while advancing toward the red door
+constexpr float kFloorResponseSeconds = 0.18f;
+constexpr Placement kHallway{{15.7f,kFloor+0.028f,8.4f}};
+constexpr Vec kTreePosition{-18.4f,kFloor,5.6f};
+constexpr Vec kPortraitCenter{0,3.4f,-12.06f};
+// This is the first of the existing two inverted Backrooms installations.
+constexpr int kFallingChairIndex = 3;
+constexpr Vec kChairMount{16.6f+1.5f*4.5f-1.45f,3.03f,-3.8f+3.5f*(42.6f/9)};
+
+float smoothstep(float u) {
+    u=std::clamp(u,0.0f,1.0f);
+    return u*u*(3.0f-2.0f*u);
+}
+
+bool inCheckerboardHall(const Vec& position) {
+    const float depth=-position.z;
+    const float halfWidth=9.2f-7.2f*depth/kNarrowingGalleryDepth;
+    return depth>=0.0f && depth<=kNarrowingGalleryDepth &&
+           std::abs(position.x)<halfWidth && position.y>=0.0f && position.y<5.8f;
+}
 
 // Geometry uses the OpenGL stack. Only init needs the matching CPU transforms
 // to register plot-local collision boxes with the city.
@@ -112,34 +150,16 @@ void grounds(const PlotInfo& plot) {
     }
 }
 
+void label(const Vec& center, std::string_view word, const Vec& tint = porcelain);
+
 void wordmark() {
-    // Letter centerlines use metres in the sign's local XY plane.
-    const auto stroke = [](float x0, float y0, float x1, float y1) {
-        beam({x0, y0, 0.0f}, {x1, y1, 0.0f}, 0.13f, 0.08f, porcelain);
-    };
-    stroke(-2.20f, -0.55f, -2.20f, 0.55f);
-    stroke(-2.20f, 0.52f, -1.47f, 0.52f);
-    stroke(-2.20f, 0.03f, -1.60f, 0.03f);
-    stroke(-1.03f, -0.35f, -1.03f, 0.35f);
-    stroke(-1.03f, 0.35f, -0.78f, 0.55f);
-    stroke(-0.78f, 0.55f, -0.43f, 0.55f);
-    stroke(-0.43f, 0.55f, -0.21f, 0.35f);
-    stroke(-0.21f, 0.35f, -0.21f, -0.35f);
-    stroke(-0.21f, -0.35f, -0.43f, -0.55f);
-    stroke(-0.43f, -0.55f, -0.78f, -0.55f);
-    stroke(-0.78f, -0.55f, -1.03f, -0.35f);
-    stroke(0.26f, 0.55f, 0.26f, -0.52f);
-    stroke(0.26f, -0.52f, 0.93f, -0.52f);
-    stroke(1.41f, -0.53f, 1.41f, 0.53f);
-    stroke(1.41f, 0.53f, 1.84f, 0.53f);
-    stroke(1.84f, 0.53f, 2.19f, 0.23f);
-    stroke(2.19f, 0.23f, 2.19f, -0.23f);
-    stroke(2.19f, -0.23f, 1.84f, -0.53f);
-    stroke(1.84f, -0.53f, 1.41f, -0.53f);
-    MatrixFrame emblem;
-    glTranslatef(2.69f, -0.34f, 0.0f);
-    glRotatef(45.0f, 0, 0, 1);
-    block({}, {0.28f, 0.28f, 0.08f}, amber);
+    MatrixFrame name;
+    glScalef(1.05f,1.05f,1.0f);
+    label({0,0.43f,0},"SADYKHEIR",ink);
+    MatrixFrame subtitle;
+    glTranslatef(0,-0.57f,0);
+    glScalef(0.56f,0.56f,1);
+    label({},"ART GALLERY",ink);
 }
 
 void display(const Placement& pose, int edition) {
@@ -148,14 +168,15 @@ void display(const Placement& pose, int edition) {
     artwork(edition);
 }
 
-void openDoor(const Vec& center, float hingeX, float degrees) {
+void openDoor(GLuint mesh, const Vec& center, float hingeX, float degrees) {
     MatrixFrame leaf;
     glTranslatef(center.x, center.y, center.z);
     // The hinge is on the outer jamb in the door leaf's local coordinates.
     glTranslatef(hingeX, 0.0f, 0.0f);                // T(p)
     glRotatef(degrees, 0.0f, 1.0f, 0.0f);           // R
     glTranslatef(-hingeX, 0.0f, 0.0f);              // T(-p)
-    galleryDoor();
+    if(mesh) glCallList(mesh);
+    else galleryDoor();
 }
 
 void hallRoof() {
@@ -227,13 +248,7 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
         figureSculpture();
         hall.box({-11.6f,2.1f,-10.45f},{1.7f,3.8f,1.5f});
     }
-    {
-        MatrixFrame tree;
-        glTranslatef(-18.4f,kFloor,5.6f);
-        glRotatef(-12,0,1,0);
-        uncannyTree();
-        hall.box({-18.4f,kFloor+2.6f,5.6f},{0.7f,5.2f,0.7f});
-    }
+    hall.box(kTreePosition+Vec{0,2.6f,0},{0.7f,5.2f,0.7f});
     {
         MatrixFrame opening;
         glTranslatef(-16.5f,3.9f,11.88f);
@@ -242,12 +257,12 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
     }
     {
         MatrixFrame portrait;
-        glTranslatef(0,3.4f,-12.06f);
+        glTranslatef(kPortraitCenter.x,kPortraitCenter.y,kPortraitCenter.z);
         framedImage(images.lynch,4.1f*657.0f/1024.0f,4.1f);
     }
     {
         MatrixFrame illusion;
-        glTranslatef(15.7f,floor+0.002f,8.4f);
+        kHallway.apply();
         narrowingGallery();
     }
     facetedCeiling();
@@ -258,15 +273,16 @@ void surrealInterior(const Colliders& hall, const InteriorImages& images) {
         const float t=(i+0.5f)/24.0f, halfWidth=9.2f-7.2f*t;
         const float roof=5.8f-2.6f*t-1.2f*std::sin(glm::pi<float>()*t);
         hall.box({15.7f-halfWidth,3.3f,8.4f-17*t},{0.90f,6.4f,17.0f/24+0.02f});
-        hall.box({15.7f+(10.95f-halfWidth)*0.5f,floor+roof+0.3f,8.4f-17*t},
-                 {10.95f+halfWidth,0.60f,17.0f/24+0.02f});
+        hall.box({15.7f+halfWidth,3.3f,8.4f-17*t},{0.90f,6.4f,17.0f/24+0.02f});
+        hall.box({15.7f,floor+roof+0.3f,8.4f-17*t},
+                 {halfWidth*2,0.60f,17.0f/24+0.02f});
     }
     hall.box({5.95f,3.4f,-1.57f},{0.35f,6.4f,21.14f});
     hall.box({5.95f,3.4f,11.64f},{0.35f,6.4f,0.48f});
     hall.box({5.95f,4.95f,10.2f},{0.35f,3.3f,2.4f});
     hall.box({6.225f,3.4f,8.32f},{0.90f,6.4f,0.18f});
     hall.box({16.55f,3.4f,-9.15f},{21.55f,6.4f,0.25f});
-    hall.box({20.175f,1.65f,-8.95f},{3.6f,3.0f,0.20f});
+    hall.box({15.7f,1.65f,-8.95f},{3.6f,3.0f,0.20f});
 }
 
 void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
@@ -316,24 +332,15 @@ void exhibitionHall(const Colliders& site, const InteriorImages& images = {}) {
     }
     {
         MatrixFrame sign;
-        glTranslatef(0, 6.56f, 12.58f);
+        glTranslatef(0, 7.01f, 12.58f);
         wordmark();
     }
     block({0, 3.55f, 12.19f}, {6.0f, 1.47f, 0.64f}, ink);
     block({0, 2.94f, 12.56f}, {6.0f, 0.095f, 0.11f}, bronze);
-    openDoor(kLeftDoor, -1.0f, -kDoorSwing);
-    openDoor(kRightDoor, 1.0f, kDoorSwing);
-
-    // Narrow strips of AABBs follow each open leaf while leaving the entry clear.
-    const float swing = glm::radians(kDoorSwing);
-    for (const float side : {-1.0f, 1.0f}) {
-        for (int i = 0; i < 6; ++i) {
-            const float distance = (i + 0.5f) / 3.0f;
-            walls.box({side * (3.0f - distance * std::cos(swing)), 1.48f,
-                       kLeftDoor.z + distance * std::sin(swing)},
-                      {0.30f, 2.60f, 0.41f});
-        }
-    }
+    // Keep collision on the fixed jambs. The SDK registers static boxes,
+    // while the two leaves sweep away from the permanent central passage.
+    for(float side : {-1.0f,1.0f})
+        walls.box({side*3.0f,1.48f,kLeftDoor.z},{0.20f,2.60f,0.54f});
     hallRoof();
 
     surface(0, kFloor + 0.007f, -0.1f, 52.6f, 23.65f, sand);
@@ -366,6 +373,13 @@ void pavilionCanopy(const Vec& accent, float skew) {
 // Each pair of digits is a stroke between nodes of a three-by-three grid.
 std::string_view glyph(char letter) {
     switch (letter) {
+        case 'S': return "2003355886";
+        case 'D': return "0601155776";
+        case 'K': return "063238";
+        case 'H': return "062835";
+        case 'E': return "06023468";
+        case 'G': return "2006688554";
+        case 'O': return "02288660";
         case 'P': return "06022553";
         case 'R': return "0602255348";
         case 'I': return "021768";
@@ -379,7 +393,7 @@ std::string_view glyph(char letter) {
     }
 }
 
-void label(const Vec& center, std::string_view word) {
+void label(const Vec& center, std::string_view word, const Vec& tint) {
     MatrixFrame sign;
     glTranslatef(center.x, center.y, center.z);
     constexpr float spacing = 0.72f;
@@ -391,7 +405,7 @@ void label(const Vec& center, std::string_view word) {
         };
         const auto strokes = glyph(word[i]);
         for (std::size_t j = 0; j < strokes.size(); j += 2) {
-            beam(node(strokes[j]), node(strokes[j + 1]), 0.074f, 0.06f, porcelain);
+            beam(node(strokes[j]), node(strokes[j + 1]), 0.074f, 0.06f, tint);
         }
     }
 }
@@ -540,6 +554,31 @@ void fluorescent(float x,float y,float z,float width,float depth) {
     glPopAttrib();
 }
 
+void woodenFurniture(int type) {
+    const Vec wood{0.34f,0.19f,0.075f}, edge{0.48f,0.29f,0.12f};
+    if(type==0) {
+        block({0,0.47f,0},{0.66f,0.12f,0.65f},edge);
+        for(float x : {-0.25f,0.25f}) for(float z : {-0.24f,0.24f})
+            block({x,0.23f,z},{0.07f,0.46f,0.07f},wood);
+        for(float x : {-0.27f,0.27f}) block({x,0.86f,-0.27f},{0.07f,0.80f,0.07f},wood);
+        for(int i=0;i<3;++i) block({(i-1)*0.18f,0.86f,-0.27f},{0.045f,0.70f,0.045f},edge);
+        block({0,1.23f,-0.27f},{0.65f,0.09f,0.09f},edge);
+    } else {
+        const float h=type==1 ? 2.30f : 1.05f;
+        block({0,h*0.5f,0},{1.20f,h,0.54f},wood);
+        for(int grain=0;grain<7;++grain)
+            block({-0.48f+grain*0.16f,h*0.5f,0.274f},{0.009f,h-0.08f,0.008f},
+                  wood*(0.85f+0.04f*(grain%3)));
+        const int panels=type==1 ? 2 : 3;
+        for(int i=0;i<panels;++i) {
+            const Vec c=type==1 ? Vec{(i-0.5f)*0.57f,h*0.5f,0.285f}
+                                : Vec{0,0.18f+i*0.32f,0.285f};
+            block(c,type==1 ? Vec{0.54f,h-0.12f,0.035f} : Vec{1.10f,0.28f,0.035f},edge);
+            block(c+Vec{type==1 ? 0.16f : 0,0,0.035f},{0.09f,0.04f,0.05f},bronze);
+        }
+    }
+}
+
 void backrooms(const Colliders& site, const InteriorImages& images) {
     constexpr float height=2.85f, wallY=kFloor+height*0.5f;
     texturedBlock({25.6f,kFloor*0.5f,17.5f},{18.4f,kFloor,43.0f},images.carpet,1.6f);
@@ -560,6 +599,25 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
     block({23.35f,2.81f,39.15f},{2.60f,0.12f,0.08f},{0.72f,0.60f,0.32f});
     block({23.35f,3.02f,39.65f},{4.0f,0.12f,1.5f},sand);
     pavers(24.0f,40.8f,15.0f,3.1f,6,2);
+
+    // Edge placements leave the center of each maze cell open.
+    for(int i=0;i<12;++i) {
+        if(i==kFallingChairIndex) continue;
+        const int row=i%9, column=(i==5 || i==10) ? 0 : (i*3)%4, type=i%3;
+        const float x=16.6f+(column+0.5f)*4.5f;
+        const float z=-3.8f+(row+0.5f)*(42.6f/9);
+        const bool inverted=i==3 || i==8;
+        const bool embedded=i==5 || i==10;
+        const Placement pose{{x+(embedded ? -2.05f : -1.45f),inverted ? 3.02f : kFloor,z},
+                             static_cast<float>((i%2)*180),Vec{1}};
+        MatrixFrame object;
+        pose.apply();
+        if(inverted) glRotatef(180,0,0,1);
+        woodenFurniture(type);
+        const float h=type==0 ? 1.30f : type==1 ? 2.30f : 1.05f;
+        site.box({pose.position.x,inverted ? 3.02f-h*0.5f : kFloor+h*0.5f,z},
+                 {type==0 ? 0.72f : 1.24f,h,0.65f});
+    }
 
     // A deterministic spanning tree makes every maze cell reachable.
     constexpr int columns=4,rows=9,cells=columns*rows;
@@ -601,6 +659,28 @@ void backrooms(const Colliders& site, const InteriorImages& images) {
             wall({x,wallY,z+cellDepth*0.5f},{cellWidth+0.22f,height,0.22f});
         if(cell!=7 && cell!=19 && cell!=30)
             fluorescent(x+(row%2 ? 0.40f : -0.35f),3.025f,z,1.20f,0.58f);
+    }
+}
+
+void drawFallingChair(float verticalOffset) {
+    MatrixFrame frame;
+    glTranslatef(kChairMount.x,kChairMount.y+verticalOffset,kChairMount.z);
+    glRotatef(180,0,0,1);
+    woodenFurniture(0);
+}
+
+void drawPortraitCurtains(float opening) {
+    constexpr float halfWidth=1.55f;
+    constexpr float height=4.45f;
+    MatrixFrame frame;
+    glTranslatef(kPortraitCenter.x,kPortraitCenter.y-height*0.5f,kPortraitCenter.z+0.19f);
+    block({0,height+0.14f,0.07f},{2.0f*halfWidth+0.18f,0.09f,0.13f},bronze);
+    for(float side : {-1.0f,1.0f}) {
+        MatrixFrame panel;
+        const float width=1.0f-0.78f*opening;
+        glTranslatef(side*(halfWidth-halfWidth*width*0.5f),0,0);
+        glScalef(width,1,1);
+        velvetCurtain(halfWidth,height);
     }
 }
 
@@ -822,6 +902,9 @@ void drawSite(const PlotInfo& plot, Context* context, const InteriorImages& imag
     printRoom(colliders);
     backrooms(colliders, images);
     ribbonCourt(colliders);
+    CourtyardFountain::drawBasin();
+    constexpr float basinWidth = 2.0f * CourtyardFountain::kOuterRadius;
+    colliders.box(CourtyardFountain::kCenter + Vec{0, 0.24f, 0}, {basinWidth, 0.48f, basinWidth});
     mosaicCourt(colliders);
     outdoorExhibits(colliders);
     furniture(plot, colliders);
@@ -834,6 +917,8 @@ class FoldGallery final : public Zone {
 public:
     ~FoldGallery() override {
         if (scenery_) glDeleteLists(scenery_, 1);
+        if (treeLists_) glDeleteLists(treeLists_, 3);
+        if (doorAndFloorLists_) glDeleteLists(doorAndFloorLists_, 2);
         if (images_.lynch) glDeleteTextures(1, &images_.lynch);
         if (images_.wallpaper) glDeleteTextures(1, &images_.wallpaper);
         if (images_.carpet) glDeleteTextures(1, &images_.carpet);
@@ -851,25 +936,162 @@ public:
         images_.mirror = makeMirrorMap(context,images_.lynch);
         if (!images_.lynch || !images_.wallpaper || !images_.carpet || !images_.ceiling || !images_.mirror)
             throw std::runtime_error("An interior texture could not be created or loaded");
+        treeLists_ = glGenLists(3);
+        if (treeLists_) compileUncannyTree(treeLists_);
+        doorAndFloorLists_ = glGenLists(2);
+        if(doorAndFloorLists_) {
+            glNewList(doorAndFloorLists_,GL_COMPILE);
+            galleryDoor();
+            glEndList();
+            glNewList(doorAndFloorLists_+1,GL_COMPILE);
+            narrowingGalleryFloor(0.0f);
+            glEndList();
+        }
         scenery_ = glGenLists(1);
         if (scenery_) glNewList(scenery_, GL_COMPILE);
         drawSite(context.plot(), &context, images_);
         if (scenery_) glEndList();
+        sculpture_.init();
+        fountain_.reset();
+    }
+
+    void update(const Frame& frame) override {
+        const float treePhase=static_cast<float>(std::fmod(frame.time,kTreeCycleSeconds)/kTreeCycleSeconds)*
+                              glm::two_pi<float>();
+        trunkDegrees_=kTrunkSwingDegrees*std::sin(treePhase);
+        crownDegrees_=kCrownSwingDegrees*std::sin(treePhase+kCrownPhaseRadians);
+
+        const float curtainPhase=static_cast<float>(std::fmod(frame.time,kCurtainCycleSeconds));
+        curtainOpening_=smoothstep((curtainPhase-kCurtainOpeningStartSeconds)/kCurtainSeconds)*
+                        smoothstep((kCurtainClosingEndSeconds-curtainPhase)/kCurtainSeconds);
+
+        sculpture_.update(frame.time);
+        fountain_.update(frame.dt);
+        updateChair(frame.time);
+        updateFloor(frame);
+        updateDoor(frame);
+    }
+
+    void reset() override {
+        sculpture_.reset();
+        fountain_.reset();
+        trunkDegrees_=0;
+        crownDegrees_=kCrownSwingDegrees*std::sin(kCrownPhaseRadians);
+        curtainOpening_=0;
+        chairOffset_=0;
+        floorTravel_=0;
+        floorSpeed_=0;
+        previousCamera_={};
+        hasPreviousCamera_=false;
+        doorOpening_=0;
+        doorFrom_=0;
+        doorElapsed_=0;
+        doorTargetOpen_=false;
+        doorHeldOpen_=false;
+    }
+
+    void onKey(int key) override {
+        if(key=='o') doorHeldOpen_=!doorHeldOpen_;
+        if(key=='p') sculpture_.toggleGuide();
     }
 
     void draw(const Context& context) const override {
         if (scenery_) glCallList(scenery_);
         else drawSite(context.plot(), nullptr, images_);
+        drawFallingChair(chairOffset_);
+        sculpture_.draw();
+        fountain_.draw();
+
         MatrixFrame sculpture;
         kHall.apply();
+        openDoor(doorAndFloorLists_,kLeftDoor,-1.0f,-kDoorSwing*doorOpening_);
+        openDoor(doorAndFloorLists_,kRightDoor,1.0f,kDoorSwing*doorOpening_);
+        drawPortraitCurtains(curtainOpening_);
+        {
+            MatrixFrame tree;
+            glTranslatef(kTreePosition.x,kTreePosition.y,kTreePosition.z);
+            glRotatef(-12,0,1,0);
+            uncannyTree(treeLists_,trunkDegrees_,crownDegrees_);
+        }
+        {
+            MatrixFrame hallway;
+            kHallway.apply();
+            if(doorAndFloorLists_ && floorTravel_==0.0f) glCallList(doorAndFloorLists_+1);
+            else narrowingGalleryFloor(floorTravel_);
+        }
         constexpr Vec location{0,kFloor+0.16f,-6.0f};
         glTranslatef(location.x,location.y,location.z);
         mirrorSculpture(images_.mirror,context.frame().cameraPosition-kHall.position-location);
     }
 
 private:
+    void updateChair(double time) {
+        const float phase=static_cast<float>(std::fmod(time,kChairCycleSeconds));
+        const float fall=phase-kChairWaitSeconds;
+        const float u=std::clamp(fall/kChairDropSeconds,0.0f,1.0f);
+        const float elapsed=fall-kChairDropSeconds;
+        const float rebound=smoothstep(elapsed/kChairReboundHalfSeconds)-
+                            smoothstep((elapsed-kChairReboundHalfSeconds)/kChairReboundHalfSeconds);
+        constexpr float returnStart=2.0f*kChairReboundHalfSeconds+kChairSettleSeconds;
+        const float rise=smoothstep((elapsed-returnStart)/kChairReturnSeconds);
+        // The fall gathers speed, brakes before its rebound, then eases back to its mount.
+        chairOffset_=-kChairDropMetres*(u*u*u*(4.0f-3.0f*u)-rise)+kChairReboundMetres*rebound;
+    }
+
+    void updateFloor(const Frame& frame) {
+        const Vec camera=frame.cameraPosition-kHall.position-kHallway.position;
+        const bool inHall=inCheckerboardHall(camera);
+        const float now=std::max(0.0f,-camera.z-kFloorRunThreshold);
+        float targetSpeed=0.0f;
+        if(frame.dt>0.0f && hasPreviousCamera_ && inCheckerboardHall(previousCamera_) && inHall) {
+            const float before=std::max(0.0f,-previousCamera_.z-kFloorRunThreshold);
+            // The camera is sampled after the host applies wheel speed and collision.
+            const float advance=now-before;
+            if(advance>0.0f) targetSpeed=advance/frame.dt+kFloorExtraSpeed;
+        }
+        // Integrate an exponential response so starts and stops ease over time.
+        const float blend=-std::expm1(-frame.dt/kFloorResponseSeconds);
+        const float travel=targetSpeed*frame.dt+(floorSpeed_-targetSpeed)*kFloorResponseSeconds*blend;
+        floorTravel_=std::fmod(floorTravel_+std::max(travel,0.0f),kNarrowingGalleryDepth);
+        floorSpeed_+=(targetSpeed-floorSpeed_)*blend;
+        previousCamera_=camera;
+        hasPreviousCamera_=true;
+    }
+
+    void updateDoor(const Frame& frame) {
+        const Vec camera=frame.cameraPosition-kHall.position;
+        const bool approaching=std::abs(camera.x)<4.0f &&
+                               std::abs(camera.z-kLeftDoor.z)<11.0f && camera.y<3.8f;
+        const bool open=approaching || doorHeldOpen_;
+        if(open!=doorTargetOpen_) {
+            doorTargetOpen_=open;
+            doorFrom_=doorOpening_;
+            doorElapsed_=0.0f;
+        }
+        doorElapsed_=std::min(kDoorSeconds,doorElapsed_+frame.dt);
+        const float target=doorTargetOpen_ ? 1.0f : 0.0f;
+        doorOpening_=doorFrom_+(target-doorFrom_)*smoothstep(doorElapsed_/kDoorSeconds);
+    }
+
+    float trunkDegrees_=0;
+    float crownDegrees_=kCrownSwingDegrees*std::sin(kCrownPhaseRadians);
+    float curtainOpening_=0;
+    float chairOffset_=0;
+    float floorTravel_=0;
+    float floorSpeed_=0;
+    Vec previousCamera_{};
+    bool hasPreviousCamera_=false;
+    float doorOpening_=0;
+    float doorFrom_=0;
+    float doorElapsed_=0;
+    bool doorTargetOpen_=false;
+    bool doorHeldOpen_=false;
     GLuint scenery_ = 0;
+    GLuint treeLists_ = 0;
+    GLuint doorAndFloorLists_ = 0;
     InteriorImages images_;
+    CourtyardSculpture sculpture_;
+    CourtyardFountain fountain_;
 };
 
 }  // namespace team06
