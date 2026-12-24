@@ -12,7 +12,9 @@ constexpr float kTurntableBaseRadius = 7.0f;
 constexpr float kRampTiltDegrees = 15.0f;
 
 void drawHillClimb(const Pose& pose);
-void drawOutdoorTurntable(const Pose& pose);
+void drawOutdoorTurntableBase(const Pose& pose);
+void drawOutdoorTurntableCar(const Pose& pose, float exhibitYawDegrees = 25.0f, GLuint carList = 0);
+void drawOutdoorTurntable(const Pose& pose, float exhibitYawDegrees = 25.0f);
 void addColliders(citylab::Context& ctx, const Pose& ramp, const Pose& turntable);
 
 }  // namespace team11::displays

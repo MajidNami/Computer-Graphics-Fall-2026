@@ -119,13 +119,14 @@ void visitor(Context& ctx, float x, float floor, float z, float yaw, Gesture ges
         ctx.addCollider({x - .22f, floor, z - .25f}, {x + .22f, floor + 1.57f, z + .25f});
 }
 
-void stockedProduct(float x, float y, float z, float height, Color brand, int style) {
+void stockedProduct(float x, float y, float z, float height, Color brand, int style, float aisleSide) {
     if (style == 1) {
         block(x, y + height / 2, z, .27f, height, .26f, brand);
         const float labelY = y + height * .60f;
         drawing::color(porcelain);
         glBegin(GL_QUADS);
-        for (float side : {-1.f, 1.f}) {
+        {
+            const float side = aisleSide;
             const float labelX = x + side * .137f;
             glNormal3f(side, 0, 0);
             glVertex3f(labelX, labelY - .023f, z + side * .0975f);
@@ -137,15 +138,25 @@ void stockedProduct(float x, float y, float z, float height, Color brand, int st
         return;
     }
     const float radius = style == 0 ? .102f : .087f;
-    constexpr int packageSlices = 5;
+    constexpr int packageSlices = 4;
     glPushMatrix();
     glTranslatef(x, y, z);
     drawing::color(brand);
     citylab::shapes::cylinder(radius, height, packageSlices, false);
-    glTranslatef(0, height * .38f, 0);
+    const float labelY = height * .38f;
+    const float labelX = radius * .53f;
     drawing::color(porcelain);
-    citylab::shapes::cylinder(radius + .003f, .045f, packageSlices, false);
-    glTranslatef(0, height * .62f, 0);
+    glBegin(GL_QUADS);
+    {
+        const float side = aisleSide;
+        glNormal3f(side,0,0);
+        glVertex3f(side*labelX,labelY,side*labelX);
+        glVertex3f(side*labelX,labelY,-side*labelX);
+        glVertex3f(side*labelX,labelY+.045f,-side*labelX);
+        glVertex3f(side*labelX,labelY+.045f,side*labelX);
+    }
+    glEnd();
+    glTranslatef(0, height, 0);
     drawing::color(style == 0 ? frame : brand);
     citylab::shapes::disk(radius, packageSlices);
     if (style == 2) {
@@ -167,11 +178,12 @@ void shopShelf(Context& ctx, float x, float z) {
         block(x, y, z, 1.44f, .065f, 4.33f, oak);
         for (float side : {-1.f, 1.f}) {
             block(x + side * .73f, y, z, .045f, .09f, 4.33f, jade);
-            for (int product = 0; product < 8; ++product) {
-                const float pz = z + (product - 3.5f) * .493f;
+            for (int product = 0; product < 6; ++product) {
+                if(x>0 && side<0 && ((level==1 && product==2)||(level==2 && product==3))) continue;
+                const float pz = z + (product - 2.5f) * .66f;
                 const float height = .20f + (product % 3) * .045f;
                 stockedProduct(x + side * .45f, y + .035f, pz, height,
-                               packs[(product + level) % 4], level);
+                               packs[(product + level) % 4], level, side);
             }
         }
     }
@@ -270,10 +282,10 @@ void drinkCooler(Context& ctx) {
     for (int level = 0; level < 4; ++level) {
         const float y = .43f + level * .36f;
         block(-9.88f, y, coolerZ, 1.18f, .045f, 4.78f, {.61f, .71f, .70f});
-        for (int drink = 0; drink < 12; ++drink) {
+        for (int drink = 0; drink < 10; ++drink) {
             constexpr Color drinks[] = {{.82f,.47f,.20f}, {.30f,.65f,.59f}, {.80f,.76f,.47f}};
-            stockedProduct(-9.55f, y + .025f, coolerZ + (drink - 5.5f) * .384f,
-                           .17f + (drink % 3) * .03f, drinks[level % 3], level % 3);
+            stockedProduct(-9.55f, y + .025f, coolerZ + (drink - 4.5f) * .46f,
+                           .17f + (drink % 3) * .03f, drinks[level % 3], level % 3, 1.f);
         }
     }
     for (float offset : {-.96f, .67f, 2.29f})
@@ -307,15 +319,10 @@ void retailGroundFloor(Context& ctx) {
         block(x, 1.48f, -38.70f, .48f, .25f, .11f, frame);
         block(x, 1.49f, -38.637f, .39f, .17f, .018f, jade);
     }
-    visitor(ctx, 1.31f, ground, -39.65f, 5.f, Gesture::cashier,
-            jade, {.66f, .47f, .34f}, {.19f, .15f, .11f});
-    visitor(ctx, 1.30f, ground, -37.65f, 180.f, Gesture::shopper,
-            {.80f, .48f, .22f}, {.81f, .61f, .47f}, {.25f, .16f, .095f});
     block(1.07f, 1.222f, -38.13f, .168f, .058f, .206f, frame);
-    drawing::luminousPanel(1.07f, 1.254f, -38.13f, .084f, .009f, .071f, {.52f, .77f, .70f});
-    stockedProduct(.70f, 1.198f, -38.32f, .214f, {.26f, .64f, .58f}, 2);
-    block(.43f, 1.23f, -38.34f, .243f, .063f, .162f, {.85f, .64f, .28f});
-    block(.43f, 1.264f, -38.345f, .103f, .008f, .148f, porcelain);
+    block(1.63f,1.22f,-39.10f,.36f,.045f,.18f,frame);
+    for(float z:{-39.15f,-39.10f,-39.05f})
+        drawing::paving(1.63f,1.245f,z,.30f,.019f,{.62f,.67f,.66f});
     const Color basket{.14f, .39f, .34f};
     block(2.43f, 1.218f, -38.29f, .48f, .039f, .31f, basket);
     for (float side : {-1.f, 1.f}) {
@@ -522,10 +529,72 @@ void upstairsCafe(Context& ctx) {
     lampBar(-4.35f, 7.12f, -38.88f, 8.65f);
 }
 
+// Standing figures reuse the shop's colors and head geometry; limbs follow
+// world-space hand anchors, so products/card never separate from the hands.
+void animatedShopPerson(glm::vec3 body,float yaw,float stride,glm::vec3 left,glm::vec3 right,
+                        Color shirt,Color skin,Color hair,bool cashier) {
+    constexpr Color pants{.13f,.18f,.23f};
+    const float a=glm::radians(yaw);
+    auto local=[&](glm::vec3 hand) {
+        const auto v=hand-body;
+        return glm::vec3{std::cos(a)*v.x-std::sin(a)*v.z,v.y,std::sin(a)*v.x+std::cos(a)*v.z};
+    };
+    glPushMatrix();
+    glTranslatef(body.x,body.y,body.z);
+    glRotatef(yaw,0,1,0);
+    for(float side:{-1.f,1.f}) {
+        const float step=side*stride;
+        drawing::tube({side*.098f,.73f,0},{side*.098f,.14f,step},.073f,pants,5);
+        block(side*.098f,.06f+std::max(0.f,step*.20f),.044f+step,.151f,.106f,.24f,frame);
+    }
+    block(0,1.02f,0,.375f,.51f,.219f,shirt);
+    drawing::tube({0,1.238f,0},{0,1.346f,0},.051f,skin,6);
+    oval({0,1.43f,0},{.095f,.118f,.100f},skin);
+    oval({0,1.494f,-.024f},{.098f,.066f,.092f},hair,8,3);
+    block(0,1.417f,.096f,.022f,.034f,.023f,skin*1.04f);
+    for(float side:{-1.f,1.f}) {
+        block(side*.035f,1.443f,.093f,.014f,.012f,.009f,hair);
+        const auto hand=local(side<0?left:right);
+        const glm::vec3 shoulder{side*.17f,1.17f,0};
+        const auto elbow=glm::mix(shoulder,hand,.49f)+glm::vec3{side*.025f,-.09f,0};
+        drawing::tube(shoulder,elbow,.064f,shirt,5);
+        drawing::tube(elbow,hand,.045f,shirt,5);
+        block(hand.x,hand.y,hand.z,.08f,.085f,.085f,skin);
+    }
+    if(cashier) block(-.10f,1.14f,.115f,.081f,.102f,.015f,porcelain);
+    glPopMatrix();
+}
+
 }
 
 void drawWayfindingLabel(float x, float y, float z, const char* text) {
     serviceSign(x, y, z, text);
+}
+
+void drawShopCycle(const ShopCycle& p) {
+    animatedShopPerson(p.body,p.yaw,p.stride,p.left,p.right,
+                       {.80f,.48f,.22f},{.81f,.61f,.47f},{.25f,.16f,.095f},false);
+    const glm::vec3 cashierBody{1.31f,ground,-39.65f};
+    animatedShopPerson(cashierBody,0,0,{1.08f,.96f,-39.48f},
+                       glm::mix(glm::vec3{1.54f,1.14f,-39.49f},
+                                glm::vec3{1.63f,1.282f,-39.10f},p.cashier),
+                       jade,{.66f,.47f,.34f},{.19f,.15f,.11f},true);
+    stockedProduct(p.box.x,p.box.y-.145f,p.box.z,.29f,{.92f,.84f,.61f},1,-1);
+    // Bottle has the same height and turquoise packaging as the source shelf item.
+    stockedProduct(p.bottle.x,p.bottle.y-.10f,p.bottle.z,.20f,{.20f,.58f,.50f},2,-1);
+    if(p.cardVisible) {
+        block(p.card.x,p.card.y,p.card.z,.088f,.009f,.056f,{.14f,.32f,.53f});
+        block(p.card.x-.020f,p.card.y+.005f,p.card.z,.019f,.004f,.020f,{.95f,.77f,.35f});
+    }
+    const Color status=p.paid?Color{.25f,1.f,.50f}:p.processing?Color{1.f,.70f,.20f}:Color{.36f,.59f,.64f};
+    drawing::luminousPanel(1.07f,1.254f,-38.13f,.084f,.009f,.071f,status);
+    // Register and terminal turn green together only after the tap is accepted.
+    drawing::luminousPanel(1.65f,1.49f,-38.625f,.37f,.15f,.008f,status);
+    if(p.paid) {
+        const glm::vec3 a{1.56f,1.49f,-38.616f},b{1.62f,1.45f,-38.616f},c{1.74f,1.54f,-38.616f};
+        drawing::tube(a,b,.012f,frame,5);
+        drawing::tube(b,c,.012f,frame,5);
+    }
 }
 
 void drawOfficeManager(Context& ctx, float x, float floor, float z) {

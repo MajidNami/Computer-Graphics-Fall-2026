@@ -7,8 +7,16 @@
 //     python3 tools/citylab.py run team08      build and walk straight to the plot
 //     python3 tools/citylab.py check team08    the same checks the graders run
 //
-// Keys at the plot:  O  swap two transforms of the garage barrier (order experiment)
+// Phase 2 brings it to life: a Ferris wheel turns on the roof, a kiddie
+// train runs round the fountain on a Bezier loop, the fountain throws real
+// jets of water (particles), the entrance doors open, a car drives out to the
+// pick-up point and back through the garage boom, and sale banners sway.
+//
+// Keys at the plot:  G  open / close the mall's entrance doors (eased)
+//                    P  show the train's Bezier path and control polygons
+//                    O  swap two transforms of the garage barrier (order experiment)
 //                    V  show the hand-computed awning vertex (report)
+//                    F8 (the city) puts every motion back to its start
 
 #include <memory>
 #include <sstream>
@@ -16,8 +24,14 @@
 #include <citylab/CityLab.h>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "Banners.h"
 #include "Buildings.h"
 #include "CustomShapes.h"
+#include "EntranceDoors.h"
+#include "FerrisWheel.h"
+#include "FountainJets.h"
+#include "GarageTraffic.h"
+#include "KiddieTrain.h"
 #include "Layout.h"
 #include "Site.h"
 
@@ -70,13 +84,35 @@ public:
         msg << "awning vertex by glm: (" << v.x << ", " << v.y << ", " << v.z << "), by hand: ("
             << kAwningVertexX << ", " << kAwningVertexY << ", " << kAwningVertexZ << ")";
         ctx.log(msg.str());
+
+        // ---- Phase 2: the motions ----------------------------------------------
+        ferris_.init();
+        train_.init(*layout_);
+        traffic_.init(*layout_);
+        jets_.init();
+        logPhase2(ctx);
     }
 
-    void update(const Frame&) override {}  // nothing moves in phase 1
+    // Every motion advances here, with frame.dt only; draw() just reads the state.
+    void update(const Frame& frame) override {
+        const float dt = frame.dt;
+        ferris_.update(dt);
+        doors_.update(dt);
+        train_.update(dt);
+        traffic_.update(dt);
+        jets_.update(dt);
+        banners_.update(dt);
+    }
 
-    void draw(const Context&) const override {
+    void draw(const Context& ctx) const override {
         glCallList(scenery_);
-        drawBarrier(*layout_, swappedOrder_);
+        drawMallDoors(*layout_, doors_.degrees());
+        drawBarrier(*layout_, traffic_.boomDegrees(), swappedOrder_);
+        ferris_.draw(*layout_);
+        banners_.draw(*layout_);
+        train_.draw();
+        traffic_.drawCar();
+        if (showPath_) train_.drawPath();
 
         if (showVertex_) {  // a small sphere on the hand-computed vertex
             glPushMatrix();
@@ -85,24 +121,73 @@ public:
             shapes::sphere(0.15f, 12, 8);
             glPopMatrix();
         }
+
+        // The translucent droplets last, over everything that is opaque.
+        glPushMatrix();
+        glTranslatef(layout_->fountain.x, layout_->fountain.y, layout_->fountain.z);  // the fountain frame
+        const Frame& now = ctx.frame();
+        const glm::vec3 fountain(layout_->fountain.x, layout_->fountain.y, layout_->fountain.z);
+        jets_.draw(now.cameraPosition - fountain, 0.35f + 0.65f * now.daylight);
+        glPopMatrix();
     }
 
+    // F8: every motion back to its starting state.
     void reset() override {
         swappedOrder_ = false;
         showVertex_ = false;
+        showPath_ = false;
+        ferris_.reset();
+        doors_.reset();
+        train_.reset();
+        traffic_.reset();
+        jets_.reset();
+        banners_.reset();
     }
 
     void onKey(int key) override {
         if (key == 'o') swappedOrder_ = !swappedOrder_;
         if (key == 'v') showVertex_ = !showVertex_;
+        if (key == 'g') doors_.toggle();
+        if (key == 'p') showPath_ = !showPath_;
     }
 
 private:
+    // Numbers for the report, printed once in the city's terminal.
+    void logPhase2(const Context& ctx) const {
+        const anim::BezierPath& path = train_.path();
+        const anim::CubicBezier& s0 = path.segment(0);
+        const glm::vec3 bern = s0.point(0.5f), cast = s0.deCasteljau(0.5f);
+        std::ostringstream msg;
+        msg << "train path: " << path.segments() << " cubic segments, " << path.length()
+            << " m, largest C1 mismatch at a joint " << path.largestJointMismatch() << " m, du/dt "
+            << train_.parametersPerSecond() << " /s";
+        ctx.log(msg.str());
+        msg.str("");
+        msg << "segment 0: P0 (" << s0.p0.x << ", " << s0.p0.z << ") P1 (" << s0.p1.x << ", " << s0.p1.z << ") P2 ("
+            << s0.p2.x << ", " << s0.p2.z << ") P3 (" << s0.p3.x << ", " << s0.p3.z << "); B(0.5) Bernstein ("
+            << bern.x << ", " << bern.z << "), de Casteljau (" << cast.x << ", " << cast.z << ")";
+        ctx.log(msg.str());
+        msg.str("");
+        msg << "car cycle " << traffic_.cycleSeconds() << " s; legs ";
+        for (int i = 0; i < 3; ++i) msg << traffic_.legLength(i) << " m in " << traffic_.legSeconds(i) << " s; ";
+        msg << jets_.count() << " fountain particles";
+        ctx.log(msg.str());
+    }
+
     std::unique_ptr<SiteLayout> layout_;
     RevolvedDome dome_;
     GLuint scenery_ = 0;
     bool swappedOrder_ = false;
     bool showVertex_ = false;
+    bool showPath_ = false;
+
+    // Phase 2: one object per motion.
+    FerrisWheel ferris_;
+    EntranceDoors doors_;
+    KiddieTrain train_;
+    GarageTraffic traffic_;
+    FountainJets jets_;
+    SwayingBanners banners_;
 };
 
 }  // namespace team08

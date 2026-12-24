@@ -17,6 +17,7 @@ constexpr float towerHalfWidth = 3.4f;
 constexpr Color darkRoof{0.20f, 0.23f, 0.25f};
 constexpr Color dialStone{0.80f, 0.67f, 0.43f};
 constexpr Color windowStone{0.58f, 0.54f, 0.47f};
+constexpr int insertSegments = 5;
 constexpr float embeddedBack = -0.16f;
 
 void surface(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
@@ -70,7 +71,7 @@ void archCap(float inner, float outer, float spring, float depth, int segments, 
     }
 }
 
-void archedOpening(bool doorway, int segments) {
+void archedOpening(bool doorway, int segments, bool vestibule) {
     constexpr float spring = 1.65f;
     constexpr float inner = 0.53f;
     constexpr float outer = 0.67f;
@@ -82,7 +83,8 @@ void archedOpening(bool doorway, int segments) {
     for (int i = 0; i <= segments; ++i) vertex(archPoint(i, inner, spring, segments), 0.025f);
     glEnd();
     glBegin(GL_QUADS);
-    glVertex3f(-inner, 0, 0.025f); glVertex3f(inner, 0, 0.025f);
+    const float bottom = vestibule ? 1.2f : 0;
+    glVertex3f(-inner, bottom, 0.025f); glVertex3f(inner, bottom, 0.025f);
     glVertex3f(inner, spring, 0.025f); glVertex3f(-inner, spring, 0.025f);
     color(trim);
     archCap(inner, outer, spring, depth, segments, true);
@@ -95,12 +97,13 @@ void archedOpening(bool doorway, int segments) {
         surface({right, 0, depth}, {right, 0, embeddedBack},
                 {right, spring, embeddedBack}, {right, spring, depth});
     }
-    boxFaces(0, 0, 0.12f, 1.52f, 0.14f, 0.34f);
+    // The back of the sill is embedded in masonry.
+    boxFaces(0, 0, 0.12f, 1.52f, 0.14f, 0.34f, true);
     // Mullions lie on the glazing and only need their exposed front faces.
     color(baseStone);
     glNormal3f(0, 0, 1);
     constexpr float front = 0.055f;
-    glVertex3f(-0.025f, 0, front); glVertex3f(0.025f, 0, front);
+    glVertex3f(-0.025f, bottom, front); glVertex3f(0.025f, bottom, front);
     glVertex3f(0.025f, spring + 0.32f, front); glVertex3f(-0.025f, spring + 0.32f, front);
     if (!doorway) {
         for (float side : {-1.0f, 1.0f}) {
@@ -113,13 +116,63 @@ void archedOpening(bool doorway, int segments) {
     glEnd();
 }
 
+// The repeated wing and pavilion windows use an inlaid stone surround.
+// Bake the local frame into the list once, keeping each insert in one quad batch.
+void windowInsert(glm::vec3 origin, float yaw, float width, float height) {
+    const float angle = glm::radians(yaw);
+    const glm::vec3 normal{std::sin(angle), 0, std::cos(angle)};
+    const glm::vec3 across{normal.z * width, 0, -normal.x * width};
+    const auto point = [&](float x, float y, float z) {
+        const auto p = origin + across * x + glm::vec3{0, height * y, 0} + normal * z;
+        glVertex3fv(&p.x);
+    };
+    const auto panel = [&](float left, float bottom, float right, float top, float depth) {
+        point(left, bottom, depth);
+        point(right, bottom, depth);
+        point(right, top, depth);
+        point(left, top, depth);
+    };
+    constexpr float spring = 1.65f;
+    constexpr float inner = 0.53f, outer = 0.67f;
+    constexpr int segments = insertSegments;
+    glNormal3fv(&normal.x);
+    glBegin(GL_QUADS);
+    color(glass);
+    panel(-inner, 0, inner, spring, 0.025f);
+    // Split the six-vertex fanlight along its middle chord.
+    for (int i : {0, 1}) {
+        for (int j : {i, i + 1, segments - i - 1, segments - i}) {
+            const auto p = archPoint(j, inner, spring, segments);
+            point(p.x, p.y, 0.025f);
+        }
+    }
+    color(trim);
+    for (int i = 0; i < segments; ++i) {
+        for (auto p : {archPoint(i, inner, spring, segments), archPoint(i, outer, spring, segments),
+                       archPoint(i + 1, outer, spring, segments), archPoint(i + 1, inner, spring, segments)}) {
+            point(p.x, p.y, 0.025f);
+        }
+    }
+    panel(-outer, 0, -inner, spring, 0.025f);
+    panel(inner, 0, outer, spring, 0.025f);
+    panel(-0.76f, -0.07f, 0.76f, 0.07f, 0.048f);
+    color(baseStone);
+    panel(-0.025f, 0.07f, 0.025f, 1.97f, 0.052f);
+    panel(-inner, 1.548f, inner, 1.592f, 0.055f);
+    glEnd();
+}
+
 void opening(float x, float y, float z, float yaw, float width, float height,
-             int segments = 8, bool doorway = false) {
+             int segments = 8, bool doorway = false, bool vestibule = false) {
+    if (segments == insertSegments && !doorway) {
+        windowInsert({x, y, z}, yaw, width, height);
+        return;
+    }
     glPushMatrix();
     glTranslatef(x, y, z);
     glRotatef(yaw, 0, 1, 0);
     glScalef(width, height, 1);
-    archedOpening(doorway, segments);
+    archedOpening(doorway, segments, vestibule);
     glPopMatrix();
 }
 
@@ -289,8 +342,8 @@ void wing(float side, const Appearance& appearance) {
         const float rearYaw = 180 - side * std::atan2(b.back - a.back, span) * 180 / pi;
         const float x = side * (a.x + b.x) / 2;
         for (float y : wingFloors) {
-            opening(x, y, (a.front + b.front) / 2 + 0.04f, frontYaw, 1.15f, 0.91f, 6);
-            opening(x, y, (a.back + b.back) / 2 - 0.04f, rearYaw, 1.0f, 0.91f, 6);
+            opening(x, y, (a.front + b.front) / 2 + 0.04f, frontYaw, 1.15f, 0.91f, insertSegments);
+            opening(x, y, (a.back + b.back) / 2 - 0.04f, rearYaw, 1.0f, 0.91f, insertSegments);
         }
         glPushMatrix();
         glTranslatef(side * (b.x - 0.14f), 7.25f, b.front + 0.02f);
@@ -302,7 +355,7 @@ void wing(float side, const Appearance& appearance) {
     for (float fraction : {0.19f, 0.50f, 0.81f}) {
         const float z = tip.back + fraction * (tip.front - tip.back);
         for (float y : wingFloors) {
-            opening(side * (tip.x + 0.025f), y, z, side * 90, 1.0f, 0.91f, 6);
+            opening(side * (tip.x + 0.025f), y, z, side * 90, 1.0f, 0.91f, insertSegments);
         }
     }
 
@@ -385,10 +438,10 @@ void dialMarks() {
     glEnd();
 }
 
-void clockHand(float length, float halfWidth, float yaw, float z) {
+void clockHand(float length, float halfWidth, float yaw, float z, Color finish) {
     glPushMatrix();
     glRotatef(yaw, 0, 0, 1);
-    color({0.095f, 0.085f, 0.070f});
+    color(finish);
     glNormal3f(0, 0, 1);
     glBegin(GL_TRIANGLE_FAN);
     glVertex3f(0, length * 0.24f, z);
@@ -424,9 +477,7 @@ void clockFace(const Appearance& appearance) {
     glPopMatrix();
 
     dialMarks();
-    // Both hands show 10:10 on each face.
-    clockHand(1.00f, 0.098f, 55, 0.073f);
-    clockHand(1.36f, 0.072f, -60, 0.089f);
+    if (appearance.distant) return;
     glPushMatrix();
     glTranslatef(0, 0, 0.095f);
     glRotatef(90, 1, 0, 0);
@@ -546,6 +597,15 @@ void stoneRosette(float x, float y) {
 void towerFace(const Appearance& appearance) {
     // All face details are local to the same facade plane.
     glTranslatef(0, 0, towerHalfWidth + 0.025f);
+    if (appearance.distant) {
+        for (float x : {-2.94f, 2.94f}) box(x, 21.6f, 0.08f, 0.49f, 17.76f, 0.38f, windowStone);
+        for (float x : {-1.89f, -0.63f, 0.63f, 1.89f}) {
+            windowInsert({x, 19.01f, 0.03f}, 0, 0.79f, 1.62f);
+        }
+        glTranslatef(0, clockHeight, 0.19f);
+        clockFace(appearance);
+        return;
+    }
     for (float x : {-2.94f, 2.94f}) {
         box(x, 21.60f, 0.08f, 0.49f, 17.76f, 0.38f, windowStone);
         glow(appearance, Accent::stone);
@@ -596,7 +656,10 @@ void roofFlag() {
     constexpr float mastBase = 34.95f, mastHeight = 4.65f;
     box(0, mastBase + mastHeight / 2, 0, 0.09f, mastHeight, 0.09f, metal);
 
-    constexpr int panels = 8;
+}
+
+void flagCloth(float time, float wind) {
+    constexpr int panels = 16;
     constexpr float width = 3.25f, stripeHeight = 0.58f, baseY = 37.53f;
     constexpr Color stripes[] = {{0.71f, 0.16f, 0.18f},
                                  {0.95f, 0.94f, 0.88f}, {0.17f, 0.51f, 0.29f}};
@@ -611,11 +674,14 @@ void roofFlag() {
         for (int panel = 0; panel < panels; ++panel) {
             const float a = static_cast<float>(panel) / panels;
             const float b = static_cast<float>(panel + 1) / panels;
-            const float az = 0.18f * std::sin(a * 2.8f * pi);
-            const float bz = 0.18f * std::sin(b * 2.8f * pi);
-            surface({a * width, y - 0.24f * a, az}, {b * width, y - 0.24f * b, bz},
-                    {b * width, y + stripeHeight - 0.24f * b, bz},
-                    {a * width, y + stripeHeight - 0.24f * a, az});
+            const auto point = [&](float u, float height) {
+                constexpr float waveRadPerSecond = 5.2f;
+                const float phase = u * 2.8f * pi - waveRadPerSecond * time;
+                const float wave = std::sin(phase) + 0.23f * std::sin(2 * phase + time);
+                return glm::vec3{u * width, height - u * (0.24f + 0.09f * std::cos(phase)),
+                                 u * wind * 0.42f * wave};
+            };
+            surface(point(a, y), point(b, y), point(b, y + stripeHeight), point(a, y + stripeHeight));
         }
     }
     glEnd();
@@ -636,8 +702,10 @@ void tower(const Appearance& appearance) {
     box(0, 31.03f, 0, 7.35f, 0.36f, 7.35f, darkRoof);
     lanternRoof();
 
-    for (float x : {-3.08f, 3.08f}) {
-        for (float z : {-3.08f, 3.08f}) cornerUrn(x, z);
+    if (!appearance.distant) {
+        for (float x : {-3.08f, 3.08f}) {
+            for (float z : {-3.08f, 3.08f}) cornerUrn(x, z);
+        }
     }
     for (int side = 0; side < 4; ++side) {
         glPushMatrix();
@@ -656,6 +724,52 @@ void tower(const Appearance& appearance) {
 
 }  // namespace
 
+void drawPalaceDoors(float angle) {
+    constexpr Color oak{0.33f, 0.16f, 0.08f};
+    constexpr Color brass{0.88f, 0.64f, 0.25f};
+    for (float side : {-1.0f, 1.0f}) {
+        glPushMatrix();
+        glTranslatef(0, 0.72f, palaceZ + facadeZ + 0.26f);
+        // T(p) R T(-p) around each outer jamb.
+        const float pivot = side * 1.4f;
+        glTranslatef(pivot, 0, 0);
+        glRotatef(side * angle, 0, 1, 0);
+        glTranslatef(-pivot, 0, 0);
+        const float center = side * 0.70f;
+        box(center, 1.54f, 0, 1.39f, 3.08f, 0.10f, oak);
+        for (float y : {0.73f, 2.31f}) {
+            box(center, y, 0.061f, 1.10f, 1.18f, 0.026f, baseStone);
+            box(center, y, 0.083f, 0.99f, 1.07f, 0.026f, oak);
+        }
+        box(side * 0.16f, 1.46f, 0.15f, 0.07f, 0.49f, 0.12f, brass);
+        glPopMatrix();
+    }
+}
+
+void drawFlag(float time, float wind) {
+    glPushMatrix();
+    glTranslatef(0, 0, palaceZ + towerDepth);
+    flagCloth(time, wind);
+    glPopMatrix();
+}
+
+void drawClockHands(float seconds) {
+    constexpr float hourDegPerSec = 1.0f / 120, minuteDegPerSec = 0.1f, secondDegPerSec = 6;
+    constexpr Color ink{0.095f, 0.085f, 0.070f};
+    glPushMatrix();
+    glTranslatef(0, clockHeight, palaceZ + towerDepth);
+    for (int face = 0; face < 4; ++face) {
+        glPushMatrix();
+        glRotatef(90.0f * face, 0, 1, 0);
+        glTranslatef(0, 0, towerHalfWidth + 0.215f);
+        clockHand(1.00f, 0.098f, -seconds * hourDegPerSec, 0.073f, ink);
+        clockHand(1.36f, 0.072f, -std::fmod(seconds, 3600.0f) * minuteDegPerSec, 0.089f, ink);
+        clockHand(1.49f, 0.034f, -std::fmod(seconds, 60.0f) * secondDegPerSec, 0.108f, {0.65f, 0.06f, 0.04f});
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
 void drawPalace(const Appearance& appearance) {
     glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
     glEnable(GL_CULL_FACE);
@@ -664,17 +778,69 @@ void drawPalace(const Appearance& appearance) {
     glTranslatef(0, 0, palaceZ);
     wing(-1, appearance);
     wing(1, appearance);
-    box(0, 7.1f, 0, 12, 14.2f, 20.2f, stone);
-    box(0, 0.55f, 0, 12.35f, 1.1f, 20.43f, baseStone);
+    // Recess the entrance by two metres, leaving a lit lobby behind the doors.
+    box(0, 7.1f, -1, 12, 14.2f, 18.2f, stone);
+    box(0, 0.55f, -1, 12.35f, 1.1f, 18.43f, baseStone);
+    box(0, 9, 9.1f, 12, 10.4f, 2, stone);
+    for (float side : {-1.0f, 1.0f}) {
+        box(side * 3.7f, 1.9f, 9.1f, 4.6f, 3.8f, 2, stone);
+        box(side * 3.8f, 0.55f, 9.215f, 4.75f, 1.1f, 2, baseStone);
+    }
+    // Entrance base and decorative side columns.
+    box(0, 0.32f, 9.1f, 2.82f, 0.64f, 2.04f, baseStone);
+    box(0, 2.2f, 8.24f, 2.75f, 3.2f, 0.04f, metal);
+
+    for (float side : {-1.0f, 1.0f}) {
+        // Wide stone column bases.
+        box(side * 1.72f, 0.28f, 10.18f,
+            0.62f, 0.56f, 0.62f, baseStone);
+
+        // Tall vertical column shafts.
+        box(side * 1.72f, 1.90f, 10.18f,
+            0.34f, 2.75f, 0.40f, windowStone);
+
+        // Decorative capitals.
+        box(side * 1.72f, 3.36f, 10.18f,
+            0.62f, 0.28f, 0.58f, trim);
+
+        // Small upper accent above each capital.
+        box(side * 1.72f, 3.55f, 10.18f,
+            0.48f, 0.10f, 0.48f, baseStone);
+    }
+
+    glow(appearance, Accent::entranceLens);
+    for (float x : {-0.85f, 0.85f}) {
+        box(x, 2.25f, 8.29f, 0.18f, 1.65f, 0.08f, trim);
+    }
+    glow(appearance, Accent::off);
     glow(appearance, Accent::stone);
     box(0, 14.19f, 0, 12.44f, 0.32f, 20.55f, trim);
     box(0, 13.08f, facadeZ, 12.16f, 0.22f, 0.54f, trim);
     glow(appearance, Accent::off);
     for (float side : {-1.0f, 1.0f}) {
         box(side * 4.92f, 6.55f, facadeZ, 0.76f, 13.1f, 0.64f, trim);
+
+        // Ground-floor windows.
         opening(side * 3.34f, 1.18f, facadeZ + 0.03f, 0, 1.03f, 1.12f);
-        opening(side * 3.05f, 7.8f, facadeZ + 0.03f, 0, 1.07f, 1.45f);
-        opening(side * 1.40f, 7.8f, facadeZ + 0.03f, 0, 1.07f, 1.45f);
+
+        // Upper-floor windows with decorative stone surrounds.
+        for (float x : {side * 3.05f, side * 1.40f}) {
+            opening(x, 7.8f, facadeZ + 0.03f, 0, 1.07f, 1.45f);
+
+            const float frameZ = facadeZ + 0.15f;
+
+            // Vertical stone sides.
+            for (float offset : {-0.60f, 0.60f}) {
+                box(x + offset, 8.59f, frameZ,
+                    0.13f, 1.58f, 0.17f, baseStone);
+            }
+
+            // Projecting stone windowsill.
+            box(x, 7.71f, frameZ + 0.07f,
+                1.34f, 0.16f, 0.23f, trim);
+        }
+
+        // Rear-facing windows.
         opening(side * 2.8f, 7.8f, -facadeZ - 0.03f, 180, 1.14f, 1.2f);
     }
     for (int step = 0; step < 4; ++step) {
@@ -682,7 +848,7 @@ void drawPalace(const Appearance& appearance) {
         box(0, y / 2, 11.03f - 0.20f * step, 6.55f - 0.23f * step, y,
             1.9f - 0.40f * step, step % 2 == 0 ? baseStone : stone);
     }
-    opening(0, 0.63f, facadeZ + 0.03f, 0, 2.65f, 2.65f, 16, true);
+    opening(0, 0.63f, facadeZ + 0.03f, 0, 2.65f, 2.65f, 16, true, true);
     glow(appearance, Accent::stone);
     box(0, 6.93f, facadeZ, 8.0f, 0.22f, 0.82f, trim);
     glow(appearance, Accent::off);
@@ -693,7 +859,7 @@ void drawPalace(const Appearance& appearance) {
 
 void drawStoneOpening(float x, float y, float z, float yaw,
                       float width, float height, bool doorway) {
-    opening(x, y, z, yaw, width, height, doorway ? 12 : 6, doorway);
+    opening(x, y, z, yaw, width, height, doorway ? 12 : insertSegments, doorway);
 }
 
 void enableNightLights() {

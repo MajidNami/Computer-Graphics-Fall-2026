@@ -18,7 +18,7 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
 class ArchitectureLists {
 public:
     void compile(const StadiumShell& shell);
-    void draw(const StadiumShell& shell, float nightLight) const;
+    void draw(const StadiumShell& shell, float nightLight, float celebration, float pulse) const;
 
 private:
     DisplayList base_;

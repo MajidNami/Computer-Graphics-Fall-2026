@@ -1,4 +1,5 @@
 #include "SquareGarden.h"
+#include "Fountain.h"
 #include "Geometry.h"
 
 #include <array>
@@ -8,19 +9,19 @@
 namespace team21 {
 namespace {
 
-constexpr Color foliage{0.32f, 0.43f, 0.24f};
-constexpr Color paleFoliage{0.46f, 0.51f, 0.28f};
+constexpr Color foliage{0.25f, 0.40f, 0.22f};
+constexpr Color paleFoliage{0.42f, 0.52f, 0.27f};
 constexpr Color soil{0.31f, 0.27f, 0.20f};
 constexpr Color water{0.32f, 0.56f, 0.57f};
 constexpr Color palePaving{0.76f, 0.71f, 0.61f};
 constexpr Color borderPaving{0.57f, 0.51f, 0.44f};
-constexpr Color cypressGreen{0.19f, 0.33f, 0.24f};
+constexpr Color cypressGreen{0.16f, 0.30f, 0.22f};
 constexpr Color flowerYellow{0.80f, 0.58f, 0.23f};
 constexpr Color flowerRed{0.56f, 0.29f, 0.31f};
+constexpr Color flowerCream{0.88f, 0.78f, 0.58f};
 constexpr Color benchWood{0.43f, 0.28f, 0.16f};
 constexpr float tau = 6.28318531f;
 constexpr int basinSlices = 24;
-constexpr float fountainX = -11.5f, fountainZ = 11.0f;
 constexpr float sundialX = 11.5f, sundialZ = 11.0f;
 constexpr float islandX = 9.65f, islandZ = 24.7f;
 constexpr float binX = 21.0f, binZ = 17.9f;
@@ -91,55 +92,115 @@ void shrubCanopy() {
 }
 void flowerBloom(float x, float baseY, float z,
                  float halfWidth, float halfDepth,
-                 float height, Color petals) {
+                 float height, Color petals, float sway = 0) {
     color(petals);
 
     glVertex3f(x - halfWidth, baseY, z - halfDepth);
-    glVertex3f(x, baseY + height, z);
+    glVertex3f(x + sway, baseY + height, z);
     glVertex3f(x + halfWidth, baseY, z - halfDepth);
 
     glVertex3f(x - halfWidth, baseY, z + halfDepth);
     glVertex3f(x + halfWidth, baseY, z + halfDepth);
-    glVertex3f(x, baseY + height, z);
+    glVertex3f(x + sway, baseY + height, z);
 }
 
-void planter(const Bed& bed) {
+void planter(const Bed& bed, bool distant) {
+    // Main stone body and raised top rim.
     box(bed.x, 0.28f, bed.z, bed.width, 0.56f, bed.depth, baseStone);
     box(bed.x, 0.56f, bed.z, bed.width + 0.13f, 0.12f, bed.depth + 0.13f, trim);
-    rectangle(bed.x, 0.625f, bed.z, bed.width - 0.35f, bed.depth - 0.35f, soil);
+
+    // Decorative stone panels on the longer sides.
+    if (!distant) {
+        if (bed.width >= bed.depth) {
+            for (float side : {-1.0f, 1.0f}) {
+                const float faceZ = bed.z + side * (bed.depth / 2 + 0.023f);
+
+                box(bed.x, 0.30f, faceZ,
+                    bed.width * 0.58f, 0.27f, 0.045f, borderPaving);
+
+                box(bed.x, 0.30f, faceZ + side * 0.006f,
+                    bed.width * 0.46f, 0.13f, 0.055f, palePaving);
+            }
+        } else {
+            for (float side : {-1.0f, 1.0f}) {
+                const float faceX = bed.x + side * (bed.width / 2 + 0.023f);
+
+                box(faceX, 0.30f, bed.z,
+                    0.045f, 0.27f, bed.depth * 0.58f, borderPaving);
+
+                box(faceX + side * 0.006f, 0.30f, bed.z,
+                    0.055f, 0.13f, bed.depth * 0.46f, palePaving);
+            }
+        }
+
+        // Raised decorative corner stones.
+        for (float sx : {-1.0f, 1.0f}) {
+            for (float sz : {-1.0f, 1.0f}) {
+                box(
+                    bed.x + sx * (bed.width / 2 - 0.18f),
+                    0.66f,
+                    bed.z + sz * (bed.depth / 2 - 0.18f),
+                    0.34f, 0.16f, 0.34f,
+                    baseStone
+                );
+            }
+        }
+    }
+
+    rectangle(bed.x, 0.625f, bed.z,
+              bed.width - 0.35f, bed.depth - 0.35f, soil);
+
+    if (distant) {
+        box(bed.x, 0.85f, bed.z,
+            bed.width - 0.6f, 0.53f, 1.04f, foliage);
+        return;
+    }
+
     for (int plant = -1; plant <= 1; ++plant) {
         if (plant == 0 && bed.hasTree) continue;
+
         const float spread = 0.27f * bed.width * plant;
+
         glPushMatrix();
         glTranslatef(bed.x + spread, 0.95f, bed.z);
-        glScalef(bed.width >= 7 ? 1.48f : 0.20f * bed.width, plant == 0 ? 1.15f : 0.73f, 0.62f);
+        glScalef(
+            bed.width >= 7 ? 1.48f : 0.20f * bed.width,
+            plant == 0 ? 1.15f : 0.73f,
+            0.62f
+        );
+
         color(plant == 0 ? paleFoliage : foliage);
         shrubCanopy();
         glPopMatrix();
     }
+}
+
+void swayingFlowers(float time, float wind) {
     glNormal3f(0, 1, 0);
-glBegin(GL_TRIANGLES);
+    glBegin(GL_TRIANGLES);
+    for (const Bed& bed : beds) {
+        for (float side : {-1.0f, 1.0f}) {
+            for (int flower = -2; flower <= 2; ++flower) {
+                const float x = bed.x + flower * bed.width / 7;
+                const float z = bed.z + side * (bed.depth / 2 - 0.36f);
+                const float sway = 0.055f * wind * std::sin(3 * time - x);
 
-for (float side : {-1.0f, 1.0f}) {
-    for (int flower = -2; flower <= 2; ++flower) {
-        const float x = bed.x + flower * bed.width / 7;
-        const float z = bed.z + side * (bed.depth / 2 - 0.36f);
-
-        flowerBloom(
-            x, 0.68f, z,
-            0.15f, 0.12f, 0.16f,
-            flower % 2 == 0 ? flowerYellow : flowerRed
-        );
+                constexpr Color petals[] = {flowerYellow, flowerRed, flowerCream};
+                flowerBloom(x, 0.68f, z, 0.15f, 0.12f, 0.16f, petals[(flower + 2) % 3], sway);
+            }
+        }
     }
+    glEnd();
 }
 
-glEnd();
-}
-
-void plazaLamp(const Appearance& appearance) {
+void plazaLamp(const Appearance& appearance, float angle) {
     box(0, 0.14f, 0, 0.46f, 0.28f, 0.46f, baseStone);
     box(0, 1.49f, 0, 0.13f, 2.5f, 0.13f, metal);
     box(0, 2.78f, 0.27f, 0.10f, 0.12f, 0.57f, metal);
+    glTranslatef(0, 2.72f, 0.54f);
+    glRotatef(angle, 0, 0, 1);
+    glTranslatef(0, -2.99f, -0.54f);
+    box(0, 2.86f, 0.54f, 0.036f, 0.27f, 0.036f, bronze);
     box(0, 2.66f, 0.54f, 0.44f, 0.13f, 0.44f, metal);
     glow(appearance, Accent::lens);
     box(0, 2.49f, 0.54f, 0.35f, 0.22f, 0.35f, trim);
@@ -196,44 +257,99 @@ void drawGroundAccents(bool night) {
 }
 
 void pavingRing(float x, float z, float inner, float outer) {
-    constexpr int stones = 24;
-    constexpr float y = 0.069f;
+    constexpr int stones = 32;
+    constexpr float gap = 0.008f;
+
+    const float middle = (inner + outer) * 0.5f;
+
     glNormal3f(0, 1, 0);
     glBegin(GL_QUADS);
-    for (int stoneIndex = 0; stoneIndex < stones; ++stoneIndex) {
-        const float start = tau * stoneIndex / stones + 0.009f;
-        const float end = tau * (stoneIndex + 1) / stones - 0.009f;
-        const float ax = std::cos(start), az = std::sin(start);
-        const float bx = std::cos(end), bz = std::sin(end);
-        color(stoneIndex % 3 == 0 ? borderPaving : palePaving);
-        glVertex3f(x + inner * ax, y, z + inner * az);
-        glVertex3f(x + inner * bx, y, z + inner * bz);
-        glVertex3f(x + outer * bx, y, z + outer * bz);
-        glVertex3f(x + outer * ax, y, z + outer * az);
+
+    // Two decorative bands with alternating stone colors.
+    for (int band = 0; band < 2; ++band) {
+        const float bandInner = band == 0 ? inner : middle;
+        const float bandOuter = band == 0 ? middle : outer;
+        const float y = band == 0 ? 0.073f : 0.069f;
+
+        for (int i = 0; i < stones; ++i) {
+            const float start = tau * i / stones + gap;
+            const float end = tau * (i + 1) / stones - gap;
+
+            const float ax = std::cos(start);
+            const float az = std::sin(start);
+            const float bx = std::cos(end);
+            const float bz = std::sin(end);
+
+            if (band == 0) {
+                color(i % 4 == 0 ? borderPaving : palePaving);
+            } else {
+                color(i % 4 == 0 ? baseStone : stone);
+            }
+
+            glVertex3f(x + bandInner * ax, y, z + bandInner * az);
+            glVertex3f(x + bandInner * bx, y, z + bandInner * bz);
+            glVertex3f(x + bandOuter * bx, y, z + bandOuter * bz);
+            glVertex3f(x + bandOuter * ax, y, z + bandOuter * az);
+        }
     }
+
     glEnd();
 }
 
 void seatingBay(float side) {
+    // Stone platform beneath the bench.
     rectangle(side * 19.9f, 0.073f, 15.5f, 6.5f, 6.85f, borderPaving);
+
     for (int slab = -2; slab <= 2; ++slab) {
-        rectangle(side * 19.9f, 0.081f, 15.5f + 1.32f * slab, 6.26f, 1.27f,
-                  slab % 2 == 0 ? palePaving : stone);
+        rectangle(
+            side * 19.9f,
+            0.081f,
+            15.5f + 1.32f * slab,
+            6.26f,
+            1.27f,
+            slab % 2 == 0 ? palePaving : stone
+        );
     }
 
     glPushMatrix();
     glTranslatef(side * 21, 0.081f, 15.5f);
     glRotatef(side * -90, 0, 1, 0);
+
+    // Stone supports.
     for (float x : {-1.0f, 1.0f}) {
         box(x, 0.22f, 0, 0.29f, 0.44f, 0.58f, baseStone);
+
+        // Decorative metal support details.
+        box(x, 0.45f, 0, 0.31f, 0.055f, 0.60f, bronze);
+
+        // Backrest metal posts.
         box(x, 0.63f, -0.23f, 0.12f, 0.59f, 0.13f, metal);
     }
+
+    // Wooden seat.
     for (float z : {-0.20f, 0.0f, 0.20f}) {
         box(0, 0.46f, z, 2.63f, 0.075f, 0.17f, benchWood);
     }
+
+    // Wooden backrest.
     for (float y : {0.70f, 0.88f}) {
         box(0, y, -0.24f, 2.63f, 0.12f, 0.077f, benchWood);
     }
+
+    // Side armrests.
+    for (float x : {-1.18f, 1.18f}) {
+        box(x, 0.69f, 0.10f, 0.18f, 0.12f, 0.62f, benchWood);
+
+        // Metal armrest brackets.
+        box(x, 0.58f, 0.10f, 0.09f, 0.20f, 0.09f, metal);
+
+        // Decorative bronze end caps.
+        box(x, 0.76f, 0.10f, 0.19f, 0.035f, 0.63f, bronze);
+    }
+
+    // Decorative wooden top rail.
+    box(0, 1.00f, -0.24f, 2.72f, 0.065f, 0.11f, bronze);
+
     glPopMatrix();
 }
 
@@ -313,22 +429,121 @@ void revolvedBasin() {
 void fountain(const Appearance& appearance) {
     glPushMatrix();
     glTranslatef(fountainX, 0.055f, fountainZ);
-    revolvedBasin();
-    glTranslatef(0, 0.463f, 0);
+    glScalef(basinScale, 1, basinScale);
+
+    // Main fountain basin.
+    if (appearance.distant) {
+        color(baseStone);
+        citylab::shapes::cylinder(3.22f, 0.34f, 20, false);
+
+        glTranslatef(0, 0.34f, 0);
+        color(trim);
+        citylab::shapes::cylinder(3.12f, 0.12f, 20);
+        glTranslatef(0, -0.34f, 0);
+    } else {
+        revolvedBasin();
+
+        // Decorative bronze ring around the basin rim.
+        glTranslatef(0, 0.67f, 0);
+        color(bronze);
+        citylab::shapes::torus(3.07f, 0.045f, 32, 6);
+        glTranslatef(0, -0.67f, 0);
+    }
+
+    // Water surface.
+    glTranslatef(0, waterLevel - 0.055f, 0);
+    glow(appearance, Accent::water);
     color(water);
-    citylab::shapes::disk(2.84f, 24);
+    citylab::shapes::disk(2.84f, 32);
+    glow(appearance, Accent::off);
+
+    // Small decorative lights around the water.
+    for (int i = 0; !appearance.distant && i < 8; ++i) {
+        const float angle = tau * i / 8;
+
+        glPushMatrix();
+        glTranslatef(
+            2.58f / basinScale * std::cos(angle),
+            0,
+            2.58f / basinScale * std::sin(angle)
+        );
+
+        color(bronze);
+        citylab::shapes::cylinder(0.11f, 0.052f, 8, false);
+
+        glow(appearance, Accent::lens);
+        glTranslatef(0, 0.052f, 0);
+        color(trim);
+        citylab::shapes::disk(0.11f, 8);
+        glow(appearance, Accent::off);
+
+        glPopMatrix();
+    }
+
+    // Main central column.
     color(stone);
-    citylab::shapes::cylinder(0.52f, 0.81f, 12);
+    citylab::shapes::cylinder(0.52f, 0.81f, 16);
+
     glTranslatef(0, 0.70f, 0);
     color(baseStone);
-    citylab::shapes::cylinder(0.84f, 0.13f, 14);
+    citylab::shapes::cylinder(0.84f, 0.13f, 16);
+
     glTranslatef(0, 0.13f, 0);
     color(trim);
-    citylab::shapes::torus(0.73f, 0.13f, 16, 5);
+    if (!appearance.distant) {
+        citylab::shapes::torus(0.73f, 0.13f, 24, 6);
+    }
+
+    // Water on the upper platform.
     color(water);
     glow(appearance, Accent::water);
-    citylab::shapes::cylinder(0.68f, 0.025f, 14);
+    citylab::shapes::cylinder(0.68f, 0.025f, 20);
     glow(appearance, Accent::off);
+
+    if (!appearance.distant) {
+        // Raised upper tier.
+        glTranslatef(0, 0.025f, 0);
+        color(bronze);
+        citylab::shapes::cylinder(0.16f, 0.25f, 12);
+
+        glTranslatef(0, 0.25f, 0);
+        color(baseStone);
+        citylab::shapes::cylinder(0.49f, 0.10f, 20);
+
+        // Upper bowl rim.
+        glTranslatef(0, 0.10f, 0);
+        color(trim);
+        citylab::shapes::torus(0.43f, 0.045f, 24, 6);
+
+        // Upper bowl water.
+        color(water);
+        glow(appearance, Accent::water);
+        glTranslatef(0, 0.008f, 0);
+        citylab::shapes::disk(0.39f, 20);
+        glow(appearance, Accent::off);
+
+        // Decorative central nozzle.
+        glTranslatef(0, 0.007f, 0);
+        color(bronze);
+        citylab::shapes::cylinder(0.085f, 0.30f, 10);
+
+        glTranslatef(0, 0.30f, 0);
+        color(trim);
+        citylab::shapes::cylinder(0.14f, 0.055f, 10);
+
+        // Small luminous cap.
+        glTranslatef(0, 0.055f, 0);
+        glow(appearance, Accent::lens);
+        color(water);
+        glTranslatef(0, 0.002f, 0);
+        citylab::shapes::disk(0.11f, 12);
+        glow(appearance, Accent::off);
+    } else {
+        // Keep the outlet at the same height when the detailed bowl is hidden.
+        color(bronze);
+        citylab::shapes::cylinder(0.14f, nozzleHeight - waterLevel - 0.83f, 8);
+    }
+
     glPopMatrix();
 }
 
@@ -400,11 +615,18 @@ for (int ring = 1; ring <= 3; ++ring) {
         const float a = 0.39f * ring * std::cos(angle);
         const float b = 0.39f * ring * std::sin(angle);
 
-        flowerBloom(
-            a, 0.06f, b,
-            0.16f, 0.12f, 0.21f,
-            (flower + ring) % 3 == 0 ? flowerYellow : flowerRed
-        );
+        const int colorIndex = (flower + ring) % 3;
+
+const Color petals =
+    colorIndex == 0 ? flowerYellow :
+    colorIndex == 1 ? flowerRed :
+                      flowerCream;
+
+flowerBloom(
+    a, 0.06f, b,
+    0.16f, 0.12f, 0.21f,
+    petals
+);
     }
 }
 
@@ -563,12 +785,7 @@ void drawLayeredTree(const Tree& tree) {
 }
 
 void matureTree(const Tree& tree) {
-    if (tree.base < 0.5f) {
-        treeWell(tree);
-    }
-
     glPushMatrix();
-    glTranslatef(tree.x, tree.base, tree.z);
     glRotatef(tree.yaw, 0, 1, 0);
 
     if (tree.branching) {
@@ -628,26 +845,102 @@ void addCenteredCollider(
 
 }  // namespace
 
+void GardenMotion::init() {
+    treeLists = glGenLists(std::size(trees));
+    if (!treeLists) return;
+    for (GLuint i = 0; i < std::size(trees); ++i) {
+        glNewList(treeLists + i, GL_COMPILE);
+        matureTree(trees[i]);
+        glEndList();
+    }
+}
+
+GardenMotion::~GardenMotion() {
+    if (treeLists) glDeleteLists(treeLists, std::size(trees));
+}
+
+void GardenMotion::draw(float time, float wind, const Appearance& appearance) const {
+    constexpr float treeSwayDegrees = 0.85f;
+    constexpr float treePeriodSeconds = 5.0f;
+    glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_BACK);
+    for (GLuint i = 0; i < std::size(trees); ++i) {
+        const auto& tree = trees[i];
+        glPushMatrix();
+        glTranslatef(tree.x, tree.base, tree.z);
+        const float phase = tau * time / treePeriodSeconds - tree.x * 0.18f;
+        glRotatef(treeSwayDegrees * wind * std::sin(phase), 0, 0, 1);
+        if (appearance.distant) {
+            box(0, tree.height * 0.30f, 0, 0.46f, tree.height * 0.6f, 0.46f, bark);
+            crownLobe(0, tree.height * 0.74f, 0, tree.spread, tree.height * 0.26f,
+                      tree.spread * 0.85f, foliage);
+        } else if (treeLists) {
+            glCallList(treeLists + i);
+        } else {
+            matureTree(tree);
+        }
+        glPopMatrix();
+    }
+    glPopAttrib();
+    swayingFlowers(time, wind);
+
+    constexpr float lanternSwayDegrees = 6.0f;
+    constexpr float lanternPeriodSeconds = 3.6f;
+    int index = 0;
+    for (float side : {-1.0f, 1.0f}) {
+        for (float z : lampRows) {
+            glPushMatrix();
+            glTranslatef(side * 5.5f, 0, z);
+            glRotatef(side * -90, 0, 1, 0);
+            glScalef(1, z == 8 ? 0.93f : 1.0f, 1);
+            const float phase = tau * time / lanternPeriodSeconds + index++ * tau / 6;
+            const float angle = lanternSwayDegrees * std::sin(phase);
+            plazaLamp(appearance, angle);
+            glPopMatrix();
+        }
+    }
+}
+
 void drawSquareGarden(const Appearance& appearance) {
     // Plants use closed meshes and the beds face upward.
     glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
-    for (const Bed& bed : beds) planter(bed);
-    for (const Tree& tree : trees) matureTree(tree);
+    for (const Bed& bed : beds) planter(bed, appearance.distant);
+    for (const Tree& tree : trees) {
+        if (!appearance.distant && tree.base < 0.5f) treeWell(tree);
+    }
     glPopAttrib();
-    pavingRing(fountainX, fountainZ, 3.24f, 4.0f);
+    pavingRing(fountainX, fountainZ, 3.24f * basinScale, 4.35f);
     fountain(appearance);
-    sundial();
+    if (appearance.distant) {
+        box(sundialX, 0.24f, sundialZ, 2.6f, 0.4f, 2.6f, baseStone);
+        box(sundialX, 0.86f, sundialZ, 0.8f, 0.88f, 0.8f, stone);
+        box(sundialX, 1.34f, sundialZ, 1.7f, 0.12f, 1.7f, bronze);
+    } else {
+        sundial();
+    }
     for (const auto& position : bollards) bollard(position, appearance);
     for (float side : {-1.0f, 1.0f}) {
-        cypress(side * 21, 6.1f, 4.7f);
-        cypress(side * 33, -2.0f, 5.2f);
-        cypress(side * 7.5f, -35.0f, 4.0f);
+        if (appearance.distant) {
+            for (auto position : {glm::vec3{21, 4.7f, 6.1f}, glm::vec3{33, 5.2f, -2},
+                                  glm::vec3{7.5f, 4, -35}}) {
+                glPushMatrix();
+                glTranslatef(side * position.x, 0.52f, position.z);
+                color(cypressGreen);
+                citylab::shapes::cone(0.86f, position.y, 6);
+                glPopMatrix();
+            }
+        } else {
+            cypress(side * 21, 6.1f, 4.7f);
+            cypress(side * 33, -2.0f, 5.2f);
+            cypress(side * 7.5f, -35.0f, 4.0f);
+        }
         ironRailing(side * 25.0f, 47.15f, 16.0f);
         seatingBay(side);
         flowerIsland(side * islandX);
-        litterBin(side * binX);
+        if (!appearance.distant) litterBin(side * binX);
 
         // Dark stone borders lead from the crosswalk to the palace stair.
         rectangle(side * 4.02f, 0.061f, 12.8f, 0.28f, 24.9f, borderPaving);
@@ -657,14 +950,6 @@ void drawSquareGarden(const Appearance& appearance) {
     }
 
     for (float side : {-1.0f, 1.0f}) {
-        for (float z : lampRows) {
-            glPushMatrix();
-            glTranslatef(side * 5.5f, 0, z);
-            glRotatef(side * -90, 0, 1, 0);
-            glScalef(1, z == 8 ? 0.93f : 1.0f, 1);
-            plazaLamp(appearance);
-            glPopMatrix();
-        }
         glPushMatrix();
         glTranslatef(side * 26, 0, -40.5f);
         glRotatef(180, 0, 1, 0);
@@ -695,7 +980,7 @@ void drawSquareGarden(const Appearance& appearance) {
         glEnd();
         glPopMatrix();
     }
-    drawGroundAccents(appearance.night);
+    if (!appearance.distant || appearance.night) drawGroundAccents(appearance.night);
 }
 
 void addGardenColliders(citylab::Context& ctx) {
@@ -777,20 +1062,20 @@ void addGardenColliders(citylab::Context& ctx) {
         addCenteredCollider(
             ctx,
             side * 21, 15.5f,
-            0.29f, 1.31f,
-            0, 1.0f
+            0.42f, 1.36f,
+            0, 1.12f
         );
     }
 
     // Approximate the round fountain using three overlapping strips.
     for (int strip = -1; strip <= 1; ++strip) {
         const float span = strip == 0 ? 3.17f : 2.40f;
-        const float x = fountainX + 1.95f * strip;
+        const float x = fountainX + 1.95f * basinScale * strip;
 
         addCenteredCollider(
             ctx,
             x, fountainZ,
-            0.99f, span,
+            0.99f * basinScale, span * basinScale,
             0, 0.69f
         );
     }

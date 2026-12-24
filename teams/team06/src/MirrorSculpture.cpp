@@ -11,7 +11,8 @@ constexpr Vec origin{0,2.1f,-6.0f};
 struct Sample { Vec p,n; };
 Sample buildSample(int i,int j) {
     const float t=i/48.0f,a=-0.94f*pi+1.92f*pi*t,b=2*pi*(j%8)/8;
-    const float width=0.008f+0.40f*std::pow(std::sin(pi*t),0.65f);
+    // sin(pi) can round below zero; fractional powers must stay nonnegative.
+    const float width=0.008f+0.40f*std::pow(std::max(0.0f,std::sin(pi*t)),0.65f);
     const float thick=0.008f+0.18f*std::sin(pi*t);
     const Vec outward{-std::sin(a),std::cos(a),0};
     const Vec center{1.30f*std::sin(a),1.93f-1.65f*std::cos(a)+0.25f*t,0};
@@ -90,31 +91,38 @@ void mirrorSculpture(GLuint texture,const Vec& camera) {
     glBindTexture(GL_TEXTURE_2D,texture);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     glColor3f(0.94f,0.96f,1.0f);
-    const auto emitFace = [&](const std::array<Sample,4>& corners,int count) {
+    // Adjacent faces share vertices: calculate reflection once per mesh vertex.
+    std::array<glm::vec2,49*8> reflection{};
+    for(int i=0;i<49;++i) for(int j=0;j<8;++j) {
+        const auto& corner=sample(i,j);
+        Vec incident=corner.p-camera;
+        if(glm::dot(incident,incident)<1e-8f) incident={0,0,1};
+        const Vec reflected=glm::reflect(glm::normalize(incident),corner.n);
+        reflection[i*8+j]={std::atan2(reflected.z,reflected.x)/(2*pi)+0.5f,
+                          std::asin(std::clamp(reflected.y,-1.0f,1.0f))/pi+0.5f};
+    }
+    const auto emitFace = [&](const std::array<int,4>& indices,int count) {
         std::array<glm::vec2,4> uv{};
         float minimum=1,maximum=0;
         for(int k=0;k<count;++k) {
-            Vec incident=corners[k].p-camera;
-            if(glm::dot(incident,incident)<1e-8f) incident={0,0,1};
-            const Vec reflected=glm::reflect(glm::normalize(incident),corners[k].n);
-            uv[k]={std::atan2(reflected.z,reflected.x)/(2*pi)+0.5f,
-                   std::asin(std::clamp(reflected.y,-1.0f,1.0f))/pi+0.5f};
+            uv[k]=reflection[indices[k]];
             minimum=std::min(minimum,uv[k].x);maximum=std::max(maximum,uv[k].x);
         }
         for(int k=0;k<count;++k) {
             if(maximum-minimum>0.5f && uv[k].x<0.5f) uv[k].x+=1;
+            const auto& corner=sample(indices[k]/8,indices[k]%8);
             glTexCoord2f(uv[k].x,uv[k].y);
-            glNormal3f(corners[k].n.x,corners[k].n.y,corners[k].n.z);
-            glVertex3f(corners[k].p.x,corners[k].p.y,corners[k].p.z);
+            glNormal3f(corner.n.x,corner.n.y,corner.n.z);
+            glVertex3f(corner.p.x,corner.p.y,corner.p.z);
         }
     };
     glBegin(GL_QUADS);
     for(int i=0;i<48;++i) for(int j=0;j<8;++j)
-        emitFace({sample(i,j),sample(i,j+1),sample(i+1,j+1),sample(i+1,j)},4);
+        emitFace({i*8+j,i*8+(j+1)%8,(i+1)*8+(j+1)%8,(i+1)*8+j},4);
     glEnd();
     glBegin(GL_TRIANGLES);
     for(int end : {0,48}) for(int j=1;j<7;++j)
-        emitFace({sample(end,0),sample(end,end==0 ? j+1 : j),sample(end,end==0 ? j : j+1),{}},3);
+        emitFace({end*8,end*8+(end==0 ? j+1 : j),end*8+(end==0 ? j : j+1),0},3);
     glEnd();
     glPopAttrib();
 }

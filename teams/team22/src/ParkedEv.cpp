@@ -37,11 +37,12 @@ void sidePanel(float side, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, C
     }
 }
 
-void wheel(float side, float z, int slices, int spokes) {
+void wheel(float side, float z, int slices, int spokes, float spin=0) {
     using namespace citylab;
     glPushMatrix();
     glTranslatef(side * .745f, tireRadius, z);
     glRotatef(-90 * side, 0, 0, 1);
+    glRotatef(side*spin,0,1,0);
     color(rubber);
     shapes::cylinder(tireRadius, .228f, slices);
     glTranslatef(0, .230f, 0);
@@ -90,7 +91,7 @@ glm::vec3 shoulder(const Section& section) { return {section.width, section.shou
 glm::vec3 deck(const Section& section) { return {section.width - .074f, section.top, section.z}; }
 glm::vec3 lowerEdge(const Section& section) { return {section.width - .04f, bodyBottom(section.z), section.z}; }
 
-void bodyShell(Color paint) {
+void bodyShell(Color paint, float door=0) {
     std::array<float, bodyProfile.size() + 18> positions{};
     auto position = positions.begin();
     for (const auto& section : bodyProfile) *position++ = section.z;
@@ -101,16 +102,27 @@ void bodyShell(Color paint) {
     for (std::size_t i = 1; i < positions.size(); ++i) {
         const auto a = sampleBody(positions[i - 1]);
         const auto b = sampleBody(positions[i]);
-        const auto aDeck = deck(a), bDeck = deck(b);
         const auto aLower = lowerEdge(a), bLower = lowerEdge(b);
-        const glm::vec3 mirror{-1, 1, 1};
-        panel(aDeck * mirror, bDeck * mirror, bDeck, aDeck, paint);
-        panel(aLower, bLower, bLower * mirror, aLower * mirror, sill);
         for (float side : {-1.f, 1.f}) {
+            if(side<0 && door>0 && a.z>=-.68f && b.z<=.50f) continue;
             sidePanel(side, aLower, shoulder(a), shoulder(b), bLower, paint);
-            sidePanel(side, shoulder(a), aDeck, bDeck, shoulder(b), paint * 1.08f);
         }
     }
+    // Wheel-arch samples are needed only on the lower side. The upper panels
+    // are piecewise planar, so drawing them at the ten profile rings gives
+    // the same contour without redundant quads.
+    for(std::size_t i=1;i<bodyProfile.size();++i) {
+        const auto a=bodyProfile[i-1], b=bodyProfile[i];
+        const auto aDeck=deck(a),bDeck=deck(b);
+        const glm::vec3 mirror{-1,1,1};
+        panel(aDeck*mirror,bDeck*mirror,bDeck,aDeck,paint);
+        for(float side:{-1.f,1.f}) {
+            if(side<0 && door>0 && a.z>=-.68f && b.z<=.50f) continue;
+            sidePanel(side,shoulder(a),aDeck,bDeck,shoulder(b),paint*1.08f);
+        }
+    }
+    // Single recessed chassis underside, hidden by the wheel arches and sills.
+    panel({-.67f,.235f,-2.16f},{.67f,.235f,-2.16f},{.75f,.235f,2.16f},{-.75f,.235f,2.16f},sill);
     const auto a = bodyProfile.front(), b = bodyProfile.back();
     for (const auto& end : {a, b}) {
         const glm::vec3 mirror{-1, 1, 1};
@@ -128,7 +140,7 @@ void bodyShell(Color paint) {
     }
 }
 
-void glasshouse(Color paint, bool sedan) {
+void glasshouse(Color paint, bool sedan, float door=0) {
     // Asymmetric windshields give the hatchback a clear nose and tail.
     const glm::vec3 baseFront{.767f, .821f, -1.10f};
     const glm::vec3 roofFront{.615f, 1.423f, -.486f};
@@ -144,13 +156,14 @@ void glasshouse(Color paint, bool sedan) {
     for (float side : {-1.f, 1.f}) {
         for (std::size_t i = 1; i < sections.size(); ++i) {
             const float a = sections[i - 1], b = sections[i];
+            if(side<0 && door>0 && a>=.055f && b<=.477f) continue;
             sidePanel(side, glm::mix(baseFront, baseRear, a), glm::mix(roofFront, roofRear, a),
                       glm::mix(roofFront, roofRear, b), glm::mix(baseFront, baseRear, b),
                       i % 2 && i < 7 ? sill : glass);
         }
         block(side * .891f, .844f, -.806f, .215f, .098f, .193f, paint);
         block(side * .981f, .831f, -.808f, .017f, .047f, .116f, sill);
-        for (float z : {-.105f, .791f}) block(side * .954f, .692f, z, .022f, .020f, .115f, sill);
+        for (float z : {-.105f, .791f}) { if(side<0 && door>0 && z<0) continue; block(side * .954f, .692f, z, .022f, .020f, .115f, sill); }
     }
 }
 
@@ -189,6 +202,31 @@ void parkedCar(citylab::Context& ctx, float x, float z, Color paint, bool sedan)
 
 void buildParkedEv(citylab::Context& ctx, float x, float z) {
     parkedCar(ctx, x, z, evPaint, false);
+}
+
+void drawMovingEv(float x,float z,float spin,float door) {
+    glPushMatrix();
+    glTranslatef(x,.033f,z);
+    paving(0,.009f,0,1.98f,4.44f,{.08f,.15f,.14f});
+    bodyShell(evPaint,door);
+    glasshouse(evPaint,false,door);
+    trim(evPaint);
+    for(float side:{-1.f,1.f})
+        for(float axle:{axleFront,axleRear}) wheel(side,axle,12,4,-spin);
+    // Charge inlet remains on the body while the cable moves independently.
+    block(.962f,.725f,-1.34f,.038f,.115f,.14f,sill);
+    if(door>0) {
+        // An open cutaway reveals the dark cabin and a separate hinged door.
+        block(-.62f,.72f,-.08f,.028f,.82f,1.18f,sill);
+        glPushMatrix();
+        glTranslatef(-.96f,.03f,-.68f);
+        glRotatef(-door,0,1,0);
+        block(0,.53f,.59f,.065f,.53f,1.18f,evPaint);
+        panel({0,.80f,0},{0,.80f,1.15f},{.16f,1.36f,.88f},{.16f,1.36f,.30f},glass);
+        block(-.048f,.70f,.91f,.025f,.035f,.15f,sill);
+        glPopMatrix();
+    }
+    glPopMatrix();
 }
 
 void buildFuelCar(citylab::Context& ctx, float x, float z) {

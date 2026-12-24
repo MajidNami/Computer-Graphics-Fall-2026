@@ -61,7 +61,16 @@ void drawCinemaSeat() {
     }
 }
 
-void drawPosterStand(const Rgb& poster, const Rgb& accent) {
+void drawTexturedPanel(GLuint texture, float w, float h) {
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glColor3f(1.0f, 1.0f, 1.0f);  // GL_MODULATE: white shows the image's own colours
+    drawBlock(w, h, 0.02f);       // each face of the box maps the whole image
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_TEXTURE_2D);
+}
+
+void drawPosterStand(GLuint poster) {
     setColour(colour::kMetal);
     drawBlock(1.4f, 0.1f, 0.5f);  // foot
     for (float side : {-1.0f, 1.0f}) {
@@ -77,18 +86,9 @@ void drawPosterStand(const Rgb& poster, const Rgb& accent) {
     drawBlock(1.3f, 1.9f, 0.08f);  // frame
     glPopMatrix();
 
-    setColour(poster);
     glPushMatrix();
     glTranslatef(0.0f, 0.6f, 0.05f);
-    drawBlock(1.15f, 1.7f, 0.02f);  // the poster itself
-    glPopMatrix();
-
-    setColour(accent);
-    glPushMatrix();
-    glTranslatef(0.0f, 1.0f, 0.065f);
-    drawBlock(0.9f, 0.25f, 0.01f);  // a stripe of artwork
-    glTranslatef(0.0f, 0.85f, 0.0f);
-    drawBlock(1.0f, 0.18f, 0.01f);  // the film's title
+    drawTexturedPanel(poster, 1.15f, 1.7f);  // the poster: 2:3, like a one-sheet
     glPopMatrix();
 
     setColour(colour::kBulb);
@@ -137,11 +137,11 @@ void drawTree(int depth) { drawBranch(depth, kTrunkLength, kTrunkRadius); }
 namespace {
 constexpr float kCarLength = 4.4f;
 constexpr float kCarWidth = 1.8f;
-constexpr float kWheelRadius = 0.33f;
+constexpr float kWheelRadius = kCarWheelRadius;
 constexpr float kWheelWidth = 0.24f;
 }  // namespace
 
-void drawCar(const Rgb& paint) {
+void drawCar(const Rgb& paint, float wheelDeg) {
     setColour(paint);
     glPushMatrix();
     glTranslatef(0.0f, 0.3f, 0.0f);
@@ -159,8 +159,13 @@ void drawCar(const Rgb& paint) {
             glPushMatrix();
             glTranslatef(sx * (kCarWidth / 2.0f - 0.05f), kWheelRadius, sz * 1.4f);
             glRotatef(90.0f, 0.0f, 0.0f, 1.0f);           // the wheel's axis along x
+            glRotatef(wheelDeg, 0.0f, 1.0f, 0.0f);         // rolling: a turn about the axle
             glTranslatef(0.0f, -kWheelWidth / 2.0f, 0.0f);  // centre it on the axle
+            setColour(colour::kFrame);
             shapes::cylinder(kWheelRadius, kWheelWidth, 10, true);
+            setColour(colour::kMetal);
+            glTranslatef(0.0f, -0.01f, 0.0f);
+            drawBlock(kWheelRadius * 1.5f, kWheelWidth + 0.02f, 0.08f);  // a bar across the hub shows the turning
             glPopMatrix();
         }
     }
