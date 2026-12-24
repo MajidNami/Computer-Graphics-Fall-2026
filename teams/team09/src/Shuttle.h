@@ -1,5 +1,3 @@
-// The hotel shuttle: drives the Bezier loop at constant speed (by arc length),
-// slows for curves and stops behind the barrier when it is down.
 #pragma once
 
 #include <citylab/CityLab.h>
@@ -19,19 +17,23 @@ public:
     void reset();
     void onKey(int key);
 
-    bool underBarrier() const;  // the barrier must not come down now
+    bool underBarrier() const;
     float speed() const { return speed_; }
 
 private:
-    float allowedSpeed() const;  // from the curves and the barrier ahead
+    enum class Mode { Normal, ConstantSpeed, EqualSteps };
+
+    float allowedSpeed() const;
 
     const BezierPath* path_ = nullptr;
     const Barrier* barrier_ = nullptr;
-    float crossing_[2] = {0.0f, 0.0f};  // arc length where the path passes under the barrier arm
-    float s_ = 0.0f;                    // distance along the path, m
-    float speed_ = 0.0f;                // m/s
-    float wheelDeg_ = 0.0f;             // wheel spin, follows the distance driven
-    float pitchDeg_ = 0.0f;             // the body dips when braking, rises when speeding up
+    float crossing_[2] = {0.0f, 0.0f};
+    Mode mode_ = Mode::Normal;
+    float param_ = 0.0f;
+    float s_ = 0.0f;
+    float speed_ = 0.0f;
+    float wheelDeg_ = 0.0f;
+    float pitchDeg_ = 0.0f;
     glm::vec2 pos_{0.0f}, dir_{0.0f, -1.0f};
 };
 

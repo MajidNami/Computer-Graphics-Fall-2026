@@ -76,6 +76,9 @@ void Shuttle::init(citylab::Context& ctx) {
 }
 
 void Shuttle::reset() {
+    mode_ = Mode::Normal;
+    param_ = 0.0f;
+
     s_ = 0.0f;
     speed_ = kCruise * 0.5f;  // already rolling at the start
     wheelDeg_ = 0.0f;
@@ -113,19 +116,33 @@ bool Shuttle::underBarrier() const {
 
 void Shuttle::update(const citylab::Frame& frame) {
     const float dt = frame.dt;
-    const float target = allowedSpeed();
     const float before = speed_;
-    speed_ = std::clamp(target, speed_ - kBrake * 1.6f * dt, speed_ + kAccel * dt);
-    speed_ = std::max(speed_, 0.0f);
-    s_ = std::fmod(s_ + speed_ * dt, path_->length());
-    pos_ = path_->point(s_);
-    dir_ = path_->direction(s_);
-    wheelDeg_ = std::fmod(wheelDeg_ + glm::degrees(speed_ * dt / kWheelRadius), 360.0f);
-    // Follow-through: the body pitches forward when braking, back when accelerating.
+    const glm::vec2 from = pos_;
+    if (mode_ == Mode::EqualSteps) {
+        const float segments = static_cast<float>(path_->segmentCount());
+        param_ = std::fmod(param_ + dt * segments * kCruise / path_->length(), segments);
+        s_ = path_->distanceAt(param_);
+        pos_ = path_->pointAtParameter(param_);
+        dir_ = path_->directionAtParameter(param_);
+        speed_ = dt > 0.0f ? glm::length(pos_ - from) / dt : 0.0f;
+    } else {
+        if (mode_ == Mode::ConstantSpeed) {
+            speed_ = kCruise;
+        } else {
+            const float target = allowedSpeed();
+            speed_ = std::clamp(target, speed_ - kBrake * 1.6f * dt, speed_ + kAccel * dt);
+            speed_ = std::max(speed_, 0.0f);
+        }
+        s_ = std::fmod(s_ + speed_ * dt, path_->length());
+        pos_ = path_->point(s_);
+        dir_ = path_->direction(s_);
+    }
+    wheelDeg_ = std::fmod(wheelDeg_ + glm::degrees(glm::length(pos_ - from) / kWheelRadius), 360.0f);
     const float accel = dt > 0.0f ? (speed_ - before) / dt : 0.0f;
     const float pitchTarget = std::clamp(-accel * kPitchPerAccel, -3.0f, 3.0f);
     pitchDeg_ += (pitchTarget - pitchDeg_) * std::min(1.0f, kPitchResponse * dt);
 }
+
 
 void Shuttle::draw(const citylab::Context& ctx) const {
     (void)ctx;
@@ -146,6 +163,16 @@ void Shuttle::draw(const citylab::Context& ctx) const {
     glPopMatrix();
 }
 
-void Shuttle::onKey(int key) { (void)key; }
+void Shuttle::onKey(int key) {
+    if (key != 'v') return;
+    if (mode_ == Mode::Normal) {
+        mode_ = Mode::ConstantSpeed;
+    } else if (mode_ == Mode::ConstantSpeed) {
+        mode_ = Mode::EqualSteps;
+        param_ = path_->parameterAt(s_);
+    } else {
+        mode_ = Mode::Normal;
+    }
+}
 
 }  // namespace team09

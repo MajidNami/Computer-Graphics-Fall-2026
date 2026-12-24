@@ -128,6 +128,40 @@ float BezierPath::distanceTo(const glm::vec2& p) const {
     return best;
 }
 
+
+
+glm::vec2 BezierPath::pointAtParameter(float u) const {
+    const int n = segmentCount();
+    u = std::fmod(u, static_cast<float>(n));
+    if (u < 0.0f) u += static_cast<float>(n);
+    const int seg = std::min(static_cast<int>(u), n - 1);
+    return deCasteljau(segments_[seg], u - static_cast<float>(seg));
+}
+
+glm::vec2 BezierPath::directionAtParameter(float u) const {
+    const int n = segmentCount();
+    u = std::fmod(u, static_cast<float>(n));
+    if (u < 0.0f) u += static_cast<float>(n);
+    const int seg = std::min(static_cast<int>(u), n - 1);
+    glm::vec2 d;
+    deCasteljau(segments_[seg], u - static_cast<float>(seg), &d);
+    return glm::normalize(d);
+}
+
+float BezierPath::parameterAt(float s) const {
+    int seg;
+    float t;
+    locate(s, &seg, &t);
+    return static_cast<float>(seg) + t;
+}
+
+float BezierPath::distanceAt(float u) const {
+    const float scaled = u * kSamples;
+    const int i = std::clamp(static_cast<int>(scaled), 0, static_cast<int>(table_.size()) - 2);
+    return table_[i] + (table_[i + 1] - table_[i]) * (scaled - static_cast<float>(i));
+}
+
+
 void BezierPath::update(const citylab::Frame& frame) { (void)frame; }  // the path itself does not move
 
 void BezierPath::reset() { show_ = false; }

@@ -30,6 +30,12 @@ public:
     float speedLimit(float s) const;       // m/s allowed by the curvature at s
     float distanceTo(const glm::vec2& p) const;  // arc length of the path point nearest p
 
+    glm::vec2 pointAtParameter(float u) const;
+    glm::vec2 directionAtParameter(float u) const;
+    float parameterAt(float s) const;
+    float distanceAt(float u) const;
+
+
     int segmentCount() const { return static_cast<int>(segments_.size()); }
     const Segment& segment(int i) const { return segments_[i]; }
 
