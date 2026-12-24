@@ -5,25 +5,18 @@
 #include "HandMade.h"
 #include "Fossils.h"
 #include "Botanical.h"
+#include "Wing.h"
 
 namespace team02 {
 
 namespace {
 
 void drawMuseumShell();
-void drawMuseumWindows();
+void drawDoorRail();
 void drawMuseumEntrance();
 void drawUpperFloor();
 void drawMuseumInterior();
 void drawDisplayCases(bool glassPass);
-
-// Window with a pale frame and blue glass. Origin at its centre, faces +z.
-void drawWindow(float w, float h) {
-    glColor3f(0.86f, 0.88f, 0.92f);
-    boxAt(0.0f, 0.0f, 0.0f, w + 0.2f, h + 0.2f, 0.12f);
-    glColor3f(0.16f, 0.36f, 0.56f);
-    boxAt(0.0f, 0.0f, 0.04f, w, h, 0.10f);
-}
 
 // A display case's position on the floor and the way it faces.
 struct CaseSlot {
@@ -38,10 +31,10 @@ std::vector<CaseSlot> museumCaseSlots() {
     const float leftX  = -kMuseumInnerX + kCaseD * 0.5f + 0.02f;
 
     for (int i = 0; i < kBackCases; ++i) {
-        slots.push_back({(i - (kBackCases - 1) * 0.5f) * 2.8f, backZ, 0.0f});
+        slots.push_back({(i - (kBackCases - 1) * 0.5f) * 4.1f, backZ, 0.0f});
     }
     for (int i = 0; i < kSideCases; ++i) {
-        const float z = (i - (kSideCases - 1) * 0.5f) * 3.4f;
+        const float z = (i - (kSideCases - 1) * 0.5f) * 5.6f;
         slots.push_back({ leftX, z,  90.0f});
         slots.push_back({-leftX, z, -90.0f});
     }
@@ -116,7 +109,11 @@ void drawCaseGlass() {
 // sign on a pole. Origin on the floor, centre of the table.
 void drawInfoTable() {
     glColor3f(0.20f, 0.24f, 0.32f);
-    shapes::cylinder(0.9f, 0.95f, 24);              // drum
+    shapes::cylinder(0.9f, 0.95f, 24, false);   // open below: it stands on the floor
+    glPushMatrix();
+    glTranslatef(0.0f, 0.95f, 0.0f);
+    shapes::disk(0.9f, 24);
+    glPopMatrix();              // drum
 
     glColor3f(0.88f, 0.89f, 0.92f);
     glPushMatrix();
@@ -300,18 +297,12 @@ void drawMuseumShell() {
           2.0f * kMuseumHalfL + 0.4f, 0.5f, 0.3f);
 }
 
-// One window shape, many placements on the four walls.
-void drawMuseumWindows() {
-    // Ground floor: a clerestory each side of the door.
-    for (int i = 0; i < kFrontCases; ++i) {
-        const float x = 5.7f + i * kWindowPitch;
-        for (int side = -1; side <= 1; side += 2) {
-            glPushMatrix();
-            glTranslatef(side * x, kWindowLowY, kMuseumHalfD);
-            drawWindow(kWindowW, kWindowLowH);
-            glPopMatrix();
-        }
-    }
+// Head rail and floor track of a pair of sliding doors (fixed).
+void drawDoorRail() {
+    const float railW = kMuseumDoorW + 2.0f * kSlideTravel + 0.2f;
+    glColor3f(0.30f, 0.33f, 0.38f);
+    boxAt(0.0f, kMuseumBase + kMuseumDoorH + 0.11f, kSlideZ, railW, 0.20f, 0.18f);
+    boxAt(0.0f, kMuseumBase + 0.01f, kSlideZ, railW, 0.02f, 0.10f);
 }
 
 // Steps, door track, sloping canopy (the hand-made wedge) and posts.
@@ -320,11 +311,7 @@ void drawMuseumEntrance() {
     boxAt(0.0f, 0.12f, kMuseumHalfD + 0.65f, 7.0f, 0.24f, 1.0f);
     boxAt(0.0f, 0.06f, kMuseumHalfD + 1.35f, 7.0f, 0.12f, 0.7f);
 
-    // Head rail and floor track of the sliding doors (fixed).
-    const float railW = kMuseumDoorW + 2.0f * kSlideTravel + 0.2f;
-    glColor3f(0.30f, 0.33f, 0.38f);
-    boxAt(0.0f, kMuseumBase + kMuseumDoorH + 0.11f, kSlideZ, railW, 0.20f, 0.18f);
-    boxAt(0.0f, kMuseumBase + 0.01f, kSlideZ, railW, 0.02f, 0.10f);
+    drawDoorRail();
 
     const float canopyY = kMuseumBase + kMuseumDoorH + 0.5f;
     glColor3f(0.78f, 0.82f, 0.88f);
@@ -426,13 +413,19 @@ void drawDisplayCases(bool glassPass) {
 void drawMuseum(const Layout& layout, const GLuint* signTextures) {
     glPushMatrix();
     glTranslatef(layout.museumX, 0.0f, layout.museumZ);
+    glScalef(kMuseumScale, kMuseumScale, kMuseumScale);   // the museum's root frame carries the scale
 
     drawMuseumShell();
-    drawMuseumWindows();
+    drawDoorRail();                              // door between physics and geology
+    glPushMatrix();                              // the front entrance is on the physics department
+    glTranslatef(0.0f, 0.0f, kWingL);
     drawMuseumEntrance();
+    glPopMatrix();
     drawUpperFloor();
     drawBotanicalHall(signTextures);
     drawMuseumInterior();
+    drawPhysicsWing();                           // physics department, in front
+    drawRoofDoorFrame();
 
     glPushMatrix();                              // spiral stair, right side
     glTranslatef(kStairX, 0.0f, 0.0f);
@@ -462,9 +455,8 @@ void addMuseumBox(Context& ctx, const Layout& layout, float cx, float cz, float 
     const float a = yawDeg * kDegToRad;
     const float ex = std::fabs(std::cos(a)) * hx + std::fabs(std::sin(a)) * hz;
     const float ez = std::fabs(std::sin(a)) * hx + std::fabs(std::cos(a)) * hz;
-    const float x = layout.museumX + cx;
-    const float z = layout.museumZ + cz;
-    ctx.addCollider({x - ex, bottom, z - ez}, {x + ex, height, z + ez});
+    addScaledCollider(ctx, layout.museumX, layout.museumZ, kMuseumScale, 0.0f,
+                      {cx - ex, bottom, cz - ez}, {cx + ex, height, cz + ez});
 }
 
 void addMuseumColliders(Context& ctx, const Layout& layout) {
@@ -476,9 +468,23 @@ void addMuseumColliders(Context& ctx, const Layout& layout) {
     addMuseumBox(ctx, layout, 0.0f, -kMuseumWallZ, kMuseumHalfL, t * 0.5f, 0.0f, top);
     for (int side = -1; side <= 1; side += 2) {
         addMuseumBox(ctx, layout, side * kMuseumWallX, 0.0f, t * 0.5f, kMuseumHalfD, 0.0f, top);
-        const float pierW = kMuseumHalfL - doorHalf;
-        addMuseumBox(ctx, layout, side * (doorHalf + pierW * 0.5f), kMuseumWallZ,
-                     pierW * 0.5f, t * 0.5f, 0.0f, top);
+        if (side > 0) {
+            const float pierW = kMuseumHalfL - doorHalf;
+            addMuseumBox(ctx, layout, doorHalf + pierW * 0.5f, kMuseumWallZ,
+                         pierW * 0.5f, t * 0.5f, 0.0f, top);
+            continue;
+        }
+        // Left pier: the door onto the wing roof leaves a gap of kRoofDoorW in the glass wall.
+        const float gapL = kRoofDoorX - 0.5f * kRoofDoorW;
+        const float gapR = kRoofDoorX + 0.5f * kRoofDoorW;
+        addMuseumBox(ctx, layout, 0.5f * (-kMuseumHalfL + gapL), kMuseumWallZ,
+                     0.5f * (gapL + kMuseumHalfL), t * 0.5f, 0.0f, top);
+        addMuseumBox(ctx, layout, 0.5f * (gapR - doorHalf), kMuseumWallZ,
+                     0.5f * (-doorHalf - gapR), t * 0.5f, 0.0f, top);
+        addMuseumBox(ctx, layout, kRoofDoorX, kMuseumWallZ, 0.5f * kRoofDoorW, t * 0.5f,
+                     0.0f, kMuseumFloor2);                                        // floor of the doorway
+        addMuseumBox(ctx, layout, kRoofDoorX, kMuseumWallZ, 0.5f * kRoofDoorW, t * 0.5f,
+                     0.0f, top, kMuseumFloor2 + kRoofDoorH);                      // glass above the door
     }
 
     // Display cases.
@@ -500,7 +506,7 @@ void addMuseumColliders(Context& ctx, const Layout& layout) {
     // Ground floor and entrance steps, so the visitor stands on them.
     addMuseumBox(ctx, layout, 0.0f, 0.0f, kMuseumHalfL + 0.4f, kMuseumHalfD + 0.4f,
                  0.0f, kMuseumBase);
-    addMuseumBox(ctx, layout, 0.0f, kMuseumHalfD + 0.65f, 3.5f, 0.5f, 0.0f, 0.24f);
+    addMuseumBox(ctx, layout, 0.0f, kMuseumHalfD + kWingL + 0.65f, 3.5f, 0.5f, 0.0f, 0.24f);
 }
 
 // Each tread gets three small thin boxes along its middle. Their rise

@@ -1,8 +1,8 @@
-// Tiny helicopter seeds falling from the trees.
+// Helicopter seeds falling from the trees.
 //
 // One seed is a nut and a blade. Frame of a seed:  T(position) * Ry(spin) * Rx(pitch)
 // with the blade along +x. It falls at its terminal speed g / drag, turning like
-// a rotor, lands on the grass and then sinks into it at the end of its 3 seconds.
+// a rotor, lands on the grass and then sinks into it at the end of its life.
 
 #include "TreeSeeds.h"
 
@@ -22,6 +22,8 @@ void TreeSeeds::reset() {
     for (Seed& s : pool_) s.alive = false;
     // Trees start at different moments, so the first seeds do not fall all at once.
     for (float& c : countdown_) c = random(kSeedIntervalSec);
+    // Run a few seconds ahead, so the air is full of seeds from the first frame.
+    for (float t = 0.0f; t < kSeedWarmupSec; t += kParticleMaxDt) update(kParticleMaxDt);
 }
 
 float TreeSeeds::random(const Range& r) {
@@ -33,8 +35,8 @@ void TreeSeeds::release(const TreeSpec& tree) {
     for (Seed& s : pool_) {
         if (s.alive) continue;
         const float angle = random({0.0f, 2.0f * kPi});
-        const float radius = kSeedReleaseDisc * kTreeCanopyR * tree.scale * std::sqrt(random({0.0f, 1.0f}));
-        s.position = {tree.x + radius * std::cos(angle), kSeedReleaseY * tree.scale,
+        const float radius = kSeedReleaseR * tree.scale * std::sqrt(random({0.0f, 1.0f}));
+        s.position = {tree.x + radius * std::cos(angle), random(kSeedReleaseY) * tree.scale,
                       tree.z + radius * std::sin(angle)};
         s.velocity = {random({-kSeedKick, kSeedKick}), 0.0f, random({-kSeedKick, kSeedKick})};
         s.age = 0.0f;

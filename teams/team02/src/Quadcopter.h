@@ -24,6 +24,7 @@ public:
 
     float padX() const { return padX_; }
     float padZ() const { return padZ_; }
+    float groundY() const { return groundY_; }   // height of the surface the pad stands on (the wing roof)
 
     // Parts that never move; these go into the scenery display list.
     void drawStatic() const;
@@ -39,7 +40,7 @@ private:
     void drawConsoleControls() const;
     static void drawStick(float x, float pitchDeg, float rollDeg);
 
-    float padX_ = 0.0f, padZ_ = 0.0f;
+    float padX_ = 0.0f, padZ_ = 0.0f, groundY_ = 0.0f;
     float minX_ = 0.0f, maxX_ = 0.0f, minZ_ = 0.0f, maxZ_ = 0.0f;
     EasedValue x_, z_, height_, power_;
     bool  flying_ = false;

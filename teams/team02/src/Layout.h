@@ -10,12 +10,31 @@ struct Layout {
     float halfW = 0.0f;
     float halfD = 0.0f;
     float planX = 0.0f;
+    float planZ = 0.0f;
     float cafeX = 0.0f;
+    float cafeZ = 0.0f;
     float atomX = 0.0f;
     float atomZ = 0.0f;
     float museumX = 0.0f;
     float museumZ = 0.0f;
+    float treeX = 0.0f;
+    float treeZ = 0.0f;
+    float pathZ = 0.0f;         // z of the two side paths
+    // Physics department (front of the museum).
+    float roofY = 0.0f;         // height of its roof = the museum's upper floor (m)
+    float wingFrontZ = 0.0f;    // z of its front wall
+    float roofDoorX = 0.0f;     // door in the glass wall, onto the roof
+    float roofDoorZ = 0.0f;
 };
+
+// A straight side path from the main walkway to a plaza. It runs along x at
+// height z and is kBranchWalkWidth wide; x0 < x1.
+struct PathSpec {
+    float x0, x1, z;
+};
+
+// Side paths to the planetarium and the cafe (mirror images).
+std::vector<PathSpec> makePaths(const Layout& l);
 
 // Reads the plot size and derives every plot-level position from it.
 Layout makeLayout(const PlotInfo& plot);
@@ -25,7 +44,7 @@ struct BenchSpec {
     float x, z, yawDeg;
 };
 
-// Benches sit beside the walkways, round the atom sculpture and on the plazas.
+// Six benches round the atom landmark, mirrored front/back.
 std::vector<BenchSpec> makeBenches(const Layout& l);
 
 // One tree instance: position on the plot (m) and a scale. The tree geometry
@@ -35,9 +54,5 @@ struct TreeSpec {
     float z;
     float scale;
 };
-
-// Places the rows of kTreeRows (Config.h) and drops every tree that would stand
-// on a path, plaza, building, bench, the drone pad or a sprinkler.
-std::vector<TreeSpec> makeTrees(const Layout& l, const std::vector<BenchSpec>& benches);
 
 }  // namespace team02

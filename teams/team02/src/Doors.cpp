@@ -46,9 +46,22 @@ void drawDoorLeaves(float doorWidth, float doorHeight, float openDeg) {
 void drawPlanetariumDoors(const Layout& layout, const DoorMotion& door) {
     glColor3f(0.45f, 0.72f, 0.92f);
     glPushMatrix();
-    glTranslatef(layout.planX, kFloorY, kRowZ + kWallRadius);
+    glTranslatef(layout.planX, kFloorY, layout.planZ);
+    glRotatef(kFaceGateDeg, 0.0f, 1.0f, 0.0f);          // same turn as the building
+    glTranslatef(0.0f, 0.0f, kWallRadius);              // to the doorway in bay 0
     drawDoorLeaves(2.0f * kPlanDoorHalfWidth, kPlanDoorHeight,
                    kPlanDoorOpenDeg * door.open());
+    glPopMatrix();
+}
+
+// Hinged pair in the glass wall of the upper floor; same leaves as the planetarium,
+// at the museum's scale, swinging out (+z) onto the wing roof.
+void drawRoofDoor(const Layout& layout, const DoorMotion& door) {
+    glColor3f(0.55f, 0.82f, 1.0f);
+    glPushMatrix();
+    glTranslatef(layout.roofDoorX, layout.roofY, layout.roofDoorZ);
+    glScalef(kMuseumScale, kMuseumScale, kMuseumScale);
+    drawDoorLeaves(kRoofDoorW, kRoofDoorH, kRoofDoorOpenDeg * door.open());
     glPopMatrix();
 }
 
@@ -58,7 +71,8 @@ void drawMuseumDoors(const Layout& layout, const DoorMotion& door) {
     const float slide = kSlideTravel * door.open();
 
     glPushMatrix();
-    glTranslatef(layout.museumX, kMuseumBase, layout.museumZ + kSlideZ);
+    glTranslatef(layout.museumX, kMuseumBase * kMuseumScale, layout.museumZ + kSlideZ * kMuseumScale);
+    glScalef(kMuseumScale, kMuseumScale, kMuseumScale);
 
     // Solid parts first: metal frame and handle of both leaves.
     for (int side = -1; side <= 1; side += 2) {

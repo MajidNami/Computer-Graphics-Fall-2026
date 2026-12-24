@@ -40,6 +40,25 @@ void rotateAboutPoint(float angleDeg, float ax, float ay, float az,
     glTranslatef(-px, -py, -pz);             // T(-p)
 }
 
+// A collider given in a landmark's local frame (see Helpers.h).
+void addScaledCollider(Context& ctx, float ox, float oz, float s, float yawDeg,
+                       const glm::vec3& lo, const glm::vec3& hi) {
+    // Same rotation as glRotatef(yaw, 0, 1, 0): x' = x cos + z sin, z' = -x sin + z cos.
+    const float a = yawDeg * kDegToRad;
+    const float c = std::cos(a);
+    const float sn = std::sin(a);
+    float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+    for (float lx : {lo.x, hi.x}) {
+        for (float lz : {lo.z, hi.z}) {
+            const float wx = (lx * c + lz * sn) * s;
+            const float wz = (-lx * sn + lz * c) * s;
+            x0 = std::min(x0, wx);  x1 = std::max(x1, wx);
+            z0 = std::min(z0, wz);  z1 = std::max(z1, wz);
+        }
+    }
+    ctx.addCollider({ox + x0, lo.y * s, oz + z0}, {ox + x1, hi.y * s, oz + z1});
+}
+
 // Warm unlit LED strip.
 void drawLedStrip(float x, float y, float z, float length) {
     glDisable(GL_LIGHTING);

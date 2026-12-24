@@ -51,6 +51,9 @@ void drawDoorLeaves(float doorWidth, float doorHeight, float openDeg);
 // Hinged pair: each leaf swings outwards about its outer edge, using
 void drawPlanetariumDoors(const Layout& layout, const DoorMotion& door);
 
+// Hinged pair in the upper floor's glass wall, opening outwards onto the wing roof.
+void drawRoofDoor(const Layout& layout, const DoorMotion& door);
+
 // Sliding pair: each leaf translates sideways, away from the centre.
 void drawMuseumDoors(const Layout& layout, const DoorMotion& door);
 

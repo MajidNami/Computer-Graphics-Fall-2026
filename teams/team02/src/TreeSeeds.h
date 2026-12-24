@@ -1,5 +1,5 @@
 #pragma once
-// Tiny helicopter seeds that drop from the trees now and then, spin down to the
+// Helicopter seeds that drop from the big tree, spin down to the
 // grass and sink into it after kSeedLifeSec seconds.
 
 #include <random>

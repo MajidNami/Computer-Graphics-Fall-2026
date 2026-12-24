@@ -69,7 +69,7 @@ void drawSeat() {
 // A ball covered with small glowing-blue lenses (projector).
 void drawLensBall(float radius) {
     glColor3f(0.30f, 0.34f, 0.42f);
-    shapes::sphere(radius, 8, 6);
+    shapes::sphere(radius, 6, 4);
 
     const float polarDeg[] = {40.0f, 90.0f, 140.0f};
     const int   lensesPerRing = 6;
@@ -95,7 +95,11 @@ void drawProjector() {
     const float armHalf = 0.80f;
 
     glColor3f(0.20f, 0.23f, 0.29f);
-    shapes::cylinder(0.85f, 0.25f, 24);
+    shapes::cylinder(0.85f, 0.25f, 24, false);   // open below: it stands on the floor
+    glPushMatrix();
+    glTranslatef(0.0f, 0.25f, 0.0f);
+    shapes::disk(0.85f, 24);
+    glPopMatrix();
 
     glColor3f(0.38f, 0.42f, 0.49f);
     shapes::cylinder(0.30f, columnH, 16);
@@ -266,17 +270,22 @@ void drawSeats() {
 // Planetarium
 //
 // Hierarchy (part 6):
-//   level 1  planetarium frame   T(plot position)
+// entrance towards the gate (+z)
 //   level 2  wall bay            Ry(bay angle) * T(0, y, R)      (11 bays)
 //   level 3  panel, 2 windows, fin                               (44 parts)
 // Move or rotate only the level-1 transform and everything follows.
 void drawPlanetarium(const Layout& layout) {
     glPushMatrix();
-    glTranslatef(layout.planX, 0.0f, kRowZ);
+    glTranslatef(layout.planX, 0.0f, layout.planZ);
+    glRotatef(kFaceGateDeg, 0.0f, 1.0f, 0.0f);   // entrance towards the gate (+z)
 
     // Foundation.
     glColor3f(0.30f, 0.33f, 0.37f);
-    shapes::cylinder(kFoundationRadius, kFloorY, 48);
+    shapes::cylinder(kFoundationRadius, kFloorY, 48, false);   // open below: it stands on the floor
+    glPushMatrix();
+    glTranslatef(0.0f, kFloorY, 0.0f);
+    shapes::disk(kFoundationRadius, 48);
+    glPopMatrix();
 
     drawWallRing();
     drawPlanetariumEntrance();
@@ -288,8 +297,12 @@ void drawPlanetarium(const Layout& layout) {
 
 // Each wall bay is split into three short pieces; the doorway stays open.
 void addPlanetariumColliders(Context& ctx, const Layout& layout) {
-    const float cx0 = layout.planX;
-    const float cz0 = kRowZ;
+    // Computed in the planetarium's own frame, then placed and scaled by `add`.
+    const float cx0 = 0.0f;
+    const float cz0 = 0.0f;
+    const auto add = [&](const glm::vec3& lo, const glm::vec3& hi) {
+        addScaledCollider(ctx, layout.planX, layout.planZ, 1.0f, kFaceGateDeg, lo, hi);
+    };
 
     for (int bay = 1; bay < kBayCount; ++bay) {
         const float angle = bay * kBayStepDeg * kDegToRad;
@@ -308,7 +321,7 @@ void addPlanetariumColliders(Context& ctx, const Layout& layout) {
             const float hz = std::fabs(s) * kBayWidth / 6.0f
                            + std::fabs(c) * kWallThickness * 0.5f;
 
-            ctx.addCollider({cx - hx, 0.0f, cz - hz},
+            add({cx - hx, 0.0f, cz - hz},
                             {cx + hx, kWallTop, cz + hz});
         }
     }
@@ -316,12 +329,12 @@ void addPlanetariumColliders(Context& ctx, const Layout& layout) {
     // Door pillars.
     for (int side = -1; side <= 1; side += 2) {
         const float px = cx0 + side * (kPlanDoorHalfWidth + 0.2f);
-        ctx.addCollider({px - 0.2f, 0.0f, cz0 + kWallRadius - 0.4f},
+        add({px - 0.2f, 0.0f, cz0 + kWallRadius - 0.4f},
                         {px + 0.2f, kWallTop, cz0 + kWallRadius + 0.4f});
     }
 
     // Star projector in the middle of the room.
-    ctx.addCollider({cx0 - 0.9f, 0.0f, cz0 - 0.9f},
+    add({cx0 - 0.9f, 0.0f, cz0 - 0.9f},
                     {cx0 + 0.9f, 2.7f, cz0 + 0.9f});
 }
 

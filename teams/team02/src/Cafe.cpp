@@ -21,7 +21,11 @@ void drawCafeSeating();
 void drawCafeTable() {
     glColor3f(0.28f, 0.30f, 0.34f);
     shapes::cylinder(0.13f, 0.88f, 8, false);       // pedestal
-    shapes::cylinder(0.65f, 0.12f, 8);        // base
+    shapes::cylinder(0.65f, 0.12f, 8, false); // base (only its rim and top show)
+    glPushMatrix();
+    glTranslatef(0.0f, 0.12f, 0.0f);
+    shapes::disk(0.65f, 8);
+    glPopMatrix();
 
     glColor3f(0.83f, 0.80f, 0.73f);
     glPushMatrix();
@@ -77,52 +81,29 @@ void drawCoffeeMachine() {
     glPopMatrix();
 }
 
-// Fixed frame of the Newton's cradle.
-void drawCradleFrame() {
-    glColor3f(0.20f, 0.14f, 0.10f);
-    boxAt(0.0f, 0.03f, 0.0f, 2.0f * kCradleHalfW + 0.12f, 0.06f, 0.54f);
-    glColor3f(0.75f, 0.77f, 0.82f);
-    for (int z = -1; z <= 1; z += 2) {
-        boxAt(0.0f, kCradleBarY, z * kCradleHalfD, 2.0f * kCradleHalfW, 0.035f, 0.035f);
-        for (int x = -1; x <= 1; x += 2) {
-            boxAt(x * kCradleHalfW, kCradleBarY * 0.5f, z * kCradleHalfD,
-                  0.035f, kCradleBarY, 0.035f);
-        }
-    }
-}
+// Coffee cup on its saucer: origin under the saucer, handle towards +x.
+void drawCup() {
+    glPushMatrix();
+    glScalef(1.3f, 1.3f, 1.3f);                           // readable from the doorway side
 
-// The swinging part. One eased value goes from the left apex (-A) to the right
-// apex (+A) and back; only the end ball on that side leaves the row.
-void drawCradleBalls(float time) {
-    const float phase = std::fmod(time / kCradleSwingSec, 2.0f);
-    const float u = (phase < 1.0f) ? phase : 2.0f - phase;
-    const float swing = kCradleSwingDeg * (2.0f * easeInOutSine(u) - 1.0f);
+    glColor3f(0.08f, 0.16f, 0.30f);                       // navy saucer on the pale counter
+    glPushMatrix();
+    glTranslatef(0.0f, 0.006f, 0.0f);
+    shapes::disk(0.13f, 8);
+    glPopMatrix();
 
-    for (int i = 0; i < kCradleBalls; ++i) {
-        float angle = 0.0f;
-        if (i == 0)                angle = std::min(swing, 0.0f);
-        if (i == kCradleBalls - 1) angle = std::max(swing, 0.0f);
+    glColor3f(0.96f, 0.96f, 0.94f);
+    shapes::cylinder(0.075f, 0.13f, 8, false);
+    glPushMatrix();
+    glTranslatef(0.085f, 0.076f, 0.0f);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);                   // stand the ring up
+    shapes::torus(0.035f, 0.011f, 5, 3);                  // handle
+    glPopMatrix();
 
-        glPushMatrix();
-        glTranslatef((i - (kCradleBalls - 1) * 0.5f) * 2.0f * kCradleBallR,
-                     kCradleBarY, 0.0f);                  // pivot
-        glRotatef(angle, 0.0f, 0.0f, 1.0f);
-
-        glDisable(GL_LIGHTING);
-        glColor3f(0.15f, 0.15f, 0.17f);
-        glBegin(GL_LINES);                                // V-shaped strings
-        for (int z = -1; z <= 1; z += 2) {
-            glVertex3f(0.0f, 0.0f, z * kCradleHalfD);
-            glVertex3f(0.0f, -kCradleStringLen, 0.0f);
-        }
-        glEnd();
-        glEnable(GL_LIGHTING);
-
-        glColor3f(0.82f, 0.84f, 0.90f);
-        glTranslatef(0.0f, -kCradleStringLen, 0.0f);
-        shapes::sphere(kCradleBallR, 8, 4);
-        glPopMatrix();
-    }
+    glColor3f(0.30f, 0.17f, 0.08f);
+    glTranslatef(0.0f, 0.12f, 0.0f);
+    shapes::disk(0.072f, 6);                              // coffee
+    glPopMatrix();
 }
 
 // Metal base, cap and the two pools of wax.
@@ -378,10 +359,13 @@ void drawCafeDecor() {
     drawCoffeeMachine();
     glPopMatrix();
 
-    glPushMatrix();
-    glTranslatef(kCradleX, kCounterTopY, kCafeCounterZ);
-    drawCradleFrame();
-    glPopMatrix();
+    for (const CupSpec& c : kCups) {                     // one cup, placed from data
+        glPushMatrix();
+        glTranslatef(c.x, kCounterTopY, kCafeCounterZ + c.z);
+        glRotatef(c.yawDeg, 0.0f, 1.0f, 0.0f);
+        drawCup();
+        glPopMatrix();
+    }
 
     glPushMatrix();
     glTranslatef(kLavaLampX, kCounterTopY, kCafeCounterZ);
@@ -394,21 +378,24 @@ void drawCafeDecor() {
     glPopMatrix();
 }
 
-// One table geometry and one chair geometry, placed from data (kCafeTables).
+// A table with a chair on each side along z.
+void drawTableSet() {
+    drawCafeTable();
+    for (int side = -1; side <= 1; side += 2) {
+        glPushMatrix();
+        glTranslatef(0.0f, 0.0f, side * kCafeChairOffsetZ);
+        glRotatef(side < 0 ? 0.0f : 180.0f, 0.0f, 1.0f, 0.0f);
+        drawCafeChair();
+        glPopMatrix();
+    }
+}
+
+// One table set, placed from data (kCafeTables).
 void drawCafeSeating() {
     for (const TableSpec& t : kCafeTables) {
         glPushMatrix();
         glTranslatef(t.dx, t.y, t.dz);
-        drawCafeTable();
-
-        // Two chairs, one each side, both facing the table.
-        for (int side = -1; side <= 1; side += 2) {
-            glPushMatrix();
-            glTranslatef(0.0f, 0.0f, side * kCafeChairOffsetZ);
-            glRotatef(side < 0 ? 0.0f : 180.0f, 0.0f, 1.0f, 0.0f);
-            drawCafeChair();
-            glPopMatrix();
-        }
+        drawTableSet();
         glPopMatrix();
     }
 }
@@ -417,7 +404,8 @@ void drawCafeSeating() {
 
 void drawCafe(const Layout& layout, const GLuint* paintings) {
     glPushMatrix();
-    glTranslatef(layout.cafeX, 0.0f, kRowZ);
+    glTranslatef(layout.cafeX, 0.0f, layout.cafeZ);
+    glRotatef(kFaceGateDeg, 0.0f, 1.0f, 0.0f);   // entrance towards the gate (+z)
 
     drawCafeShell();
     drawCafeFront();
@@ -435,12 +423,8 @@ void drawCafe(const Layout& layout, const GLuint* paintings) {
 // water so that the bubbles and fish show through them.
 void drawCafeAnimations(const Layout& layout, float time) {
     glPushMatrix();
-    glTranslatef(layout.cafeX, 0.0f, kRowZ);
-
-    glPushMatrix();
-    glTranslatef(kCradleX, kCounterTopY, kCafeCounterZ);
-    drawCradleBalls(time);
-    glPopMatrix();
+    glTranslatef(layout.cafeX, 0.0f, layout.cafeZ);
+    glRotatef(kFaceGateDeg, 0.0f, 1.0f, 0.0f);   // entrance towards the gate (+z)
 
     glPushMatrix();
     glTranslatef(kLavaLampX, kCounterTopY, kCafeCounterZ);
@@ -472,12 +456,16 @@ void drawCafeAnimations(const Layout& layout, float time) {
 }
 
 void addCafeColliders(Context& ctx, const Layout& layout) {
-    const float cx = layout.cafeX;
-    const float cz = kRowZ;
+    // Computed in the cafe's own frame, then placed and scaled by `add`.
+    const float cx = 0.0f;
+    const float cz = 0.0f;
+    const auto add = [&](const glm::vec3& lo, const glm::vec3& hi) {
+        addScaledCollider(ctx, layout.cafeX, layout.cafeZ, 1.0f, kFaceGateDeg, lo, hi);
+    };
     const float top = kCafeWallTop;
 
     // Back wall.
-    ctx.addCollider({cx - kCafeHalfW, 0.0f, cz - kCafeHalfD},
+    add({cx - kCafeHalfW, 0.0f, cz - kCafeHalfD},
                     {cx + kCafeHalfW, top, cz - kCafeHalfD + kCafeWallT});
 
     const float doorHalf = kCafeDoorW * 0.5f;
@@ -485,7 +473,7 @@ void addCafeColliders(Context& ctx, const Layout& layout) {
         // Side wall.
         const float wallInner = kCafeHalfW - kCafeWallT;
         const float x0 = cx + (side < 0 ? -kCafeHalfW : wallInner);
-        ctx.addCollider({x0, 0.0f, cz - kCafeHalfD},
+        add({x0, 0.0f, cz - kCafeHalfD},
                         {x0 + kCafeWallT, top, cz + kCafeHalfD});
 
         // Front pier and the low wall under the windows (door gap between).
@@ -494,35 +482,55 @@ void addCafeColliders(Context& ctx, const Layout& layout) {
         const float pierInner = kCafeHalfW - kCafePierW;
         const float a = side < 0 ? -kCafeHalfW : pierInner;
         const float b = side < 0 ? -pierInner  : kCafeHalfW;
-        ctx.addCollider({cx + a, 0.0f, frontZ0}, {cx + b, top, frontZ1});
+        add({cx + a, 0.0f, frontZ0}, {cx + b, top, frontZ1});
 
         const float sa = side < 0 ? -pierInner : doorHalf;
         const float sb = side < 0 ? -doorHalf  : pierInner;
-        ctx.addCollider({cx + sa, 0.0f, frontZ0}, {cx + sb, kCafeSillTop, frontZ1});
+        add({cx + sa, 0.0f, frontZ0}, {cx + sb, kCafeSillTop, frontZ1});
 
         // Awning post.
         const float px = cx + side * kCafeAwningPostX;
-        ctx.addCollider({px - 0.1f, 0.0f, cz + kCafeAwningPostZ - 0.1f},
+        add({px - 0.1f, 0.0f, cz + kCafeAwningPostZ - 0.1f},
                         {px + 0.1f, kCafeBeamBottom, cz + kCafeAwningPostZ + 0.1f});
     }
 
     // Floor slab and door steps, so the visitor stands on them.
-    ctx.addCollider({cx - kCafeHalfW - 0.2f, 0.0f, cz - kCafeHalfD - 0.2f},
+    add({cx - kCafeHalfW - 0.2f, 0.0f, cz - kCafeHalfD - 0.2f},
                     {cx + kCafeHalfW + 0.2f, kCafeSlab, cz + kCafeHalfD + 0.2f});
-    ctx.addCollider({cx - 2.25f, 0.0f, cz + kCafeHalfD + 0.15f},
+    add({cx - 2.25f, 0.0f, cz + kCafeHalfD + 0.15f},
                     {cx + 2.25f, 0.24f, cz + kCafeHalfD + 1.15f});
 
     // Counter.
-    ctx.addCollider({cx - kCafeCounterTopWidth * 0.5f, kCafeSlab,
+    add({cx - kCafeCounterTopWidth * 0.5f, kCafeSlab,
                      cz + kCafeCounterZ - kCafeCounterTopDepth * 0.5f},
                     {cx + kCafeCounterTopWidth * 0.5f, 1.6f,
                      cz + kCafeCounterZ + kCafeCounterTopDepth * 0.5f});
 }
 
+void drawGardenTables(const Layout& layout) {
+    for (const GardenTable& t : kGardenTables) {
+        glPushMatrix();
+        glTranslatef(layout.treeX + t.dx, kPlazaY, layout.treeZ + t.dz);
+        drawTableSet();
+        glPopMatrix();
+    }
+}
+
+void addGardenTableColliders(Context& ctx, const Layout& layout) {
+    for (const GardenTable& t : kGardenTables) {
+        const float x = layout.treeX + t.dx;
+        const float z = layout.treeZ + t.dz;
+        ctx.addCollider({x - 0.85f, 0.0f, z - 0.85f}, {x + 0.85f, 1.0f, z + 0.85f});
+    }
+}
+
 void addAquariumCollider(Context& ctx, const Layout& layout) {
-    const float x = layout.cafeX + kTankX;
-    const float z = kRowZ + kTankZ;
-    ctx.addCollider({x - kTankW * 0.5f, 0.0f, z - kTankL * 0.5f},
+    const auto add = [&](const glm::vec3& lo, const glm::vec3& hi) {
+        addScaledCollider(ctx, layout.cafeX, layout.cafeZ, 1.0f, kFaceGateDeg, lo, hi);
+    };
+    const float x = kTankX;
+    const float z = kTankZ;
+    add({x - kTankW * 0.5f, 0.0f, z - kTankL * 0.5f},
                     {x + kTankW * 0.5f, kTankBaseY + kTankH, z + kTankL * 0.5f});
 }
 

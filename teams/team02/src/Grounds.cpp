@@ -7,17 +7,79 @@ namespace team02 {
 
 namespace {
 
-// Tree: origin on the ground. The canopy is a leaf node, so its
-// non-uniform scale does not distort anything else.
-void drawTree() {
-    glColor3f(0.36f, 0.25f, 0.16f);
-    shapes::cylinder(kTreeTrunkR, kTreeTrunkH, 4, false);
-
-    glColor3f(0.20f, 0.45f, 0.22f);
+// A flattened leaf cluster at the current origin. It is the last node of the
+// tree hierarchy, so its non-uniform scale distorts nothing else.
+void leafCluster(float radius, float squash, const Rgb& green) {
+    glColor3f(green.r, green.g, green.b);
     glPushMatrix();
-    glTranslatef(0.0f, kTreeCanopyY, 0.0f);
-    glScalef(1.0f, kTreeCanopyStretch, 1.0f); // taller than wide
-    shapes::sphere(kTreeCanopyR, 5, 3);
+    glScalef(1.0f, squash, 1.0f);
+    shapes::sphere(radius, 5, 3);
+    glPopMatrix();
+}
+
+// One main branch with its twig. Frame: the trunk. Hierarchy:
+//   trunk -> branch  T(0, h, 0) * Ry(yaw) * Rz(tilt)   (grows along +y)
+//         -> twig    T(0, at * length, 0) * Ry(yaw) * Rz(tilt)
+//         -> leaf clusters at the ends of both.
+void drawBranch(const BranchSpec& b, int index) {
+    const Rgb& greenA = kLeafGreens[index % kLeafGreenCount];
+    const Rgb& greenB = kLeafGreens[(index + 1) % kLeafGreenCount];
+
+    glPushMatrix();
+    glTranslatef(0.0f, b.height, 0.0f);
+    glRotatef(b.yawDeg, 0.0f, 1.0f, 0.0f);
+    glRotatef(b.tiltDeg, 0.0f, 0.0f, 1.0f);            // lean away from the trunk
+
+    glColor3f(kBarkUpper.r, kBarkUpper.g, kBarkUpper.b);
+    shapes::cylinder(b.radius, b.length, 6, false);
+
+    // Cluster at the branch tip.
+    glPushMatrix();
+    glTranslatef(0.0f, b.length, 0.0f);
+    leafCluster(kLeafClusterR, kLeafClusterSquash, greenA);
+    glPopMatrix();
+
+    // Twig, a little way out along the branch.
+    glPushMatrix();
+    glTranslatef(0.0f, kTwigAt * b.length, 0.0f);
+    glRotatef(kTwigYawBaseDeg + kTwigYawStepDeg * index, 0.0f, 1.0f, 0.0f);
+    glRotatef(kTwigTiltDeg, 0.0f, 0.0f, 1.0f);
+    const float twigLen = kTwigLengthFrac * b.length;
+    glColor3f(kBarkUpper.r, kBarkUpper.g, kBarkUpper.b);
+    shapes::cylinder(kTwigRadiusFrac * b.radius, twigLen, 6, false);
+    glTranslatef(0.0f, twigLen, 0.0f);
+    leafCluster(kLeafClusterR * kTwigClusterFrac, kLeafClusterSquash, greenB);
+    glPopMatrix();
+
+    glPopMatrix();
+}
+
+// Tree: origin on the ground. Root flare, straight trunk and a tapering upper
+// trunk, five branches (data in kTreeBranches) with twigs and leaf clusters, and a
+// core and top cluster that fill the crown.
+void drawTree() {
+    glColor3f(kBarkLower.r, kBarkLower.g, kBarkLower.b);
+    shapes::cone(kTreeFlareR, kTreeFlareH, kTreeTrunkSlices, false);        // root flare
+    shapes::cylinder(kTreeTrunkR, kTreeTrunkH, kTreeTrunkSlices, false);
+
+    glPushMatrix();
+    glTranslatef(0.0f, kTreeTrunkH, 0.0f);
+    glColor3f(kBarkUpper.r, kBarkUpper.g, kBarkUpper.b);
+    shapes::cone(kTreeTrunkR, kTreeUpperTrunkH, kTreeTrunkSlices, false);   // tapers to a tip
+    glPopMatrix();
+
+    for (int i = 0; i < kTreeBranchCount; ++i) {
+        drawBranch(kTreeBranches[i], i);
+    }
+
+    // Crown filler: a core and a top cluster, taller than wide.
+    glPushMatrix();
+    glTranslatef(0.0f, kCrownCoreY, 0.0f);
+    leafCluster(kCrownCoreR, kCrownStretch, kLeafGreens[2]);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslatef(0.0f, kCrownTopY, 0.0f);
+    leafCluster(kCrownTopR, kCrownStretch, kLeafGreens[1]);
     glPopMatrix();
 }
 
@@ -39,14 +101,30 @@ void drawBench() {
 
 // Low light kerb along the edge of a walkway, a thin box on top of the path.
 void kerbAlongZ(float x, float z0, float z1) {
-    if (z1 <= z0) return;
+    if (z1 - z0 < kKerbMinLen) return;
     glColor3f(0.88f, 0.87f, 0.84f);
     boxAt(x, kPathY + 0.5f * kKerbH, 0.5f * (z0 + z1), kKerbW, kKerbH, z1 - z0);
 }
 void kerbAlongX(float z, float x0, float x1) {
-    if (x1 <= x0) return;
+    if (x1 - x0 < kKerbMinLen) return;
     glColor3f(0.88f, 0.87f, 0.84f);
     boxAt(0.5f * (x0 + x1), kPathY + 0.5f * kKerbH, z, x1 - x0, kKerbH, kKerbW);
+}
+
+// A stretch of z that must stay free of kerb (a junction or a plaza).
+struct Gap {
+    float z0, z1;
+};
+
+// Kerb along z from z0 to z1 at x, leaving out every gap.
+void kerbWithGaps(float x, float z0, float z1, std::vector<Gap> gaps) {
+    std::sort(gaps.begin(), gaps.end(), [](const Gap& a, const Gap& b) { return a.z0 < b.z0; });
+    float start = z0;
+    for (const Gap& g : gaps) {
+        kerbAlongZ(x, start, std::min(g.z0, z1));
+        start = std::max(start, g.z1);
+    }
+    kerbAlongZ(x, start, z1);
 }
 
 }  // namespace
@@ -66,57 +144,41 @@ void drawGround(const Layout& layout) {
         flatAt(x0 + 0.5f * w, kStripeY, 0.0f, w, 2.0f * halfD);
     }
 
-    // Walkways: main axis from the gate to the back plaza, and a cross
-    // walkway joining the two side buildings.
+    // Main walkway from the gate to the physics department, and the two side paths.
     glColor3f(0.72f, 0.70f, 0.66f);
-    const float walkEndZ = kWalkEndFz * halfD;
-    flatAt(0.0f, kPathY, 0.5f * (walkEndZ + halfD),
-           kWalkWidth, halfD - walkEndZ);
-    flatAt(0.5f * (layout.planX + layout.cafeX), kPathY, kCrossWalkFz * halfD,
-           layout.cafeX - layout.planX, kCrossWalkWidth);
+    flatAt(0.0f, kPathY, 0.5f * (layout.wingFrontZ + halfD), kWalkWidth, halfD - layout.wingFrontZ);
+    const std::vector<PathSpec> paths = makePaths(layout);
+    for (const PathSpec& p : paths) {
+        flatAt(0.5f * (p.x0 + p.x1), kPathY, p.z, p.x1 - p.x0, kBranchWalkWidth);
+    }
 
-    // Plazas: gate, back of the main axis, atom sculpture, and a
-    // forecourt in front of each building.
+    // Plazas: gate, museum, one before each small door, and the twin gardens.
     glColor3f(0.80f, 0.78f, 0.73f);
-    flatAt(0.0f, kPlazaY, halfD - 0.5f * kGatePlazaDepth,
-           kGatePlazaWidth, kGatePlazaDepth);
-    flatAt(0.0f, kPlazaY, kBackPlazaFz * halfD, kBackPlazaW, kBackPlazaD);
-    flatAt(layout.atomX, kPlazaY, layout.atomZ, kAtomPlazaSize, kAtomPlazaSize);
-    flatAt(layout.planX, kPlazaY, kRowZ + kForecourtZ, kPlanForecourtWidth, kForecourtDepth);
-    flatAt(layout.cafeX, kPlazaY, kRowZ + kForecourtZ, kCafeTerraceWidth, kForecourtDepth);
-    // Museum forecourt, in front of its steps.
-    flatAt(layout.museumX, kPlazaY, layout.museumZ + kMuseumHalfD + kMuseumForecourtOff,
+    const float forecourtEnd = layout.wingFrontZ + kMuseumForecourtD;
+    flatAt(0.0f, kPlazaY, halfD - 0.5f * kGatePlazaDepth, kGatePlazaWidth, kGatePlazaDepth);
+    flatAt(0.0f, kPlazaY, layout.wingFrontZ + 0.5f * kMuseumForecourtD,
            kMuseumForecourtW, kMuseumForecourtD);
+    const float doorZ0 = layout.cafeZ + kCafeHalfD;
+    const float doorZ1 = layout.pathZ - 0.5f * kBranchWalkWidth;
+    for (float x : {layout.planX, layout.cafeX}) {
+        flatAt(x, kPlazaY, 0.5f * (doorZ0 + doorZ1), kDoorPlazaW, doorZ1 - doorZ0);
+    }
+    flatAt(layout.atomX, kPlazaY, layout.atomZ, kGardenPlazaSize, kGardenPlazaSize);
+    flatAt(layout.treeX, kPlazaY, layout.treeZ, kGardenPlazaSize, kGardenPlazaSize);
 
-    // Kerbs along both walkways. They stop short of plazas and crossings, so they
-    // never stand on a plaza that the path runs beside.
-    const float crossZ = kCrossWalkFz * halfD;
-    const float crossHalf = 0.5f * kCrossWalkWidth;
-    const float sideX = 0.5f * kWalkWidth;
+    // Kerbs: the same on both sides of the walkway, open at the side paths.
     const float gap = kKerbGapZ;
-    const float backPlazaEnd = kBackPlazaFz * halfD + 0.5f * kBackPlazaD;
-    const float gateStart = halfD - kGatePlazaDepth;
-    const float atomLo = layout.atomZ - 0.5f * kAtomPlazaSize - gap;   // atom plaza touches the left kerb
-    const float atomHi = layout.atomZ + 0.5f * kAtomPlazaSize + gap;
-
+    const std::vector<Gap> gaps = {{layout.pathZ - 0.5f * kBranchWalkWidth - gap,
+                                    layout.pathZ + 0.5f * kBranchWalkWidth + gap}};
     for (int side = -1; side <= 1; side += 2) {
-        // Main walkway: from the back plaza to the crossing, then on to the gate.
-        kerbAlongZ(side * sideX, backPlazaEnd + gap, crossZ - crossHalf - gap);
-        if (side < 0) {
-            kerbAlongZ(-sideX, crossZ + crossHalf + gap, atomLo);
-            kerbAlongZ(-sideX, atomHi, gateStart - gap);
-        } else {
-            kerbAlongZ(sideX, crossZ + crossHalf + gap, gateStart - gap);
+        kerbWithGaps(side * 0.5f * kWalkWidth, forecourtEnd + gap,
+                     halfD - kGatePlazaDepth - gap, gaps);
+    }
+    for (const PathSpec& p : paths) {
+        for (int side = -1; side <= 1; side += 2) {
+            kerbAlongX(p.z + side * 0.5f * kBranchWalkWidth, p.x0 + gap, p.x1 - gap);
         }
     }
-    // Cross walkway: the side facing +z is free; the side facing -z runs between
-    // the two forecourts.
-    const float crossLeft  = layout.planX;
-    const float crossRight = layout.cafeX;
-    kerbAlongX(crossZ + crossHalf, crossLeft, -sideX - gap);
-    kerbAlongX(crossZ + crossHalf, sideX + gap, crossRight);
-    kerbAlongX(crossZ - crossHalf, crossLeft + 0.5f * kPlanForecourtWidth + gap, -sideX - gap);
-    kerbAlongX(crossZ - crossHalf, sideX + gap, crossRight - 0.5f * kCafeTerraceWidth - gap);
 }
 
 // One tree geometry, many placements (data from makeTrees). Each tree stands in a
@@ -146,9 +208,9 @@ void drawBenches(const std::vector<BenchSpec>& benches) {
 }
 
 void addTreeColliders(Context& ctx, const std::vector<TreeSpec>& trees) {
-    const float c = kTreeColliderHalf;
     for (const TreeSpec& t : trees) {
-        ctx.addCollider({t.x - c, 0.0f, t.z - c}, {t.x + c, kTreeColliderH, t.z + c});
+        const float c = kTreeColliderHalf * t.scale;           // the trunk grows with the tree
+        ctx.addCollider({t.x - c, 0.0f, t.z - c}, {t.x + c, kTreeColliderH * t.scale, t.z + c});
     }
 }
 

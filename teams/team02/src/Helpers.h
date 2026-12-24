@@ -18,6 +18,12 @@ void flatAt(float x, float y, float z, float w, float d);
 void rotateAboutPoint(float angleDeg, float ax, float ay, float az,
                       float px, float py, float pz);
 
+// A collider given in a landmark's local frame. The landmark stands at (ox, oz) on
+// the plot, is turned by yawDeg about y (a multiple of 90) and enlarged by the
+// uniform factor s, so its colliders must be too. The result is axis-aligned.
+void addScaledCollider(Context& ctx, float ox, float oz, float s, float yawDeg,
+                       const glm::vec3& lo, const glm::vec3& hi);
+
 // Warm unlit LED strip.
 void drawLedStrip(float x, float y, float z, float length);
 

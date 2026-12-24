@@ -366,13 +366,24 @@ void drawUpperGlass() {
     const float x = kMuseumWallX;
     const float z = kMuseumWallZ;
     const float y0 = kMuseumFloor2;
-    const float corners[5][2] = {{-x, -z}, {x, -z}, {x, z}, {-x, z}, {-x, -z}};
+    // Left, back and right walls as one strip.
+    const float corners[4][2] = {{-x, z}, {-x, -z}, {x, -z}, {x, z}};
     glNormal3f(0.0f, 1.0f, 0.0f);
     glBegin(GL_QUAD_STRIP);
     for (const auto& c : corners) {
         glVertex3f(c[0], y0, c[1]);
         glVertex3f(c[0], kEaveY, c[1]);
     }
+    glEnd();
+
+    // Front wall: glass either side of the roof door and above it; the doorway itself is open.
+    const float doorL = kRoofDoorX - 0.5f * kRoofDoorW;
+    const float doorR = kRoofDoorX + 0.5f * kRoofDoorW;
+    const float doorTop = y0 + kRoofDoorH;
+    glBegin(GL_QUADS);
+    glVertex3f(doorR, y0, z);  glVertex3f(x, y0, z);       glVertex3f(x, kEaveY, z);       glVertex3f(doorR, kEaveY, z);
+    glVertex3f(-x, y0, z);     glVertex3f(doorL, y0, z);   glVertex3f(doorL, kEaveY, z);   glVertex3f(-x, kEaveY, z);
+    glVertex3f(doorL, doorTop, z); glVertex3f(doorR, doorTop, z); glVertex3f(doorR, kEaveY, z); glVertex3f(doorL, kEaveY, z);
     glEnd();
 
     glPushMatrix();

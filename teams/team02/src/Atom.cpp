@@ -27,6 +27,7 @@ void drawOrbitRing(int i) {
 void drawAtomLandmark(const Layout& layout) {
     glPushMatrix();
     glTranslatef(layout.atomX, 0.0f, layout.atomZ);
+    glScalef(kAtomScale, kAtomScale, kAtomScale);     // one uniform scale for the whole sculpture
 
     // Pedestal.
     glColor3f(0.32f, 0.35f, 0.39f);
@@ -51,9 +52,9 @@ void drawAtomLandmark(const Layout& layout) {
 }
 
 void addAtomCollider(Context& ctx, const Layout& layout) {
-    const float h = kAtomColliderHalf;
+    const float h = kAtomColliderHalf * kAtomScale;
     ctx.addCollider({layout.atomX - h, 0.0f, layout.atomZ - h},
-                    {layout.atomX + h, 8.0f, layout.atomZ + h});
+                    {layout.atomX + h, 8.0f * kAtomScale, layout.atomZ + h});
 }
 
 // ---- Electrons ----
@@ -72,7 +73,8 @@ void Electrons::update(float dt) {
 void Electrons::draw(float atomX, float atomZ) const {
     for (int i = 0; i < kElectronCount; ++i) {
         glPushMatrix();
-        glTranslatef(atomX, kNucleusY, atomZ);              // to the nucleus
+        glTranslatef(atomX, kNucleusY * kAtomScale, atomZ);  // to the nucleus
+        glScalef(kAtomScale, kAtomScale, kAtomScale);       // same scale as the sculpture
         applyOrbitFrame(i);                                 // same frame as ring i
         glRotatef(angleDeg_[i], 0.0f, 1.0f, 0.0f);          // go round the nucleus
         glTranslatef(kOrbitRadius, 0.0f, 0.0f);             // out to the ring

@@ -8,6 +8,7 @@ namespace team02 {
 void Quadcopter::init(const Layout& l) {
     padX_ = kPadFx * l.halfW;
     padZ_ = kPadFz * l.halfD;
+    groundY_ = l.roofY;                  // the pad and console stand on the wing roof
     minX_ = kFlightMinFx * l.halfW;
     maxX_ = kFlightMaxFx * l.halfW;
     minZ_ = kFlightMinFz * l.halfD;
@@ -64,7 +65,7 @@ void Quadcopter::update(float dt) {
 // Parts that never move; these go into the scenery display list.
 void Quadcopter::drawStatic() const {
     glPushMatrix();
-    glTranslatef(padX_, 0.0f, padZ_);
+    glTranslatef(padX_, groundY_, padZ_);
     glColor3f(0.25f, 0.27f, 0.31f);
     shapes::cylinder(kPadRadius, kPadHeight, 28, false);
     glTranslatef(0.0f, kPadHeight, 0.0f);
@@ -76,7 +77,7 @@ void Quadcopter::drawStatic() const {
     glPopMatrix();
 
     glPushMatrix();                                  // console stand
-    glTranslatef(padX_, 0.0f, padZ_ + kConsoleDz);
+    glTranslatef(padX_, groundY_, padZ_ + kConsoleDz);
     glColor3f(0.30f, 0.33f, 0.38f);
     boxAt(0.0f, 0.04f, 0.0f, 2.0f * kConsoleHalfW, 0.08f, 2.0f * kConsoleHalfD);
     boxAt(0.0f, kConsoleH * 0.5f, 0.0f, 0.40f, kConsoleH, 0.28f);
@@ -95,7 +96,7 @@ void Quadcopter::draw() const {
     drawConsoleControls();
 
     glPushMatrix();   // level 1: body
-    glTranslatef(x_.value(), kPadHeight + kDroneGearH + height_.value(), z_.value());
+    glTranslatef(x_.value(), groundY_ + kPadHeight + kDroneGearH + height_.value(), z_.value());
     glRotatef(pitchDeg_, 1.0f, 0.0f, 0.0f);
     glRotatef(rollDeg_, 0.0f, 0.0f, 1.0f);
     drawBody();
@@ -178,7 +179,7 @@ void Quadcopter::drawBody() const {
 // Joysticks pivot about their base: left = climb, right = steering.
 void Quadcopter::drawConsoleControls() const {
     glPushMatrix();
-    glTranslatef(padX_, 0.0f, padZ_ + kConsoleDz);
+    glTranslatef(padX_, groundY_, padZ_ + kConsoleDz);
     applyPanelFrame();
     const float perTilt = kStickMaxDeg / kDroneMaxTiltDeg;
     drawStick(-kStickX, -liftStick_ * kStickMaxDeg, 0.0f);
@@ -206,8 +207,9 @@ void Quadcopter::drawStick(float x, float pitchDeg, float rollDeg) {
 void addConsoleCollider(Context& ctx, const Quadcopter& drone) {
     const float x = drone.padX();
     const float z = drone.padZ() + kConsoleDz;
-    ctx.addCollider({x - kConsoleHalfW, 0.0f, z - kConsoleHalfD},
-                    {x + kConsoleHalfW, kConsoleH + 0.3f, z + kConsoleHalfD});
+    const float y = drone.groundY();
+    ctx.addCollider({x - kConsoleHalfW, y, z - kConsoleHalfD},
+                    {x + kConsoleHalfW, y + kConsoleH + 0.3f, z + kConsoleHalfD});
 }
 
 }  // namespace team02

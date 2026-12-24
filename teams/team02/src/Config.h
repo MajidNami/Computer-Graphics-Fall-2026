@@ -18,15 +18,28 @@ using namespace citylab;
 inline constexpr float kPi       = 3.14159265f;
 inline constexpr float kDegToRad = kPi / 180.0f;
 
+struct Rgb {
+    float r, g, b;
+};
+
+// ---- Landmark scale ---------------------------------------------------------
+// The museum and the atom sculpture are modelled in their own local frame
+// (metres) and enlarged by one uniform factor at their root transform, so every
+// part follows. Colliders, doors and the plot-level layout read the same factors.
+// The planetarium and the cafe keep their original size.
+inline constexpr float kMuseumScale      = 1.50f;
+inline constexpr float kAtomScale        = 1.30f;
+
+// The planetarium and the cafe turn their entrance (modelled towards +z) to the gate.
+inline constexpr float kFaceGateDeg      = 0.0f;
+
 // ---- Plot layout (fractions of the half-size) -----------------------------
-inline constexpr float kPlanetariumFx = -0.600f;  // planetarium centre, x
-inline constexpr float kCafeFx        =  0.600f;  // cafe centre, x
-inline constexpr float kRowZ          =  0.0f;    // both buildings sit on the centre line
-inline constexpr float kAtomFx        = -0.200f;  // atom sculpture, x
-inline constexpr float kAtomFz        =  0.620f;  // atom sculpture, z
-inline constexpr float kWalkEndFz     = -0.380f;  // back end of the main walkway (museum steps)
-inline constexpr float kCrossWalkFz   =  0.300f;  // z of the cross walkway
-inline constexpr float kBackPlazaFz   = -0.210f;  // plaza at the back end of the walkway
+inline constexpr float kPlanetariumFx =  -0.550f;  // planetarium centre, x (right side, between museum and cafe)
+inline constexpr float kPlanetariumFz = 0.120f;  // planetarium centre, z
+inline constexpr float kCafeFx        =  0.550f;  // cafe centre, x
+inline constexpr float kCafeFz        =  0.120f;  // cafe centre, z (towards the gate)
+inline constexpr float kAtomFx        = -0.550f;  // atom sculpture, x
+inline constexpr float kAtomFz        =  0.720f;  // atom sculpture, z
 
 // ---- Ground layers (different heights avoid z-fighting) -------------------
 inline constexpr float kGrassY  = 0.01f;
@@ -35,13 +48,10 @@ inline constexpr float kPathY   = 0.03f;
 inline constexpr float kPlazaY  = 0.04f;
 inline constexpr float kPitY    = 0.03f;   // mulch round a tree (never overlaps a path)
 
-inline constexpr float kWalkWidth      = 5.0f;
-inline constexpr float kCrossWalkWidth = 4.0f;
-inline constexpr float kGatePlazaWidth = 12.0f;
+inline constexpr float kWalkWidth      = 7.0f;
+inline constexpr float kBranchWalkWidth = 5.0f;   // side paths to the wing, planetarium and cafe
+inline constexpr float kGatePlazaWidth = 16.0f;
 inline constexpr float kGatePlazaDepth = 8.0f;
-inline constexpr float kForecourtZ     = 11.0f;  // forecourt centre in front of a building
-inline constexpr float kForecourtDepth = 8.0f;
-inline constexpr float kAtomPlazaSize  = 14.0f;
 
 // ---- Planetarium ----------------------------------------------------------
 // Everything below is derived from the wall radius, so the building can be
@@ -61,9 +71,9 @@ inline constexpr float kFoundationRadius = kWallRadius + 2.6f;
 // Dome: a hemisphere on top of the wall ring (outer shell + inner screen).
 inline constexpr float kDomeRadius      = kWallRadius + 0.35f;
 inline constexpr float kInnerDomeRadius = kWallRadius;  // covers the inner wall corners
-inline constexpr int   kDomeRings       = 8;
-inline constexpr int   kDomeSegments    = 24;
-inline constexpr int   kGlassEvery      = 6;     // every 6th meridian is a glass band
+inline constexpr int   kDomeRings       = 7;
+inline constexpr int   kDomeSegments    = 20;
+inline constexpr int   kGlassEvery      = 5;     // every 6th meridian is a glass band
 
 // Stars on the inner dome (golden-angle spiral).
 inline constexpr int   kStarCount       = 220;
@@ -84,7 +94,7 @@ struct SeatRow {
     float radius;
     int   count;
 };
-inline constexpr SeatRow kSeatRows[] = {{4.4f, 13}, {6.2f, 19}, {8.0f, 25}};
+inline constexpr SeatRow kSeatRows[] = {{4.4f, 11}, {6.2f, 17}, {8.0f, 21}};
 inline constexpr float kSeatArcStartDeg = 40.0f;
 inline constexpr float kSeatArcEndDeg   = 320.0f;
 
@@ -119,25 +129,20 @@ inline constexpr float kCafeCounterWidth = 7.0f;
 inline constexpr float kCafeCounterTopWidth = 7.4f;
 inline constexpr float kCafeCounterTopDepth = 1.45f;
 
-// Cafe tables (offset from the cafe centre): two inside on the floor slab,
-// four outside on the terrace.
+// Cafe tables (offset from the cafe centre): inside on the floor slab
+// (the four outdoor ones stand round the big tree, see kGardenTables).
 struct TableSpec {
     float dx;
     float y;    // height of the floor the table stands on
     float dz;
 };
-inline constexpr float kCafeTerraceTableZ = kCafeHalfD + 4.0f;
 inline constexpr float kCafeIndoorTableX  = 4.2f;
 inline constexpr float kCafeIndoorTableZ  = 1.8f;
 inline constexpr TableSpec kCafeTables[] = {
     {-kCafeIndoorTableX, kCafeSlab, kCafeIndoorTableZ},
     { kCafeIndoorTableX, kCafeSlab, kCafeIndoorTableZ},
-    {-7.0f, 0.0f, kCafeTerraceTableZ}, {-4.0f, 0.0f, kCafeTerraceTableZ},
-    { 4.0f, 0.0f, kCafeTerraceTableZ}, { 7.0f, 0.0f, kCafeTerraceTableZ},
 };
 inline constexpr float kCafeChairOffsetZ   = 1.45f;
-inline constexpr float kCafeTerraceWidth   = 24.0f;
-inline constexpr float kPlanForecourtWidth = 12.0f;
 
 // Warm LED strip above the counter.
 inline constexpr float kCafeLedZ = kCafeCounterZ + 1.0f;
@@ -145,18 +150,16 @@ inline constexpr float kCafeLedZ = kCafeCounterZ + 1.0f;
 // ---- Counter items (cafe frame) --------------------------------------------
 inline constexpr float kCounterTopY     = 1.58f;   // top surface of the counter
 inline constexpr float kCoffeeMachineX  = -2.4f;
-inline constexpr float kCradleX         =  0.0f;
 inline constexpr float kLavaLampX       =  2.4f;
 
-// Newton's cradle.
-inline constexpr int   kCradleBalls     = 5;
-inline constexpr float kCradleBallR     = 0.08f;
-inline constexpr float kCradleStringLen = 0.45f;
-inline constexpr float kCradleBarY      = 0.66f;   // pivot height above the counter
-inline constexpr float kCradleHalfW     = 0.70f;
-inline constexpr float kCradleHalfD     = 0.20f;
-inline constexpr float kCradleSwingDeg  = 35.0f;
-inline constexpr float kCradleSwingSec  = 1.0f;    // from one raised end to the other
+// Coffee cups on the counter: offset from the counter centre and handle direction.
+struct CupSpec {
+    float x, z, yawDeg;
+};
+inline constexpr CupSpec kCups[] = {
+    {-1.25f,  0.22f,  20.0f}, {-0.70f, -0.15f, 140.0f}, {-0.15f, 0.25f, -35.0f},
+    { 0.45f, -0.10f,  75.0f}, { 1.00f,  0.24f, 200.0f}, { 1.45f, -0.18f, 110.0f},
+};
 
 // Lava lamp.
 inline constexpr int   kLavaBubbles     = 6;
@@ -184,9 +187,10 @@ inline constexpr float kBenchHalfW   = 0.9f;    // half length of the seat
 inline constexpr float kBenchHalfD   = 0.3f;    // half depth, used for the collider
 inline constexpr float kBenchSeatH   = 0.45f;
 inline constexpr float kBenchHeight  = 0.95f;   // collider height
-inline constexpr float kWalkBenchX   = kWalkWidth * 0.5f + 0.6f;   // beside the main walkway
-inline constexpr float kCrossBenchDz = kCrossWalkWidth * 0.5f + 0.9f;  // beside the cross walkway
-inline constexpr float kAtomBenchOffset = 6.2f; // from the atom centre, inside its plaza
+
+// Benches round the atom: distance from its centre and half the gap within a pair.
+inline constexpr float kBenchRing = 9.0f;
+inline constexpr float kBenchPair = 3.0f;
 
 // ---- Atom sculpture -------------------------------------------------------
 inline constexpr float kOrbitRadius = 4.5f;
@@ -202,8 +206,8 @@ inline constexpr float kElectronStartDeg[kElectronCount] = {0.0f, 120.0f, 240.0f
 inline constexpr float kElectronSpeedDeg[kElectronCount] = {45.0f, 60.0f, 75.0f};  // degrees per second
 
 // ---- Phase 2: quadcopter and its controller (plot-local metres) -------------
-inline constexpr float kPadFx = -0.475f;           // landing pad, fractions of the half-size
-inline constexpr float kPadFz =  0.590f;
+inline constexpr float kPadFx = -0.250f;           // landing pad, fractions of the half-size
+inline constexpr float kPadFz = -0.325f;
 inline constexpr float kPadRadius   = 1.8f;
 inline constexpr float kPadHeight   = 0.08f;
 
@@ -226,7 +230,7 @@ inline constexpr float kDronePropLen  = 0.72f;
 inline constexpr float kDronePropW    = 0.08f;
 inline constexpr float kDroneGearH    = 0.28f;     // landing legs: body underside above the pad
 
-inline constexpr float kDroneHoverH     = 13.0f;   // climb (m); clears the atom and the trees
+inline constexpr float kDroneHoverH     = 11.0f;   // climb above the roof (m); clears the museum eave and the atom
 inline constexpr float kDroneClimbSec   = 3.5f;    // take-off or landing (s)
 inline constexpr float kDroneMoveSec    = 1.6f;    // one horizontal step (s)
 inline constexpr float kDroneStep       = 4.0f;    // metres per key press
@@ -237,9 +241,10 @@ inline constexpr float kDroneTiltPerMps = 4.0f;    // body tilt, degrees per (m/
 inline constexpr float kDroneMaxTiltDeg = 20.0f;
 inline constexpr float kResponsePerSec  = 8.0f;    // how quickly tilt and sticks follow (1/s)
 
-// Flight area, fractions of the half-size: the front-left quarter of the plot.
-inline constexpr float kFlightMinFx = -0.85f, kFlightMaxFx = -0.05f;
-inline constexpr float kFlightMinFz =  0.34f, kFlightMaxFz =  0.84f;
+// Flight area, fractions of the half-size: over the wing roof and the lawn in front of it
+// (the back edge stays clear of the museum's glass vault).
+inline constexpr float kFlightMinFx = -0.70f, kFlightMaxFx =  0.70f;
+inline constexpr float kFlightMinFz = -0.33f, kFlightMaxFz =  0.80f;
 
 // Keys (w a s d q e belong to the camera).
 inline constexpr int kKeyTakeOff = 't';
@@ -253,7 +258,7 @@ inline constexpr int kKeyRight   = 'l';
 // middle of it. Upper floor: botanical museum under a half-cylinder glass roof.
 // Ground floor: info table (left), suspended solar system
 // (centre), three fossils, spiral stair (right), glass cases on every wall.
-inline constexpr float kMuseumFz      = -0.600f;  // centre z, fraction of the half-depth
+inline constexpr float kMuseumFz      = -0.680f;  // centre z, fraction of the half-depth
 inline constexpr float kMuseumHalfL   = 18.0f;    // half length (x)
 inline constexpr float kMuseumHalfD   = 10.0f;    // half depth (z)
 inline constexpr float kMuseumWallT   = 0.5f;
@@ -301,29 +306,25 @@ inline constexpr float kStairHoleHalf  = 2.15f;   // opening in the upper floor
 // Suspended solar system.
 inline constexpr float kSolarY          = 4.4f;   // height of the orbital plane
 inline constexpr float kSunRadius       = 0.9f;
-inline constexpr int   kOrbitLineSegments = 64;
+inline constexpr int   kOrbitLineSegments = 40;
 
 // Display cases (glass above a cabinet).
 inline constexpr float kCaseW      = 2.2f;
 inline constexpr float kCaseD      = 1.0f;
 inline constexpr float kCaseBaseH  = 0.9f;
 inline constexpr float kCaseGlassH = 1.7f;
-inline constexpr int   kBackCases  = 12;          // along the back wall
-inline constexpr int   kSideCases  = 5;           // along each side wall
+inline constexpr int   kBackCases  = 8;           // along the back wall
+inline constexpr int   kSideCases  = 3;           // along each side wall
 inline constexpr int   kFrontCases = 4;           // each side of the door
 
 // Fossil hall.
-inline constexpr int   kRexVertebrae      = 24;
+inline constexpr int   kRexVertebrae      = 20;
 inline constexpr int   kRexRibPairs       = 7;
 inline constexpr int   kAmmoniteSegments  = 54;
 inline constexpr float kAmmoniteStepDeg   = 20.0f;
 inline constexpr float kAmmoniteR0        = 0.18f;   // radius of the spiral's first segment
 inline constexpr float kAmmoniteCentreY   = 2.4f;
 inline constexpr int   kTrilobiteSegments = 11;
-
-struct Rgb {
-    float r, g, b;
-};
 
 // One fish: lane in the tank, loop period, starting phase and colour.
 struct FishSpec {
@@ -399,10 +400,92 @@ inline constexpr float kAmmonitePlinthHalfZ  = 0.6f;
 inline constexpr float kTrilobitePlinthHalfX = 1.3f;
 inline constexpr float kTrilobitePlinthHalfZ = 2.2f;
 
+// ---- Physics wing (museum frame) ----------------------------------------------
+// The physics department: one storey across the whole front of the museum, so
+// the visitor enters it first and walks on into the geology hall behind it.
+// Its flat roof is level with the upper floor and is reached through the glass wall.
+inline constexpr float kWingW        = 34.0f;                         // x (m, museum frame)
+inline constexpr float kWingL        = 8.0f;                         // z (protrudes this far)
+inline constexpr float kWingCx       = 0.0f; // flush with the museum's left end
+inline constexpr float kWingCz       = kMuseumHalfD + kWingL * 0.5f;
+inline constexpr float kWingOverhang = 0.4f;                          // foundation / roof edge past the walls
+inline constexpr float kWingDoorW    = kMuseumDoorW;
+inline constexpr float kWingDoorH    = kMuseumDoorH;
+inline constexpr float kParapetH     = 1.1f;                          // roof edge wall (the visitor cannot step off)
+inline constexpr float kParapetT     = 0.25f;
+inline constexpr int   kWingLights   = 3;                             // LED strips under the roof
+
+// Door in the front glass wall of the upper floor, onto the wing roof. It sits
+// in the bay between two posts of the glass wall.
+inline constexpr float kRoofDoorX       = -12.425f;
+inline constexpr float kRoofDoorW       = 2.4f;
+inline constexpr float kRoofDoorH       = 2.7f;
+inline constexpr float kRoofDoorOpenDeg = 80.0f;
+
+// ---- Physics department exhibits (wing frame: centre of the wing, m) -------
+// Visitor's left is -x. The strip |x| < 3 stays free: it is the way to geology.
+inline constexpr float kExhibitZ = -0.5f;
+
+// Tesla coil inside a glass sphere (far left).
+inline constexpr float kTeslaX          = -13.8f;
+inline constexpr float kTeslaSphereR    = 1.9f;
+inline constexpr float kTeslaSphereY    = 2.15f;   // sphere centre above the floor
+inline constexpr float kTeslaPlinthH    = 0.40f;
+inline constexpr float kTeslaCoilR      = 0.28f;
+inline constexpr float kTeslaCoilTop    = 2.40f;
+inline constexpr float kTeslaTorusY     = 2.55f;
+inline constexpr float kTeslaTorusR     = 0.55f;
+inline constexpr float kTeslaTubeR      = 0.17f;
+inline constexpr int   kTeslaTurns      = 10;      // visible copper windings
+inline constexpr int   kBoltCount       = 6;
+inline constexpr int   kBoltSegments    = 9;
+inline constexpr float kBoltSweepDegPerSec = 25.0f;  // the arc ends drift round the glass
+inline constexpr float kBoltFlicker     = 17.0f;     // rad/s of the zig-zag
+inline constexpr float kBoltJitter      = 0.13f;     // m
+
+// Three ball tracks: same start and end height, different curves.
+inline constexpr float kTrackStartX     = -10.1f;
+inline constexpr float kTrackLen        = 4.2f;    // horizontal, start to end
+inline constexpr float kTrackDrop       = 1.1f;
+inline constexpr float kTrackEndY       = 0.9f;    // above the floor
+inline constexpr float kTrackRunOut     = 0.9f;    // flat braking stretch
+inline constexpr float kTrackLaneGap    = 0.6f;    // z between two lanes
+inline constexpr float kTrackRailW      = 0.22f;
+inline constexpr float kTrackRailT      = 0.06f;
+inline constexpr float kTrackBallR      = 0.15f;
+inline constexpr int   kTrackCount      = 3;
+inline constexpr int   kTrackSamples    = 48;      // curve table used for the motion
+inline constexpr int   kTrackRailStep   = 3;       // table samples per drawn rail piece
+inline constexpr float kRollFactor      = 5.0f / 7.0f;  // solid ball rolling: a = 5/7 g sin
+inline constexpr float kTrackHoldSec    = 1.2f;    // balls wait behind the gate
+inline constexpr float kTrackRestSec    = 1.5f;    // rest after the slowest ball stops
+inline constexpr float kTrackReturnSec  = 3.5f;    // motor takes the balls back up
+inline constexpr float kTrackGateSec    = 0.35f;   // gate opening / closing
+inline constexpr float kTrackGateDeg    = 70.0f;
+inline constexpr Rgb kTrackColors[kTrackCount] = {   // back to front: line, Bezier, cycloid
+    {0.20f, 0.45f, 0.85f}, {0.25f, 0.65f, 0.35f}, {0.85f, 0.22f, 0.20f},
+};
+
+// Large Newton's cradle.
+inline constexpr float kBigCradleX      = 7.2f;
+inline constexpr int   kCradleBalls     = 5;
+inline constexpr float kCradleBallR     = 0.30f;
+inline constexpr float kCradleStringLen = 2.0f;
+inline constexpr float kCradleBarY      = 3.0f;    // pivot height above the floor
+inline constexpr float kCradleHalfW     = 2.8f;    // clears a ball at full swing
+inline constexpr float kCradleHalfD     = 0.7f;
+inline constexpr float kCradlePlinthH   = 0.3f;
+inline constexpr float kCradleSwingDeg  = 35.0f;
+
+// Floor space kept free for the light / prism experiment of the next phase.
+inline constexpr float kPrismBayX = 13.6f;
+inline constexpr float kPrismBayW = 4.8f;
+inline constexpr float kPrismBayD = 5.0f;
+
 // ---- Botanical museum (upper floor, museum frame, y = 0 on its floor) -----
 inline constexpr float kVaultR        = kMuseumWallZ;   // half-cylinder glass roof (axis = x)
-inline constexpr int   kVaultSegments = 12;
-inline constexpr int   kVaultRibs     = 7;
+inline constexpr int   kVaultSegments = 10;
+inline constexpr int   kVaultRibs     = 5;
 inline constexpr float kFountainR     = 2.2f;
 inline constexpr float kBedH          = 0.35f;          // planter height
 inline constexpr float kRailH         = 1.05f;
@@ -436,7 +519,8 @@ struct BedSpec {
 inline constexpr BedSpec kBeds[] = {
     {-9.2f, -7.9f, 15.4f, 2.6f, Plant::Cactus},      {-5.8f, -3.0f, 4.0f, 2.0f, Plant::Cactus},
     { 9.2f, -7.9f, 15.4f, 2.6f, Plant::Tropical},    { 5.8f, -3.0f, 4.0f, 2.0f, Plant::Tropical},
-    {-9.2f,  7.9f, 15.4f, 2.6f, Plant::Flower},      {-5.8f,  3.0f, 4.0f, 2.0f, Plant::Flower},
+    {-15.75f, 7.9f, 2.3f, 2.6f, Plant::Flower},      {-5.8f,  3.0f, 4.0f, 2.0f, Plant::Flower},
+    { -5.85f, 7.9f, 8.7f, 2.6f, Plant::Flower},      // the aisle between them leads to the roof door
     { 9.2f,  7.9f, 15.4f, 2.6f, Plant::Carnivorous}, { 5.8f,  3.0f, 4.0f, 2.0f, Plant::Carnivorous},
 };
 
@@ -450,10 +534,10 @@ struct FamilyStyle {
     float aisleShift;  // single-row beds: move the row towards the aisle (m)
 };
 inline constexpr FamilyStyle kFamilyStyles[] = {
-    {2.45f, 2, 0.70f, 0.0f},   // Cactus
-    {2.00f, 1, 1.50f, 0.3f},   // Tropical (wide crowns: keep them off the glass)
-    {1.35f, 1, 0.35f, 0.0f},   // Flower (fewer instances to stay within the vertex budget)
-    {2.55f, 1, 0.50f, 0.0f},   // Carnivorous
+    {4.60f, 2, 0.70f, 0.0f},   // Cactus
+    {3.80f, 1, 1.50f, 0.3f},   // Tropical (wide crowns: keep them off the glass)
+    {3.20f, 1, 0.35f, 0.0f},   // Flower (fewer instances to stay within the vertex budget)
+    {4.80f, 1, 0.50f, 0.0f},   // Carnivorous
 };
 inline constexpr float kBedEdgeZ = 0.45f;   // clear soil along the long sides
 
@@ -502,7 +586,7 @@ struct SignPose {
 // Only the long bed of each family carries a label; the island beside it
 // belongs to the same family.
 inline bool hasBedSign(const BedSpec& bed) {
-    return bed.w > 10.0f;
+    return bed.w > 6.0f;
 }
 inline SignPose bedSignPose(const BedSpec& bed) {
     const float towardsAisle = (bed.z < 0.0f) ? 1.0f : -1.0f;
@@ -621,12 +705,9 @@ struct SprinklerSpec {
     float startDeg;       // head angle at the start
 };
 inline constexpr SprinklerSpec kSprinklers[] = {
-    // Each one stands in the middle of a lawn cell between two tree columns
-    // (x = +-25 m and +-37 m) and two tree rows (z = 27 m, 36 m, 45 m).
-    { 0.775f, 0.63f,   0.0f},    // front right lawn
-    { 0.775f, 0.81f,  90.0f},
-    {-0.775f, 0.63f, 180.0f},    // front left lawn
-    {-0.775f, 0.81f, 270.0f},
+    // Two mirrored pairs on the narrow lawns outside the atom and tree plazas.
+    { 0.89f, 0.60f,   0.0f}, { 0.89f, 0.84f,  90.0f},
+    {-0.89f, 0.60f, 180.0f}, {-0.89f, 0.84f, 270.0f},
 };
 inline constexpr int   kSprinklerCount = sizeof(kSprinklers) / sizeof(kSprinklers[0]);
 inline constexpr float kSprinklerBaseH   = 0.30f;   // m, riser pipe
@@ -656,71 +737,122 @@ inline constexpr unsigned kSprinklerSeed = 7000u;
 // ===========================================================================
 
 // ---- Tree geometry (shared by drawing, colliders and seeds) -----------------
-inline constexpr float kTreeTrunkR        = 0.15f;
-inline constexpr float kTreeTrunkH        = 1.8f;
-inline constexpr float kTreeCanopyY       = 2.8f;   // canopy centre (m, before the tree's scale)
-inline constexpr float kTreeCanopyR       = 1.2f;
-inline constexpr float kTreeCanopyStretch = 1.3f;   // canopy is taller than wide
-inline constexpr float kTreeColliderHalf  = 0.3f;
-inline constexpr float kTreeColliderH     = 3.0f;
-inline constexpr float kTreePitR          = 0.85f;  // mulch disc round the trunk (m, before scale)
+// A tree is a hierarchy: trunk -> branches -> twigs -> leaf clusters. Every
+// branch is defined in the frame of the trunk, every twig in the frame of its
+// branch, so the whole crown follows one tree transform. Only the leaf
+// clusters (the last level) are scaled non-uniformly.
+inline constexpr float kTreeTrunkR        = 0.18f;
+inline constexpr float kTreeTrunkH        = 1.7f;    // straight lower trunk
+inline constexpr float kTreeUpperTrunkH   = 3.0f;    // tapering upper trunk (a cone)
+inline constexpr float kTreeFlareR        = 0.34f;   // root flare radius at the ground
+inline constexpr float kTreeFlareH        = 0.55f;
+inline constexpr int   kTreeTrunkSlices   = 8;
+inline constexpr float kTreeCanopyR       = 2.0f;    // horizontal reach of the crown (m, before scale)
+inline constexpr float kTreeColliderHalf  = 0.3f;    // before scale
+inline constexpr float kTreeColliderH     = 3.0f;    // before scale
+inline constexpr float kTreePitR          = 1.0f;    // mulch disc round the trunk (m, before scale)
 
+// One main branch, in the trunk frame: starts at `height` on the trunk, is
+// turned by yawDeg about y and leans tiltDeg away from the vertical.
+struct BranchSpec {
+    float yawDeg;
+    float height;
+    float tiltDeg;
+    float length;
+    float radius;
+};
+// Yaw steps by the golden angle (137.5 deg), so no two branches line up.
+inline constexpr BranchSpec kTreeBranches[] = {
+    {  0.0f, 1.9f, 52.0f, 1.55f, 0.095f},
+    {137.5f, 2.3f, 48.0f, 1.45f, 0.090f},
+    {275.0f, 2.7f, 44.0f, 1.35f, 0.085f},
+    { 52.5f, 3.1f, 40.0f, 1.20f, 0.080f},
+    {190.0f, 3.5f, 34.0f, 1.05f, 0.075f},
+};
+inline constexpr int kTreeBranchCount = sizeof(kTreeBranches) / sizeof(kTreeBranches[0]);
+
+// One twig per branch, in the frame of its branch.
+inline constexpr float kTwigAt          = 0.55f;   // fraction of the branch length where it starts
+inline constexpr float kTwigLengthFrac  = 0.60f;   // twig length / branch length
+inline constexpr float kTwigRadiusFrac  = 0.60f;   // twig radius / branch radius
+inline constexpr float kTwigTiltDeg     = 55.0f;
+inline constexpr float kTwigYawStepDeg  = 70.0f;   // twig yaw = base + step * branch index
+inline constexpr float kTwigYawBaseDeg  = 90.0f;
+
+// Leaf clusters: flattened spheres at the end of every branch and twig, plus
+// a core and a top cluster on the trunk so the crown is not hollow.
+inline constexpr float kLeafClusterR       = 0.80f;
+inline constexpr float kLeafClusterSquash  = 0.85f;   // y factor (leaf-level, non-uniform)
+inline constexpr float kTwigClusterFrac    = 0.80f;   // twig clusters are a bit smaller
+inline constexpr float kCrownCoreY         = 3.3f;
+inline constexpr float kCrownCoreR         = 1.30f;
+inline constexpr float kCrownTopY          = 4.7f;
+inline constexpr float kCrownTopR          = 0.95f;
+inline constexpr float kCrownStretch       = 1.2f;    // taller than wide
+inline constexpr Rgb kLeafGreens[] = {
+    {0.20f, 0.45f, 0.22f}, {0.27f, 0.54f, 0.25f}, {0.15f, 0.38f, 0.21f},
+};
+inline constexpr int kLeafGreenCount = sizeof(kLeafGreens) / sizeof(kLeafGreens[0]);
+inline constexpr Rgb kBarkLower = {0.36f, 0.25f, 0.16f};
+inline constexpr Rgb kBarkUpper = {0.30f, 0.21f, 0.14f};
+
+// ---- The big tree in the cafe garden (front right, mirrors the atom) --------
+inline constexpr float kBigTreeFx = 0.550f;
+inline constexpr float kBigTreeFz = 0.720f;
+inline constexpr float kBigTreeTrunkH  = 6.0f;
+inline constexpr float kBigTreeTrunkR0 = 0.95f;   // at the ground
+inline constexpr float kBigTreeTrunkR1 = 0.55f;   // at the top
+inline constexpr int   kBigTreeSlices  = 10;
+inline constexpr int   kBigLimbs       = 6;
+inline constexpr float kBigLimbLen     = 5.4f;
+inline constexpr Rgb kBigLeafColors[] = {
+    {0.20f, 0.45f, 0.20f}, {0.30f, 0.58f, 0.24f}, {0.15f, 0.37f, 0.19f}, {0.47f, 0.66f, 0.24f},
+};
+
+// Outdoor cafe tables: offsets from the trunk, one in each corner of the plaza.
+struct GardenTable { float dx, dz; };
+inline constexpr float kGardenTableOff = 7.5f;
+inline constexpr GardenTable kGardenTables[] = {
+    {-kGardenTableOff, -kGardenTableOff}, {kGardenTableOff, -kGardenTableOff},
+    {-kGardenTableOff,  kGardenTableOff}, {kGardenTableOff,  kGardenTableOff},
+};
+
+// ---- Small trees (kept for later; none are placed at the moment) -------------
 // ---- Neat tree layout --------------------------------------------------------
-// Trees stand in straight rows with equal spacing. A row runs from (fx0, fz0)
-// to (fx1, fz1), fractions of the plot half-size, with `count` trees on it.
-// Every tree is then tested against the buildings, paths, plazas, benches,
-// the drone gear and the sprinklers; one that would stand in the way is left out.
-struct TreeRow {
-    float fx0, fz0, fx1, fz1;
-    int   count;
-    float scale;
-};
-inline constexpr TreeRow kTreeRows[] = {
-    {-0.900f, -0.92f,  0.900f, -0.92f,  9, 1.2f},   // back row, behind the museum
-    {-0.925f, -0.72f, -0.925f,  0.90f, 10, 1.1f},   // left edge
-    { 0.925f, -0.72f,  0.925f,  0.90f, 10, 1.1f},   // right edge
-    {-0.625f, -0.72f, -0.625f,  0.90f, 10, 1.0f},   // left inner column
-    { 0.625f, -0.72f,  0.625f,  0.90f, 10, 1.0f},   // right inner column
-    {-0.160f,  0.16f, -0.160f,  0.00f,  2, 0.9f},   // pair of trees flanking the main walkway
-    { 0.160f,  0.16f,  0.160f,  0.00f,  2, 0.9f},
-};
-inline constexpr float kTreeClearance   = 1.6f;   // m kept free round paths, plazas and buildings
-inline constexpr float kBenchKeepout    = 1.4f;   // m round a bench centre
-inline constexpr float kSprinklerKeepout = 3.0f;  // m round a sprinkler head
-inline constexpr float kConsoleKeepout  = 2.2f;   // m round the drone console
-
-// ---- Plazas that were literals in Grounds.cpp (named so the tree layout can use them) ----
-inline constexpr float kBackPlazaW         = 18.0f;
-inline constexpr float kBackPlazaD         = 7.0f;
-inline constexpr float kMuseumForecourtW   = 14.0f;
-inline constexpr float kMuseumForecourtD   = 6.0f;
-inline constexpr float kMuseumForecourtOff = 3.0f;   // m from the front wall to the forecourt centre
-inline constexpr float kCafeAwningReach    = 3.0f;   // m the cafe's awning and terrace posts reach past its front wall
+// ---- Plazas -------------------------------------------------------------------
+inline constexpr float kMuseumForecourtW   = 16.0f;
+inline constexpr float kMuseumForecourtD   = 8.0f;
+inline constexpr float kSidePathFz         = 0.430f;  // both side paths, just in front of the doors
+inline constexpr float kSidePathEndFx      = 0.750f;
+inline constexpr float kDoorPlazaW         = 16.0f;   // between a small building and its path
+inline constexpr float kGardenPlazaSize    = 22.0f;   // atom plaza and tree plaza are twins
 
 // ---- Lawn details -------------------------------------------------------------
 inline constexpr float kStripeWidth = 4.0f;       // m, mown stripes along the main axis
 inline constexpr float kKerbW       = 0.12f;      // m, edging along the walkways
 inline constexpr float kKerbH       = 0.08f;
+inline constexpr float kKerbMinLen  = 1.0f;       // m, shorter kerb pieces are left out
 inline constexpr float kKerbGapZ    = 0.5f;       // m kept between a kerb and a plaza or crossing
 
 // ---- Falling tree seeds (helicopter seeds) ----------------------------------
-inline constexpr int   kSeedPool        = 64;       // seeds in the air or on the grass at once
-inline constexpr Range kSeedIntervalSec = {2.5f, 6.0f};   // s between two seeds of one tree
-inline constexpr float kSeedLifeSec     = 3.0f;     // s from release until it has vanished
-inline constexpr float kSeedSinkSec     = 0.4f;     // s at the end of that life spent sinking into the grass
-inline constexpr float kSeedReleaseY    = 1.7f;     // release height = this * tree scale (m)
-inline constexpr float kSeedReleaseDisc = 0.6f;     // release radius = this * canopy radius
-inline constexpr float kSeedDrag        = 12.0f;    // 1/s: terminal fall speed = gravity / drag = 0.8 m/s
+inline constexpr int   kSeedPool        = 170;       // seeds in the air or on the grass at once
+inline constexpr Range kSeedIntervalSec = {0.06f, 0.14f};   // s between two seeds of one tree
+inline constexpr float kSeedLifeSec     = 10.0f;     // s from release until it has vanished
+inline constexpr float kSeedSinkSec     = 1.0f;     // s at the end of that life spent sinking into the grass
+inline constexpr Range kSeedReleaseY    = {6.0f, 11.0f};   // m, inside the crown
+inline constexpr float kSeedReleaseR    = 8.0f;     // m round the trunk
+inline constexpr float kSeedWarmupSec   = 8.0f;     // s simulated by reset(), so seeds already fall
+inline constexpr float kSeedDrag        = 8.0f;     // 1/s: terminal fall speed = gravity / drag = 1.2 m/s
 inline constexpr float kSeedWindX       = 2.0f;     // m/s^2: breeze, drift = wind / drag
 inline constexpr float kSeedWindZ       = 0.8f;     // m/s^2
 inline constexpr float kSeedKick        = 0.25f;    // m/s: random sideways start speed
 inline constexpr Range kSeedSpinDegPerSec = {720.0f, 1080.0f};   // helicopter spin while falling
 inline constexpr float kSeedRestY       = 0.05f;    // m, where a landed seed lies
 inline constexpr float kSeedSunkY       = -0.03f;   // m, below the grass: hidden
-inline constexpr float kSeedNutR        = 0.012f;   // m
-inline constexpr float kSeedWingLen     = 0.09f;    // m
-inline constexpr float kSeedWingRoot    = 0.008f;   // m, half width at the nut
-inline constexpr float kSeedWingTip     = 0.020f;   // m, half width at the tip
+inline constexpr float kSeedNutR        = 0.030f;   // m
+inline constexpr float kSeedWingLen     = 0.22f;    // m
+inline constexpr float kSeedWingRoot    = 0.020f;   // m, half width at the nut
+inline constexpr float kSeedWingTip     = 0.050f;   // m, half width at the tip
 inline constexpr float kSeedPitchDeg    = 12.0f;    // blade pitch
 inline constexpr float kPlotEdgeMargin  = 0.3f;     // m, seeds are kept this far inside the plot
 inline constexpr unsigned kSeedRandomSeed = 4242u;

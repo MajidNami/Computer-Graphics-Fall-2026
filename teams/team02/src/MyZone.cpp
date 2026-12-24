@@ -4,7 +4,7 @@
 // (-) to the gate on the street (+), y up from the ground.
 //
 // Nothing here assumes the plot is 80 x 100 m. The plot size is read from
-// ctx.plot() once in init(); buildings, paths and trees are placed as
+// ctx.plot() once in init(); buildings and paths are placed as
 // fractions of the plot half-width / half-depth, so the same code works on a
 // single or a double plot.
 //
@@ -13,17 +13,20 @@
 //
 // The code is split into modules (all in this folder):
 //   Config.h        every constant and data table
-//   Layout.*        plot layout, bench placement, tree table
+//   Layout.*        plot layout, paths, bench placement
 //   Helpers.*       small drawing helpers (boxAt, flatAt, ...)
 //   HandMade.*      vertex-by-vertex shapes (wedge, dome, crystal, tread, leaf, vault)
 //   Motion.h        EasedValue (eased, retargetable motion)
-//   Grounds.*       ground with mown stripes, paths, kerbs, plazas, trees, benches
-//   TreeSeeds.*     helicopter seeds that fall from the trees
+//   Grounds.*       ground with mown stripes, paths, kerbs, plazas, benches
+//   BigTree.*       the big tree in the cafe garden
+//   TreeSeeds.*     helicopter seeds that fall from the big tree
 //   Atom.*          atom sculpture and its electrons
 //   Quadcopter.*    drone, landing pad and joystick console
 //   Planetarium.*   planetarium building
 //   Cafe.*          cafe, counter items, aquarium
 //   Museum.*        museum shell, ground-floor exhibits, stair
+//   Wing.*          physics department (front of the museum), its roof and the roof door
+//   PhysicsHall.*   Tesla coil, ball tracks, Newton's cradle, prism bay
 //   Fossils.*       fossil hall
 //   Botanical.*     botanical hall on the upper floor
 //   Doors.*         door leaves and the proximity doors
@@ -37,6 +40,7 @@
 #include <citylab/CityLab.h>
 
 #include "Atom.h"
+#include "BigTree.h"
 #include "Botanical.h"
 #include "Butterflies.h"
 #include "Cafe.h"
@@ -46,10 +50,12 @@
 #include "Grounds.h"
 #include "Layout.h"
 #include "Museum.h"
+#include "PhysicsHall.h"
 #include "Planetarium.h"
 #include "Quadcopter.h"
 #include "Sprinklers.h"
 #include "TreeSeeds.h"
+#include "Wing.h"
 
 namespace team02 {
 
@@ -75,14 +81,17 @@ public:
         }
 
         benches_ = makeBenches(layout_);
-        trees_ = makeTrees(layout_, benches_);
         drone_.init(layout_);
+        physics_.init();
         fountain_.init();
         butterflies_.init(ctx);
         sprinklers_.init(layout_);
-        seeds_.init(layout_, trees_);
-        planDoor_.place(layout_.planX, kFloorY, kRowZ + kWallRadius);
-        museumDoor_.place(layout_.museumX, kMuseumBase, layout_.museumZ + kSlideZ);
+        seeds_.init(layout_, {{layout_.treeX, layout_.treeZ, 1.0f}});
+        planDoor_.place(layout_.planX, kFloorY, layout_.planZ + kWallRadius);   // entrance faces the gate
+        museumDoor_.place(layout_.museumX, kMuseumBase * kMuseumScale, layout_.museumZ + kSlideZ * kMuseumScale);
+        physicsDoor_.place(layout_.museumX, kMuseumBase * kMuseumScale,
+                           layout_.museumZ + (kSlideZ + kWingL) * kMuseumScale);
+        roofDoor_.place(layout_.roofDoorX, layout_.roofY, layout_.roofDoorZ);
 
         // Everything that never moves goes into a display list, built once.
         scenery_ = glGenLists(1);
@@ -93,13 +102,16 @@ public:
         // What the visitor cannot walk through.
         addAtomCollider(ctx, layout_);
         addConsoleCollider(ctx, drone_);
-        addTreeColliders(ctx, trees_);
+        addBigTreeCollider(ctx, layout_);
+        addGardenTableColliders(ctx, layout_);
         addBenchColliders(ctx, benches_);
         addPlanetariumColliders(ctx, layout_);
         addCafeColliders(ctx, layout_);
         addAquariumCollider(ctx, layout_);
         addMuseumColliders(ctx, layout_);
+        addPhysicsWingColliders(ctx, layout_);
         addStairColliders(ctx, layout_);
+        addPhysicsHallColliders(ctx, layout_);
         addBotanicalColliders(ctx, layout_);
         addSprinklerColliders(ctx, sprinklers_);
 
@@ -112,6 +124,8 @@ public:
         drone_.update(frame.dt);
         planDoor_.update(frame.dt, frame.cameraPosition);
         museumDoor_.update(frame.dt, frame.cameraPosition);
+        physicsDoor_.update(frame.dt, frame.cameraPosition);
+        roofDoor_.update(frame.dt, frame.cameraPosition);
         fountain_.update(frame.dt);
         butterflies_.update(frame.dt);
         sprinklers_.update(frame.dt);
@@ -124,6 +138,8 @@ public:
         drone_.reset();
         planDoor_.reset();
         museumDoor_.reset();
+        physicsDoor_.reset();
+        roofDoor_.reset();
         fountain_.reset();
         butterflies_.reset();
         sprinklers_.reset();
@@ -138,13 +154,19 @@ public:
     void draw(const Context&) const override {
         glCallList(scenery_);
         drawCafeAnimations(layout_, animTime_);
+        physics_.draw(layout_, animTime_);
         electrons_.draw(layout_.atomX, layout_.atomZ);
         drone_.draw();
         sprinklers_.draw();
         seeds_.draw();
         drawUpperFloorLife();
         drawPlanetariumDoors(layout_, planDoor_);
+        drawRoofDoor(layout_, roofDoor_);
         drawMuseumDoors(layout_, museumDoor_);   // glass, so drawn last
+        glPushMatrix();
+        glTranslatef(0.0f, 0.0f, kWingL * kMuseumScale);   // same doors on the front of physics
+        drawMuseumDoors(layout_, physicsDoor_);
+        glPopMatrix();
     }
 
 private:
@@ -152,7 +174,8 @@ private:
     // move the museum and they follow.
     void drawUpperFloorLife() const {
         glPushMatrix();
-        glTranslatef(layout_.museumX, kMuseumFloor2, layout_.museumZ);
+        glTranslatef(layout_.museumX, kMuseumFloor2 * kMuseumScale, layout_.museumZ);
+        glScalef(kMuseumScale, kMuseumScale, kMuseumScale);
         fountain_.draw();
         butterflies_.draw();
         glPopMatrix();
@@ -164,13 +187,15 @@ private:
         glEnable(GL_NORMALIZE);
 
         drawGround(layout_);
-        drawTrees(trees_);
+        drawBigTree(layout_);
+        drawGardenTables(layout_);
         drawBenches(benches_);
         drawAtomLandmark(layout_);
         drone_.drawStatic();
         drawPlanetarium(layout_);
         drawCafe(layout_, paintings_);
         drawMuseum(layout_, signTextures_);
+        physics_.drawStatic(layout_);
         sprinklers_.drawStatic();
     }
 
@@ -180,11 +205,13 @@ private:
     GLuint paintings_[kPaintingCount] = {};
     GLuint signTextures_[kSignImageCount] = {};
     std::vector<BenchSpec> benches_;
-    std::vector<TreeSpec> trees_;
     Electrons electrons_;
     DoorMotion planDoor_;
     DoorMotion museumDoor_;
+    DoorMotion physicsDoor_;
+    DoorMotion roofDoor_;
     Quadcopter drone_;
+    PhysicsHall physics_;
     FountainWater fountain_;
     Butterflies butterflies_;
     Sprinklers sprinklers_;
