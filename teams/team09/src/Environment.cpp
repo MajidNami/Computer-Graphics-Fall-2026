@@ -144,7 +144,7 @@ void lampBulb(float glow) {
     const GLfloat lit[4] = {glow, 0.9f * glow, 0.6f * glow, 1.0f};
     const GLfloat off[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, lit);
-    shapes::sphere(0.20f, 8, 6);
+    shapes::sphere(0.20f, 6, 4);
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, off);
     glPopMatrix();
 }
@@ -199,6 +199,15 @@ void parasol(const Color& canopy) {
     use(canopy);
     shapes::cone(1.2f, 0.55f, 10);
     glPopMatrix();
+}
+
+void flowerBed() {
+    use(kSoil);
+    block(0.0f, 0.0f, 0.0f, 3.0f, 0.3f, 1.2f);
+    for (int i = 0; i < 6; ++i) {
+        use(kFlowers[i % 3]);
+        block(-1.25f + 0.5f * i, 0.3f, i % 2 == 0 ? -0.25f : 0.25f, 0.42f, 0.28f, 0.42f);
+    }
 }
 
 void hedge(float length) {
@@ -553,7 +562,7 @@ void Environment::drawGarden() const {
         glPushMatrix();
         glTranslatef(s.x, 0.0f, s.z);
         glRotatef(s.yawDeg, 0.0f, 1.0f, 0.0f);
-        props::flowerBed();
+        flowerBed();
         glPopMatrix();
     }
     for (const Spot& s : benches_) {
