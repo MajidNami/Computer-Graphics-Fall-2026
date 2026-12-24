@@ -168,7 +168,7 @@ void Terminal::drawBullwheel() const {
     const float innerRadius = TURN_RADIUS - 0.35f;
     const float halfHeight = 0.14f;
 
-    const int segments = 64;
+    const int segments = 40;
 
     // Top and bottom surfaces of the annular wheel.
     for (int side = 0; side < 2; ++side) {

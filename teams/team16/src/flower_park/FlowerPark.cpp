@@ -44,36 +44,19 @@ void flower(float x, float z, float height, Color color, float angle, float base
     palette::apply(LEAF);
     glBegin(GL_TRIANGLES);
     glNormal3f(0, 0, 1);
-    glVertex3f(x - 0.025f, base, z); glVertex3f(x + 0.025f, base, z);
+    glVertex3f(x - 0.03f, base, z); glVertex3f(x + 0.03f, base, z);
     glVertex3f(x, top, z);
-    glNormal3f(1, 0, 0);
-    glVertex3f(x, base, z - 0.025f); glVertex3f(x, base, z + 0.025f);
-    glVertex3f(x, top, z);
-    glNormal3f(0, 1, 0);
-    for (int side : {-1, 1}) {
-        glVertex3f(x, base + height * 0.30f, z);
-        glVertex3f(x + side * 0.19f, base + height * 0.66f, z + 0.045f);
-        glVertex3f(x + side * 0.07f, base + height * 0.55f, z - 0.055f);
-    }
     glEnd();
     palette::apply(color);
     glBegin(GL_TRIANGLES);
     glNormal3f(0, 1, 0);
-    for (int petal = 0; petal < 5; ++petal) {
-        const float t = angle + 2.0f * PI * float(petal) / 5.0f;
+    for (int petal = 0; petal < 4; ++petal) {
+        const float t = angle + 0.5f * PI * float(petal);
         const float c = std::cos(t), s = std::sin(t);
         glVertex3f(x, top - 0.025f, z);
-        glVertex3f(x + 0.15f*c - 0.055f*s, top + 0.035f, z + 0.15f*s + 0.055f*c);
-        glVertex3f(x + 0.15f*c + 0.055f*s, top + 0.035f, z + 0.15f*s - 0.055f*c);
+        glVertex3f(x + 0.17f*c - 0.07f*s, top + 0.035f, z + 0.17f*s + 0.07f*c);
+        glVertex3f(x + 0.17f*c + 0.07f*s, top + 0.035f, z + 0.17f*s - 0.07f*c);
     }
-    glEnd();
-    palette::apply(BLOOMS[2]);
-    glBegin(GL_QUADS);
-    glNormal3f(0, 1, 0);
-    glVertex3f(x - 0.045f, top + 0.015f, z);
-    glVertex3f(x, top + 0.015f, z + 0.045f);
-    glVertex3f(x + 0.045f, top + 0.015f, z);
-    glVertex3f(x, top + 0.015f, z - 0.045f);
     glEnd();
 }
 
@@ -88,12 +71,12 @@ void borderFlower(float x, float z, float height, Color color, float angle) {
     glVertex3f(x, top, z);
     palette::apply(color);
     glNormal3f(0, 1, 0);
-    for (int p = 0; p < 4; ++p) {
-        const float a = angle + p * PI / 2.0f;
+    for (int p = 0; p < 3; ++p) {
+        const float a = angle + p * 2.0f * PI / 3.0f;
         const float c = std::cos(a), s = std::sin(a);
         glVertex3f(x, top - 0.025f, z);
-        glVertex3f(x + 0.14f*c - 0.06f*s, top + 0.025f, z + 0.14f*s + 0.06f*c);
-        glVertex3f(x + 0.14f*c + 0.06f*s, top + 0.025f, z + 0.14f*s - 0.06f*c);
+        glVertex3f(x + 0.19f*c - 0.09f*s, top + 0.025f, z + 0.19f*s + 0.09f*c);
+        glVertex3f(x + 0.19f*c + 0.09f*s, top + 0.025f, z + 0.19f*s - 0.09f*c);
     }
     glEnd();
 }
@@ -216,7 +199,7 @@ void FlowerPark::draw(GLuint cobblestone) const {
         const float radius = radii[ring];
         const float gap = std::asin(1.20f / radius);
         const float arc = 2.0f * PI - 2.0f * gap;
-        const int count = int(radius * arc / 0.32f);
+        const int count = int(radius * arc / 0.90f);
         const Color color = BLOOMS[colors[ring]];
         for (int i = 0; i <= count; ++i) {
             const float stagger = (ring % 2 == 0) ? 0.0f : 0.5f;
@@ -311,18 +294,22 @@ void PathFlowerBeds::draw() const {
             palette::apply(color);
             glBegin(GL_QUAD_STRIP);
             glNormal3f(0, 1, 0);
-            for (std::size_t i = 0; i < route.size(); ++i) {
+            // Every second sample is enough for the smooth strips; the last
+            // sample is always used so the strip ends where the route ends.
+            auto emit = [&](std::size_t k) {
                 for (float offset : {left, right})
-                    glVertex3f(route[i].x + normals[i].x * offset, y,
-                               route[i].z + normals[i].z * offset);
-            }
+                    glVertex3f(route[k].x + normals[k].x * offset, y,
+                               route[k].z + normals[k].z * offset);
+            };
+            for (std::size_t i = 0; i < route.size(); i += 2) emit(i);
+            if ((route.size() - 1) % 2 != 0) emit(route.size() - 1);
             glEnd();
         };
         strip(-1.30f, 1.30f, 0.065f, palette::stone);
         strip(-1.17f, 1.17f, 0.09f, SOIL);
-        for (std::size_t i = 0; i < route.size(); ++i) {
-            for (int row = 0; row < 5; ++row) {
-                const float offset = (float(row) - 2.0f) * 0.45f;
+        for (std::size_t i = 0; i < route.size(); i += 3) {
+            for (int row = 0; row < 3; ++row) {
+                const float offset = (float(row) - 1.0f) * 0.60f;
                 const std::size_t next = i+1 < route.size() ? i+1 : i;
                 const float stagger = (row % 2) * 0.45f;
                 const float x = route[i].x + (route[next].x-route[i].x)*stagger

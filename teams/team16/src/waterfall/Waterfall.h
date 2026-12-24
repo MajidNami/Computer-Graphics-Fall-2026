@@ -45,7 +45,7 @@ private:
         bool alive;
     };
 
-    static constexpr int SPRAY_CAPACITY = 260;
+    static constexpr int SPRAY_CAPACITY = 200;
 
     float poolX_;
     float poolZ_;

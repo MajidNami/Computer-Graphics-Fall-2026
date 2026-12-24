@@ -13,8 +13,8 @@ constexpr float PI = 3.14159265f;
 // ---- Plunge pool (ellipse) ----
 constexpr float POOL_RX = 3.6f;
 constexpr float POOL_RZ = 3.0f;
-constexpr int   POOL_SEGMENTS = 40;
-constexpr int   POOL_RINGS = 6;
+constexpr int   POOL_SEGMENTS = 32;
+constexpr int   POOL_RINGS = 4;
 constexpr float POOL_Y = 0.06f;
 constexpr float SHORE_Y = 0.03f;
 constexpr float SHORE_INNER_SCALE = 0.95f;
@@ -28,7 +28,7 @@ constexpr float LOWER_FRONT_Z = -POOL_RZ;
 constexpr float LOWER_CENTER_Z = LOWER_FRONT_Z - LOWER_DEPTH / 2.0f;
 
 constexpr float UPPER_WIDTH = 6.4f;
-constexpr float UPPER_HEIGHT = 5.5f;
+constexpr float UPPER_HEIGHT = 3.5f;
 constexpr float UPPER_DEPTH = 2.6f;
 constexpr float LEDGE_DEPTH = 2.4f;
 constexpr float UPPER_FRONT_Z = LOWER_FRONT_Z - LEDGE_DEPTH;
@@ -38,7 +38,7 @@ constexpr float UPPER_TOP_Y = LOWER_HEIGHT + UPPER_HEIGHT;
 // ---- Water sheets ----
 constexpr float UPPER_FALL_WIDTH = 2.6f;
 constexpr float LOWER_FALL_WIDTH = 4.0f;
-constexpr float UPPER_FALL_OUTWARD = 0.34f;   // z = lip + k * sqrt(drop)
+constexpr float UPPER_FALL_OUTWARD = 0.44f;   // z = lip + k * sqrt(drop)
 constexpr float LOWER_FALL_OUTWARD = 0.45f;
 constexpr float SURFACE_LIFT = 0.04f;
 constexpr int   FALL_SEGMENTS = 10;
@@ -49,13 +49,13 @@ constexpr float PLUNGE_Z = LOWER_FRONT_Z
 constexpr float STREAM_START_HALF_WIDTH = 1.3f;   // 2.6 m wide at the pool
 constexpr float STREAM_END_HALF_WIDTH = 1.8f;     // 3.6 m wide at the lake
 constexpr float STREAM_BOW = 1.0f;                // slight sideways curve, metres
-constexpr int   STREAM_COLUMNS = 6;               // water mesh across the width
+constexpr int   STREAM_COLUMNS = 4;               // water mesh across the width
 constexpr float STREAM_START_Y = 0.045f;          // just under the pool surface
 constexpr float STREAM_END_Y = 0.16f;             // meets the lake's shore ramp
 constexpr float STREAM_OUTLET_X = -0.8f;          // pool frame
 constexpr float STREAM_OUTLET_Z = 2.4f;
-constexpr int   STREAM_SAMPLES_PER_SEGMENT = 40;
-constexpr float STREAM_ROCK_SPACING = 1.5f;
+constexpr int   STREAM_SAMPLES_PER_SEGMENT = 16;
+constexpr float STREAM_ROCK_SPACING = 3.0f;
 
 // ---- Animation (real units: metres, seconds) ----
 constexpr float WAVE_OMEGA = 1.0f;            // rad/s; wave n runs at n * omega
@@ -82,37 +82,31 @@ constexpr Wave FALL_WAVES[3] = {
     {0.030f, 1.2f, 2.0f, 6}, {0.020f, 2.6f, -3.1f, 13}, {0.010f, 5.0f, 6.0f, 25}};
 
 // ---- Curved cliff (a smooth height field, built from two tiers) ----
-constexpr float CLIFF_X_HALF = 4.8f;
+constexpr float CLIFF_X_HALF = 4.8f;          // mesh extent
 constexpr float CLIFF_Z_MIN = -9.6f;
 constexpr float CLIFF_Z_MAX = -1.2f;
-constexpr float CLIFF_STEP = 0.20f;  // smoother mesh
-
-constexpr float CLIFF_BACK_FLAT_Z = -8.0f;
-constexpr float CLIFF_BACK_END_Z = -9.4f;
-
-// Softer, rounder front face
-constexpr float FACE_TOP_OFFSET = 0.25f;
-constexpr float FACE_BASE_OFFSET = 0.85f;
-
-constexpr float LOWER_FLAT_HALF = 2.6f;
-constexpr float LOWER_ROLL_HALF = 4.6f;
-constexpr float LOWER_WATER_HALF = 2.2f;
-constexpr float LOWER_LIP_CURVE = 1.45f;
-
+constexpr float CLIFF_STEP = 0.4f;            // mesh spacing, metres
+constexpr float CLIFF_BACK_FLAT_Z = -8.0f;    // top is flat in front of this
+constexpr float CLIFF_BACK_END_Z = -9.4f;     // and rolls to the ground here
+constexpr float FACE_TOP_OFFSET = 0.15f;      // face starts this far behind the lip
+constexpr float FACE_BASE_OFFSET = 0.50f;     // and ends this far in front of it
+constexpr float LOWER_FLAT_HALF = 2.6f;       // flat part of the lower tier
+constexpr float LOWER_ROLL_HALF = 4.6f;       // half-width where it reaches ground
+constexpr float LOWER_WATER_HALF = 2.2f;      // lip stays straight inside this
+constexpr float LOWER_LIP_CURVE = 1.2f;       // how far the flanks curve forward
 constexpr float UPPER_FLAT_HALF = 1.6f;
 constexpr float UPPER_ROLL_HALF = 3.4f;
 constexpr float UPPER_WATER_HALF = 1.5f;
-constexpr float UPPER_LIP_CURVE = 1.10f;
-
-constexpr float CLIFF_LUMP = 0.12f;
-constexpr float NORMAL_EPS = 0.10f;
+constexpr float UPPER_LIP_CURVE = 0.9f;
+constexpr float CLIFF_LUMP = 0.14f;           // rock roughness, metres
+constexpr float NORMAL_EPS = 0.15f;
 
 // ---- Spray particles ----
 constexpr float GRAVITY = 9.81f;              // m/s^2
 constexpr float DRAG = 1.6f;                  // 1/s, a = -DRAG * v
 constexpr float BREEZE_X = 0.35f;             // m/s^2, gentle wind
 constexpr float BREEZE_Z = 0.45f;
-constexpr float SPRAY_RATE = 800.0f;          // particles per second
+constexpr float SPRAY_RATE = 200.0f;          // particles per second
 constexpr float SPRAY_LIFE_MIN = 0.5f;
 constexpr float SPRAY_LIFE_MAX = 1.1f;
 constexpr float SPRAY_UP_MIN = 2.5f;          // m/s
@@ -145,22 +139,17 @@ constexpr RockSpec CLIFF_ROCKS[] = {
 
 // Rocks that keep the water on the ledge and on the top.
 constexpr RockSpec LIP_ROCKS[] = {
-    {-2.4f, -4.4f, 0.9f, 0.6f, 1.0f,  10.0f},
-    { 2.4f, -4.4f, 0.9f, 0.6f, 1.0f, -20.0f},
-    {-2.5f, -3.5f, 0.8f, 0.5f, 0.9f,  35.0f},
-    { 2.5f, -3.5f, 0.8f, 0.5f, 0.9f, -40.0f},
+    {-2.4f, -4.0f, 0.9f, 0.6f, 1.0f,  10.0f},
+    { 2.4f, -4.0f, 0.9f, 0.6f, 1.0f, -20.0f},
 };
 
 // Boulders around the pool, clear of the cliff and the stream outlet.
 struct ShoreRock { float angleDeg, w, h, d, yawDeg; };
 constexpr ShoreRock POOL_ROCKS[] = {
     {   0.0f, 1.2f, 0.6f, 0.9f,  15.0f},
-    {  30.0f, 0.9f, 0.5f, 1.0f, -20.0f},
     {  60.0f, 1.3f, 0.7f, 0.9f,  40.0f},
-    { 150.0f, 1.0f, 0.5f, 0.8f,  10.0f},
-    { 180.0f, 1.3f, 0.7f, 1.0f, -30.0f},
+    { 160.0f, 1.2f, 0.6f, 0.9f,  10.0f},
     { 205.0f, 1.0f, 0.6f, 1.1f,  25.0f},
-    { 230.0f, 1.1f, 0.8f, 1.0f, -45.0f},
     { 310.0f, 1.1f, 0.7f, 0.9f,  20.0f},
     { 335.0f, 0.9f, 0.5f, 0.9f, -15.0f},
 };
@@ -222,8 +211,8 @@ void drawBlock(float x, float y, float z, float w, float h, float d,
 // with glScalef, so the normals stay correct.
 void drawRock(float x, float z, float w, float h, float d, float yawDeg,
               int seed) {
-    constexpr int bands = 4;       // from the top pole down to the equator
-    constexpr int slices = 10;
+    constexpr int bands = 3;       // from the top pole down to the equator
+    constexpr int slices = 7;
     const float rx = w * 0.5f, rz = d * 0.5f;
     const float ry = h * 1.08f;    // equator sunk a little below ground
     const float baseY = -0.08f * h;
@@ -371,96 +360,33 @@ void waterVertex(float x, float baseY, float z, const SurfacePoint& wave,
 // pale bands slide down it.
 void drawFallSheet(float cx, float width, float yTop, float zLip,
                    float outward, float height, float phase) {
-    constexpr int cols = 32;
-    constexpr int rows = 36;
-
+    constexpr int cols = 8, rows = 10;
     for (int r = 0; r < rows; ++r) {
         glBegin(GL_QUAD_STRIP);
-
         for (int c = 0; c <= cols; ++c) {
-            for (int k = 0; k < 2; ++k) {
-                const float t =
-                    static_cast<float>(r + k) / rows;
-
+            for (int k = 0; k < 2; ++k) {              // row r, then row r+1
+                const float t = static_cast<float>(r + k) / rows;
                 const float drop = t * height;
                 const float s = -1.0f + 2.0f * c / cols;
-
-                // Slightly irregular edges, especially near the bottom.
-                const float edgeNoise =
-                    0.035f * std::sin(9.0f * drop - 5.0f * phase
-                                      + 8.0f * s)
-                  + 0.018f * std::sin(17.0f * drop + 11.0f * s);
-
-                const float x =
-                    cx + 0.5f * width * s *
-                    (1.0f + 0.07f * drop)
-                    + edgeNoise * std::fabs(s);
-
-                const SurfacePoint w =
-                    waveField(FALL_WAVES, drop, x - cx, phase);
-
+                const float x = cx + 0.5f * width * s * (1.0f + 0.05f * drop);
+                const SurfacePoint w = waveField(FALL_WAVES, drop, x - cx, phase);
                 const float root = std::sqrt(drop);
-
-                const float z =
-                    zLip + outward * root + w.h;
-
-                const float dzdd =
-                    outward / (2.0f * std::max(root, 0.35f))
-                    + w.du;
-
+                const float z = zLip + outward * root + w.h;
+                // Slopes of the sheet's z(x, drop) give the normal.
+                const float dzdd = outward / (2.0f * std::max(root, 0.35f)) + w.du;
                 const float dzdx = w.dv;
-
-                const float nl = std::sqrt(
-                    dzdx * dzdx + dzdd * dzdd + 1.0f
-                );
-
-                glNormal3f(
-                    -dzdx / nl,
-                    dzdd / nl,
-                    1.0f / nl
-                );
-
-                // Irregular vertical water streaks.
-                const float streak =
-                    0.5f + 0.5f *
-                    std::sin(
-                        8.0f * x
-                        + 2.5f * std::sin(1.2f * drop - phase)
-                    );
-
-                const float fineStreak =
-                    0.5f + 0.5f *
-                    std::sin(19.0f * x + 5.0f * drop);
-
-                const float pulse =
-                    0.5f + 0.5f *
-                    std::sin(2.5f * drop - 9.0f * phase);
-
-                // More aeration towards the bottom.
-                const float air = std::clamp(
-                    0.16f + 0.48f * t
-                    + 0.22f * streak * pulse
-                    + 0.14f * fineStreak,
-                    0.0f, 1.0f
-                );
-
-                const float edge =
-                    1.0f - smoothstep(0.78f, 1.0f, std::fabs(s));
-
-                const float alpha =
-                    edge * lerp(0.48f, 0.90f, air);
-
-                glColor4f(
-                    lerp(0.32f, 0.96f, air),
-                    lerp(0.62f, 0.99f, air),
-                    lerp(0.84f, 1.0f, air),
-                    alpha
-                );
-
+                const float nl = std::sqrt(dzdx * dzdx + dzdd * dzdd + 1.0f);
+                glNormal3f(-dzdx / nl, dzdd / nl, 1.0f / nl);
+                const float streak = 0.5f + 0.5f * std::sin(7.0f * x + 2.0f * std::sin(0.8f * drop));
+                const float pulse = 0.5f + 0.5f * std::sin(2.2f * drop - 10.0f * phase);
+                const float air = std::clamp(0.20f + 0.45f * t + 0.30f * streak * pulse,
+                                             0.0f, 1.0f);
+                const float edge = 1.0f - smoothstep(0.7f, 1.0f, std::fabs(s));
+                glColor4f(lerp(0.40f, 0.95f, air), lerp(0.68f, 0.98f, air),
+                          lerp(0.88f, 1.0f, air), edge * lerp(0.50f, 0.88f, air));
                 glVertex3f(x, yTop - drop, z);
             }
         }
-
         glEnd();
     }
 }
@@ -469,7 +395,7 @@ void drawFallSheet(float cx, float width, float yTop, float zLip,
 // ledge pool). The flow runs towards +z.
 void drawFlatWater(float cx, float width, float y, float zBack, float zFront,
                    float phase) {
-    constexpr int cols = 6, rows = 6;
+    constexpr int cols = 4, rows = 4;
     for (int r = 0; r < rows; ++r) {
         glBegin(GL_QUAD_STRIP);
         for (int c = 0; c <= cols; ++c) {

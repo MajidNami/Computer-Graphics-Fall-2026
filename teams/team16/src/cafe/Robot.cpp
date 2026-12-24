@@ -70,25 +70,24 @@ void boxAt(float x, float y, float z, float w, float h, float d) {
 
 void drawJoint() {
     glColor3f(0.22f, 0.26f, 0.28f);
-    shapes::sphere(0.15f, 16, 10);
+    shapes::sphere(0.15f, 10, 6);
     glPushMatrix();
     glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
     glTranslatef(0.0f, -0.18f, 0.0f);
     glColor3f(0.65f, 0.69f, 0.70f);
-    shapes::cylinder(0.075f, 0.36f, 16);
+    shapes::cylinder(0.075f, 0.36f, 10);
     glPopMatrix();
 }
 
 // Solve the two link arm in the vertical plane facing the target.
-//T(p), R, T(-p)
 void drawArm(float baseX, float baseZ, Vec3 target) {
     glPushMatrix();
     glTranslatef(baseX, 1.43f, baseZ);
     glColor3f(0.20f, 0.23f, 0.25f);
-    shapes::cylinder(0.24f, 0.10f, 20);
+    shapes::cylinder(0.24f, 0.10f, 14);
     glColor3f(0.86f, 0.51f, 0.19f);
     glTranslatef(0.0f, 0.10f, 0.0f);
-    shapes::cylinder(0.15f, 0.25f, 20);
+    shapes::cylinder(0.15f, 0.25f, 14);
     glTranslatef(0.0f, 0.25f, 0.0f);
     const float dx = target.x-baseX, dz = target.z-baseZ;
     const float r = std::sqrt(dx*dx+dz*dz), dy = target.y-SHOULDER_Y;
@@ -124,15 +123,15 @@ void drawCup(Vec3 cup, float filled) {
     glPushMatrix();
     glTranslatef(cup.x,cup.y,cup.z);
     glColor3f(0.94f, 0.87f, 0.73f);
-    shapes::cylinder(0.13f, 0.20f, 24);
+    shapes::cylinder(0.13f, 0.20f, 16);
     glPushMatrix();
     glTranslatef(0.15f,0.11f,0);
     glRotatef(90,1,0,0);
-    shapes::torus(0.073f,0.022f,16,8);
+    shapes::torus(0.073f,0.022f,10,6);
     glPopMatrix();
     glColor3f(0.29f,0.14f,0.07f);
     glTranslatef(0,0.17f+0.025f*filled,0);
-    shapes::disk(0.112f,24);
+    shapes::disk(0.112f,16);
     glPopMatrix();
 }
 } // namespace

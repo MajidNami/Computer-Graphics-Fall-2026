@@ -36,15 +36,17 @@ void pot(float x, float z, float baseY, int variety) {
         const float a = 2 * PI * float(i) / 4;
         const float xx = 0.12f * std::cos(a), zz = 0.12f * std::sin(a);
         palette::apply(GREEN);
-        glPushMatrix();
-        glTranslatef(xx, 0.0f, zz);
-        shapes::cylinder(0.018f, 0.38f, 6);
-        glPopMatrix();
+        // The stem is one thin triangle instead of a cylinder.
+        glBegin(GL_TRIANGLES);
+        glNormal3f(0, 0, 1);
+        glVertex3f(xx - 0.02f, 0.0f, zz); glVertex3f(xx + 0.02f, 0.0f, zz);
+        glVertex3f(xx, 0.38f, zz);
+        glEnd();
         palette::apply(FLOWERS[(variety + i % 2) % FLOWERS.size()]);
         glBegin(GL_TRIANGLES);
         glNormal3f(0, 1, 0);
-        for (int p = 0; p < 5; ++p) {
-            const float t = a + 2 * PI * float(p) / 5;
+        for (int p = 0; p < 4; ++p) {
+            const float t = a + 2 * PI * float(p) / 4;
             const float c = std::cos(t), s = std::sin(t);
             glVertex3f(xx, 0.37f, zz);
             glVertex3f(xx + 0.13f*c - 0.05f*s, 0.43f, zz + 0.13f*s + 0.05f*c);

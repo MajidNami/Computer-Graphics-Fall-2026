@@ -1129,8 +1129,9 @@ void Station::drawRoof() const {
     const float halfWidth = 10.2f;
     const float halfDepth = 6.4f;
 
-    const int widthSegments = 40;
-    const int depthSegments = 32;
+    // The roof only curves along x, so it needs no subdivision along z.
+    const int widthSegments = 20;
+    const int depthSegments = 1;
 
     // Curved roof profile
     auto roofHeight = [](float x) {

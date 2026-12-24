@@ -21,7 +21,7 @@ void boxAt(float x, float y, float z, float w, float h, float d) {
 void cylinderAt(float y, float radius, float height) {
     glPushMatrix();
     glTranslatef(0.0f, y, 0.0f);
-    shapes::cylinder(radius, height, 24);
+    shapes::cylinder(radius, height, 16);
     glPopMatrix();
 }
 
@@ -41,7 +41,17 @@ void drawMiniature() {
     boxAt(0.0f, -0.20f, 0.0f, 0.43f, 0.25f, 0.29f);
 }
 
-// A small cable-car illustration printed on merchandise, facing +Z.
+// A flat quad facing +Z, centred at (x, y) on the plane z.
+void decalQuad(float x, float y, float w, float h, float z) {
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glBegin(GL_QUADS);
+    glVertex3f(x - w / 2, y - h / 2, z); glVertex3f(x + w / 2, y - h / 2, z);
+    glVertex3f(x + w / 2, y + h / 2, z); glVertex3f(x - w / 2, y + h / 2, z);
+    glEnd();
+}
+
+// A small cable-car illustration printed on merchandise, facing +Z. It is a
+// decal, so it is made of flat quads rather than boxes.
 void drawCableCarPrint(float x, float y, float z, float scale) {
     glPushMatrix();
     glTranslatef(x, y, z);
@@ -49,14 +59,14 @@ void drawCableCarPrint(float x, float y, float z, float scale) {
     palette::apply(palette::charcoal);
     glPushMatrix();
     glRotatef(12.0f, 0.0f, 0.0f, 1.0f);
-    boxAt(0.0f, 0.14f, 0.0f, 0.72f, 0.025f, 0.018f);
+    decalQuad(0.0f, 0.14f, 0.72f, 0.025f, 0.010f);
     glPopMatrix();
-    boxAt(0.0f, 0.04f, 0.0f, 0.035f, 0.21f, 0.018f);
+    decalQuad(0.0f, 0.04f, 0.035f, 0.21f, 0.010f);
     palette::apply(palette::orange);
-    boxAt(0.0f, -0.15f, 0.0f, 0.38f, 0.27f, 0.022f);
+    decalQuad(0.0f, -0.15f, 0.38f, 0.27f, 0.012f);
     palette::apply(palette::glass);
-    boxAt(-0.09f, -0.11f, 0.016f, 0.14f, 0.13f, 0.018f);
-    boxAt(0.09f, -0.11f, 0.016f, 0.14f, 0.13f, 0.018f);
+    decalQuad(-0.09f, -0.11f, 0.14f, 0.13f, 0.026f);
+    decalQuad(0.09f, -0.11f, 0.14f, 0.13f, 0.026f);
     glPopMatrix();
 }
 
@@ -65,11 +75,11 @@ void drawMug(float x, float y, float z) {
     glTranslatef(x, y, z);
     glScalef(0.4f, 0.4f, 0.4f);
     palette::apply(palette::cream);
-    shapes::cylinder(0.13f, 0.25f, 20);
+    shapes::cylinder(0.13f, 0.25f, 14);
     glPushMatrix();
     glTranslatef(0.15f, 0.13f, 0.0f);
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-    shapes::torus(0.075f, 0.025f, 12, 8);
+    shapes::torus(0.075f, 0.025f, 8, 6);
     glPopMatrix();
     drawCableCarPrint(0.0f, 0.14f, 0.132f, 0.27f);
     glPopMatrix();
@@ -154,17 +164,26 @@ void drawSign() {
     palette::apply(palette::forest);
     boxAt(0.0f, 3.65f, 5.18f, 4.65f, 0.72f, 0.14f);
     palette::apply(palette::ivory);
+    // Each lit pixel is one flat quad on the front face of the sign board.
+    const float half = pixel * 0.45f;
+    const float frontZ = 5.2775f;
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glBegin(GL_QUADS);
     for (int letter = 0; letter < 9; ++letter) {
         for (int row = 0; row < 7; ++row) {
             for (int col = 0; col < 5; ++col) {
                 if (letters[letter][row] & (1 << (4 - col))) {
-                    boxAt((letter * 6 + col - 26) * pixel,
-                          3.65f + (3 - row) * pixel, 5.265f,
-                          pixel * 0.90f, pixel * 0.90f, 0.025f);
+                    const float cx = (letter * 6 + col - 26) * pixel;
+                    const float cy = 3.65f + (3 - row) * pixel;
+                    glVertex3f(cx - half, cy - half, frontZ);
+                    glVertex3f(cx + half, cy - half, frontZ);
+                    glVertex3f(cx + half, cy + half, frontZ);
+                    glVertex3f(cx - half, cy + half, frontZ);
                 }
             }
         }
     }
+    glEnd();
 }
 } // namespace
 
@@ -209,7 +228,6 @@ void SouvenirShop::drawBuilding() const {
     glPopAttrib();
 }
 
-//T(p), R, T(-p)
 void SouvenirShop::drawDisplay() const {
     glPushAttrib(GL_CURRENT_BIT | GL_ENABLE_BIT);
     glPushMatrix();

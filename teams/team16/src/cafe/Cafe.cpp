@@ -17,7 +17,7 @@ void boxAt(float x, float y, float z, float w, float h, float d) {
 void cylinderAt(float x, float y, float z, float radius, float height) {
     glPushMatrix();
     glTranslatef(x, y, z);
-    shapes::cylinder(radius, height, 20);
+    shapes::cylinder(radius, height, 12);
     glPopMatrix();
 }
 

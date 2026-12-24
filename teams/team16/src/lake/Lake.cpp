@@ -82,8 +82,8 @@ void waterVertex(float angle, float radius) {
 }
 
 void drawWater() {
-    constexpr int rings = 24;
-    constexpr int slices = 80;
+    constexpr int rings = 12;
+    constexpr int slices = 48;
     const float specular[] = {0.35f, 0.45f, 0.48f, 1.0f};
     glPushAttrib(GL_LIGHTING_BIT | GL_CURRENT_BIT);
     glShadeModel(GL_SMOOTH);
@@ -150,7 +150,7 @@ constexpr FishSection BODY[] = {
     {0.12f, 0.140f, 0.100f}, {0.24f, 0.110f, 0.080f},
     {0.33f, 0.070f, 0.055f}, {0.37f, 0.015f, 0.020f}
 };
-constexpr int BODY_SIDES = 10;
+constexpr int BODY_SIDES = 6;
 
 void fishVertex(int section, int side, int pattern) {
     const FishSection& part = BODY[section];
@@ -175,7 +175,6 @@ void drawKoi(float phase, int pattern) {
     }
 
     // The tail pivots at the narrow end of the body.
-    //T(p), R, T(-p)
     glPushMatrix();
     glTranslatef(0.0f, 0.0f, -0.34f);
     glRotatef(24.0f * std::sin(phase * 12.0f), 0.0f, 1.0f, 0.0f);
@@ -298,7 +297,7 @@ void Lake::drawBridge() const {
         for (float z : {-10.0f, -5.0f, 0.0f, 5.0f, 10.0f})
             boxAt(x, 0.13f, z, 0.22f, 0.60f, 0.22f);
     }
-    constexpr int planks = 52;
+    constexpr int planks = 26;
     constexpr float plankDepth = 2.0f * DECK_HALF_LENGTH / planks;
     for (int i = 0; i < planks; ++i) {
         warmWood((i * 7 + i / 3) % 3);
