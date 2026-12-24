@@ -20,17 +20,17 @@ void drawCafeSeating();
 // Cafe table: origin on the ground.
 void drawCafeTable() {
     glColor3f(0.28f, 0.30f, 0.34f);
-    shapes::cylinder(0.13f, 0.88f, 8, false);       // pedestal
-    shapes::cylinder(0.65f, 0.12f, 8, false); // base (only its rim and top show)
+    shapes::cylinder(0.13f, 0.88f, 6, false);       // pedestal
+    shapes::cylinder(0.65f, 0.12f, 6, false); // base (only its rim and top show)
     glPushMatrix();
     glTranslatef(0.0f, 0.12f, 0.0f);
-    shapes::disk(0.65f, 8);
+    shapes::disk(0.65f, 6);
     glPopMatrix();
 
     glColor3f(0.83f, 0.80f, 0.73f);
     glPushMatrix();
     glTranslatef(0.0f, 0.88f, 0.0f);
-    shapes::cylinder(0.85f, 0.12f, 12);       // top
+    shapes::cylinder(0.85f, 0.12f, 8);        // top
     glPopMatrix();
 }
 
@@ -398,6 +398,12 @@ void drawCafeSeating() {
         drawTableSet();
         glPopMatrix();
     }
+    for (const TableSpec& t : kTerraceTables) {          // same set, outdoors
+        glPushMatrix();
+        glTranslatef(t.dx, t.y, t.dz);
+        drawTableSet();
+        glPopMatrix();
+    }
 }
 
 }  // namespace
@@ -499,6 +505,12 @@ void addCafeColliders(Context& ctx, const Layout& layout) {
                     {cx + kCafeHalfW + 0.2f, kCafeSlab, cz + kCafeHalfD + 0.2f});
     add({cx - 2.25f, 0.0f, cz + kCafeHalfD + 0.15f},
                     {cx + 2.25f, 0.24f, cz + kCafeHalfD + 1.15f});
+
+    // Terrace tables with their chairs.
+    for (const TableSpec& t : kTerraceTables) {
+        const float reach = kCafeChairOffsetZ + 0.4f;
+        add({t.dx - 0.85f, 0.0f, t.dz - reach}, {t.dx + 0.85f, 1.0f, t.dz + reach});
+    }
 
     // Counter.
     add({cx - kCafeCounterTopWidth * 0.5f, kCafeSlab,

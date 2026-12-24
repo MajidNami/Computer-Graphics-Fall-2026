@@ -31,7 +31,7 @@ void foliage(float radius, int colour) {
     glColor3f(c.r, c.g, c.b);
     glPushMatrix();
     glScalef(1.0f, 0.72f, 1.0f);
-    shapes::sphere(radius, 5, 3);
+    shapes::sphere(radius, 4, 3);
     glPopMatrix();
 }
 

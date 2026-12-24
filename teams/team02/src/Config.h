@@ -144,6 +144,16 @@ inline constexpr TableSpec kCafeTables[] = {
 };
 inline constexpr float kCafeChairOffsetZ   = 1.45f;
 
+// Terrace tables in front of the cafe (cafe frame), clear of the door steps
+// (middle) and the awning posts, and short of the side path.
+inline constexpr float kTerraceInnerX = 4.0f;
+inline constexpr float kTerraceOuterX = 7.5f;
+inline constexpr float kTerraceZ      = kCafeHalfD + 3.7f;
+inline constexpr TableSpec kTerraceTables[] = {
+    {-kTerraceOuterX, kPlazaY, kTerraceZ}, {-kTerraceInnerX, kPlazaY, kTerraceZ},
+    { kTerraceInnerX, kPlazaY, kTerraceZ}, { kTerraceOuterX, kPlazaY, kTerraceZ},
+};
+
 // Warm LED strip above the counter.
 inline constexpr float kCafeLedZ = kCafeCounterZ + 1.0f;
 
