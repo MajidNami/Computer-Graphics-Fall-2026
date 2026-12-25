@@ -93,7 +93,7 @@ void drawBay(int floor, int bay, bool front) {
     }
 }
 
-//  facade: one wall of a floor 
+//  facade: one wall of a floor
 
 void drawFacade(int floor, bool front) {
     const int bays = kBays[floor];
@@ -127,7 +127,7 @@ void drawEndWall(int floor, float side) {
     lamp(kAqua, x + side * 0.08f, 1.6f, kFront - 0.2f, 0.08f, kFloorHeight, 0.08f);  // corner light
 }
 
-//  level 2: the shell of one guest floor 
+//  level 2: the shell of one guest floor
 void drawFloorShell(int floor) {
     const float w = floorWidth(floor);
     drawSlab(slabHalfW(floor), true);
@@ -300,7 +300,7 @@ void drawEntrance() {
     lamp(kWarmLight, 0.0f, (y0 + kRoofY) * 0.5f, kFront + 1.32f, 0.22f, kRoofY - y0, 0.08f, 0.6f);
 }
 
-// lobby furniture 
+// lobby furniture
 constexpr float kDeskX = -2.0f;  // reception, left of the stair core
 
 void drawLounge() {
@@ -369,11 +369,15 @@ void drawChandelier() {
     }
 }
 
+// Lift surround with an opening; the two door leaves (LiftDoors.cpp) slide
+// behind the side panels. A lit cabin wall shows when they open.
 void drawLift() {
-    block(kGold, 0.0f, 1.65f, 0.0f, 2.6f, 3.2f, 0.14f);
-    block(kSteel, 0.0f, 1.55f, 0.09f, 2.1f, 2.9f, 0.06f);
-    block(kCharcoal, 0.0f, 1.55f, 0.13f, 0.04f, 2.9f, 0.02f);
-    lamp(kAqua, 0.0f, 3.45f, 0.08f, 0.6f, 0.2f, 0.04f);
+    const float panel = kLiftSurroundHalf - kLiftOpenHalf, top = kLiftDoorH + 0.08f;
+    for (float side : {-1.0f, 1.0f})
+        block(kGold, side * (kLiftOpenHalf + panel * 0.5f), 1.7f, 0.08f, panel, 3.4f, 0.08f);  // side panels
+    block(kGold, 0.0f, (top + 3.4f) * 0.5f, 0.08f, 2.0f * kLiftOpenHalf, 3.4f - top, 0.08f);   // header
+    lamp(kWarmLight, 0.0f, 0.08f + kLiftDoorH * 0.5f, -0.07f, 2.0f * kLiftOpenHalf, kLiftDoorH, 0.02f, 0.35f);  // cabin
+    lamp(kAqua, 0.0f, 3.25f, 0.13f, 0.6f, 0.2f, 0.04f);                                        // floor indicator
 }
 
 // Lobby ceiling with a grid of round-ish downlights.
@@ -388,7 +392,7 @@ void drawLobbyCeiling() {
         }
 }
 
-// stair core 
+// stair core
 void drawFlight(float laneX, float railX) {
     const float length = kTreads * kRun, rise = kTreads * kRise;
     for (int i = 0; i < kTreads; ++i)
@@ -589,17 +593,17 @@ void drawFloorInside(int floor) {
     drawCeiling(-inner, inner, -kInnerD, kInnerD, kWallH, floor < kFloors - 1);
 }
 
-}  
+}
 
 // level 1: the whole tower
 void drawTower(const HotelLayout& layout) {
     glPushMatrix();
-    enterTower(layout); 
+    enterTower(layout);
     drawLobbyShell();
     drawEntrance();
     for (int f = 0; f < kFloors; ++f) {
         glPushMatrix();
-        glTranslatef(0.0f, floorY(f), 0.0f);  
+        glTranslatef(0.0f, floorY(f), 0.0f);
         drawFloorShell(f);
         glPopMatrix();
     }
@@ -631,9 +635,9 @@ void drawTowerLobby(const HotelLayout& layout) {
     enterTower(layout);
     block(kCoral, 0.0f, 0.095f, 2.0f, 2.6f, 0.02f, 11.0f);  // entrance carpet
     drawReception();
-    for (float x : {-12.5f, -8.5f}) {
+    for (float x : kLiftX) {
         glPushMatrix();
-        glTranslatef(x, 0.0f, -kFront + 0.5f);
+        glTranslatef(x, 0.0f, kLiftZ);
         drawLift();
         glPopMatrix();
     }
@@ -699,4 +703,4 @@ TowerSpot towerSpot(const HotelLayout& layout, const glm::vec3& eye) {
     return s;
 }
 
-}  
+}
