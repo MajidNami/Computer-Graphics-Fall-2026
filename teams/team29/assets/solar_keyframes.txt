@@ -1,0 +1,9 @@
+# Sun-tracking keyframes for the 12 roof solar panels on the Visitor Centre.
+# Format: <time_seconds> <tilt_degrees>
+# Edit these values and re-run without recompiling to change the motion.
+0.0   12.0
+3.0   26.0
+6.5   48.0
+10.0  42.0
+13.0  22.0
+16.0  12.0

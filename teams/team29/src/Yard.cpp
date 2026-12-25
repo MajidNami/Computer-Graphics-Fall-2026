@@ -97,7 +97,7 @@ void drawBooth(const Rect& booth) {
     glPopMatrix();
 }
 
-void drawBarrier(const GatehouseSpec& g) {
+void drawBarrierPost(const GatehouseSpec& g) {
     const glm::vec3 hinge = g.barrierHinge;
 
     paint(palette::kWhiteRender);  // post and motor housing
@@ -107,29 +107,6 @@ void drawBarrier(const GatehouseSpec& g) {
     paint(palette::kSafetyYellow);
     glTranslatef(0.0f, hinge.y - 0.15f, 0.0f);
     prim::blockOnGround(0.55f, 0.4f, 0.55f);
-    glPopMatrix();
-
-    // The arm is modelled closed and centred on its own origin; it swings up
-    // about the hinge p at its root end.
-    const float len = g.armLength;
-    const glm::vec3 p{0.5f * len, 0.0f, 0.0f};  // p, in the arm's frame
-    glPushMatrix();
-    glTranslatef(hinge.x - p.x, hinge.y - p.y, hinge.z - p.z);  // the closed arm, its root on the hinge
-    glTranslatef(p.x, p.y, p.z);                               // T(p)
-    glRotatef(-g.armRaise, 0.0f, 0.0f, 1.0f);                  // R
-    glTranslatef(-p.x, -p.y, -p.z);                            // T(-p)
-    paint(palette::kLineWhite);
-    prim::taperedBeam(len, kArmRootHeight, kArmRootWidth, kArmTipHeight, kArmTipWidth);
-    paint(palette::kSafetyRed);  // red bands, sized to the taper where they sit
-    for (int i = 0; i < kArmStripes; ++i) {
-        const float t = (2.0f * static_cast<float>(i) + 1.0f) / (2.0f * kArmStripes);  // 0 at the tip, 1 at the root
-        const float h = kArmTipHeight + (kArmRootHeight - kArmTipHeight) * t;
-        const float w = kArmTipWidth + (kArmRootWidth - kArmTipWidth) * t;
-        glPushMatrix();
-        glTranslatef(len * (t - 0.5f), 0.0f, 0.0f);
-        prim::block(0.5f, h + 0.01f, w + 0.01f);
-        glPopMatrix();
-    }
     glPopMatrix();
 }
 
@@ -155,7 +132,34 @@ void railing(float length) {  // along +z from the origin, on y = 0
 void drawGatehouse(const GatehouseSpec& gatehouse) {
     drawWeighbridge(gatehouse.weighbridge);
     drawBooth(gatehouse.booth);
-    drawBarrier(gatehouse);
+    drawBarrierPost(gatehouse);
+}
+
+void drawBarrierArm(const GatehouseSpec& g, float armRaiseDeg) {
+    const glm::vec3 hinge = g.barrierHinge;
+    const float len = g.armLength;
+    const glm::vec3 p{0.5f * len, 0.0f, 0.0f};  // p, in the arm's frame (off-center root hinge)
+
+    // Section 3: Key-triggered ('b') & truck-coordinated smoothstep rotation
+    // about the off-center hinge p.
+    glPushMatrix();
+    glTranslatef(hinge.x - p.x, hinge.y - p.y, hinge.z - p.z);  // closed arm, root on the hinge
+    glTranslatef(p.x, p.y, p.z);                               // T(p)
+    glRotatef(-armRaiseDeg, 0.0f, 0.0f, 1.0f);                 // R
+    glTranslatef(-p.x, -p.y, -p.z);                            // T(-p)
+    paint(palette::kLineWhite);
+    prim::taperedBeam(len, kArmRootHeight, kArmRootWidth, kArmTipHeight, kArmTipWidth);
+    paint(palette::kSafetyRed);
+    for (int i = 0; i < kArmStripes; ++i) {
+        const float t = (2.0f * static_cast<float>(i) + 1.0f) / (2.0f * kArmStripes);
+        const float h = kArmTipHeight + (kArmRootHeight - kArmTipHeight) * t;
+        const float w = kArmTipWidth + (kArmRootWidth - kArmTipWidth) * t;
+        glPushMatrix();
+        glTranslatef(len * (t - 0.5f), 0.0f, 0.0f);
+        prim::block(0.5f, h + 0.01f, w + 0.01f);
+        glPopMatrix();
+    }
+    glPopMatrix();
 }
 
 void drawDropOff(const DropOffSpec& drop, const std::vector<StreamPlacement>& skips) {
@@ -199,13 +203,29 @@ void drawDropOff(const DropOffSpec& drop, const std::vector<StreamPlacement>& sk
     railing(std::sqrt(ramp.depth() * ramp.depth() + drop.deckHeight * drop.deckHeight));
     glPopMatrix();
 
-    for (const StreamPlacement& skip : skips) {  // a coloured sign over each skip
+    for (const StreamPlacement& skip : skips) {  // static sign posts & crossbars over each skip
         glPushMatrix();
         glTranslatef(deck.x0 + 0.45f, drop.deckHeight, skip.at.position.z);
         paint(palette::kSteelDark);
-        prim::blockOnGround(0.08f, 2.6f, 0.08f);
-        glTranslatef(-0.06f, 2.3f, 0.0f);
-        paint(streamColor(skip.stream));
+        prim::blockOnGround(0.08f, 2.75f, 0.08f);
+        glTranslatef(-0.14f, 2.72f, 0.0f);
+        prim::block(0.32f, 0.06f, 0.08f);  // top hanger arm
+        glPopMatrix();
+    }
+}
+
+void drawDropOffSigns(const DropOffSpec& drop, const std::vector<StreamPlacement>& skips,
+                      const std::array<float, 5>& swayDeg) {
+    const Rect& deck = drop.deck;
+    for (size_t i = 0; i < skips.size(); ++i) {
+        // Bonus #1: hanging stream sign swaying periodically about its top crossbar
+        // with distinct phases phi_i = 2*pi*i / 5.
+        const float angle = swayDeg[i % swayDeg.size()];
+        glPushMatrix();
+        glTranslatef(deck.x0 + 0.25f, drop.deckHeight + 2.70f, skips[i].at.position.z);
+        glRotatef(angle, 0.0f, 0.0f, 1.0f);  // pivot at top hanger bar
+        glTranslatef(0.0f, -0.42f, 0.0f);
+        paint(streamColor(skips[i].stream));
         prim::block(0.06f, 0.8f, 1.8f);
         paint(palette::kLineWhite);
         glTranslatef(-0.04f, 0.0f, 0.0f);
@@ -228,12 +248,22 @@ void drawLandmark(const glm::vec3& base) {
     shapes::cylinder(kPlinthRadius - 0.35f, 0.04f, 32);
     glPopMatrix();
 
-    // The symbol stands on a mast; three spokes tie every arrow to it.
+    // Central mast
     const float inradius = 0.5f * kSymbolRadius;
     const float centreY = kPlinthHeight + kSymbolLift + inradius + 0.08f * kSymbolRadius;
     paint(palette::kSteelDark);
     shapes::cylinder(0.16f, centreY, 12);
-    glTranslatef(0.0f, centreY, 0.0f);
+    glPopMatrix();
+}
+
+void drawLandmarkArrows(const glm::vec3& base, float angleDeg) {
+    const float inradius = 0.5f * kSymbolRadius;
+    const float centreY = kPlinthHeight + kSymbolLift + inradius + 0.08f * kSymbolRadius;
+
+    glPushMatrix();
+    glTranslatef(base.x, base.y + centreY, base.z);
+    glRotatef(-angleDeg, 0.0f, 0.0f, 1.0f);  // continuous chasing-arrow rotation visible from gate
+    paint(palette::kSteelDark);
     for (int i = 0; i < 3; ++i) {
         glPushMatrix();
         glRotatef(120.0f * static_cast<float>(i), 0.0f, 0.0f, 1.0f);
