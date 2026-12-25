@@ -52,6 +52,8 @@ constexpr float kStationFrontZ = kCoasterPen.halfDepth - 0.2f - kStationSteps * 
 constexpr float kStationDepth = kStationFrontZ - kStationBackZ;
 constexpr float kStationCenterZ = (kStationBackZ + kStationFrontZ) / 2;
 
+constexpr float kWheelHalfDepth = 1.3f;
+
 struct StationTread {
     float z;
     float height;
@@ -266,18 +268,87 @@ void drawPicnicSet() {  // umbrella, table, two benches
 }
 
 void drawFountain() {
-    cylinder(0, 0.06f, 0, 2.2f, 0.32f, kTeal, 24);
-    cylinder(0, 0.38f, 0, 1.9f, 0.10f, {0.18f, 0.64f, 0.77f}, 24);
-    cylinder(0, 0.48f, 0, 0.28f, 1.2f, kGold);
-    glPushMatrix();
-    glTranslatef(0, 2.4f, 0);
-    glRotatef(25, 0, 0, 1);
-    glScalef(0.7f, 1.2f, 0.7f);
-    color(kCoral);
-    shapes::sphere(0.8f, 10, 6);
-    glPopMatrix();
-    cylinder(0, 3.32f, 0, 0.10f, FountainSpray::kNozzleHeightM - 3.32f, kGold, 8);
+    constexpr int kSlices = 12;
+    constexpr float kPoolLevelM = FountainSpray::kPoolSurfaceM;
+    const glm::vec3 water{0.18f, 0.64f, 0.77f};
+
+    struct Ring {
+        float radius, y;
+        glm::vec3 tint;
+    };
+    
+    const Ring profile[] = {
+        // Pool: raised rim, recessed water and flared pedestal.
+        {2.20f, 0.06f, kTeal},
+        {2.20f, 0.44f, kGold},
+        {2.15f, 0.54f, kGold},
+        {1.94f, 0.54f, kTeal},
+        {1.94f, kPoolLevelM, water},
+        {0.48f, kPoolLevelM, kCream},
+        {0.31f, 0.68f, kGold},
+        {0.31f, 0.75f, kCream},
+        {0.18f, 0.92f, kCream},
+        // Middle bowl and stem.
+        {0.16f, 1.26f, kCream},
+        {0.42f, 1.39f, kCream},
+        {0.62f, 1.59f, kGold},
+        {0.62f, 1.66f, kCream},
+        {0.55f, 1.66f, kTeal},
+        {0.55f, 1.62f, water},
+        {0.24f, 1.62f, kCream},
+        {0.13f, 1.85f, kCream},
+        // Upper bowl and spout.
+        {0.12f, 2.36f, kCream},
+        {0.31f, 2.48f, kCream},
+        {0.45f, 2.65f, kGold},
+        {0.45f, 2.71f, kCream},
+        {0.39f, 2.71f, kTeal},
+        {0.39f, 2.68f, water},
+        {0.17f, 2.68f, kCream},
+        {0.09f, 3.01f, kCream},
+        {0.065f, 3.28f, kGold},
+        {0.085f, FountainSpray::kNozzleHeightM, kGold}
+    };
+
+    // Ry(angle) * (1, 0, 0); repeat the first direction to close the seam.
+    std::array<glm::vec2, kSlices + 1> radial{};
+    for (int i = 0; i < kSlices; ++i) {
+        const float angle = 2.0f * kPi * i / kSlices;
+        radial[i] = {std::cos(angle), -std::sin(angle)};
+    }
+    radial.back() = radial.front();
+
+    const int count = static_cast<int>(sizeof(profile) / sizeof(profile[0]));
+    for (int i = 1; i < count; ++i) {
+        const Ring& a = profile[i - 1];
+        const Ring& b = profile[i];
+        const float dy = b.y - a.y, dr = b.radius - a.radius;
+        const float length = std::sqrt(dy * dy + dr * dr);
+        color(a.tint);
+        glBegin(GL_QUAD_STRIP);
+        for (const auto& d : radial) {
+            glNormal3f(dy * d.x / length, -dr / length, dy * d.y / length);
+            glVertex3f(b.radius * d.x, b.y, b.radius * d.y);
+            glVertex3f(a.radius * d.x, a.y, a.radius * d.y);
+        }
+        glEnd();
+    }
+
+    // Close the underside and the nozzle with opposite winding.
+    for (int side : {-1, 1}) {
+        const Ring& cap = profile[side < 0 ? 0 : count - 1];
+        color(cap.tint);
+        glNormal3f(0, static_cast<float>(side), 0);
+        glBegin(GL_TRIANGLE_FAN);
+        glVertex3f(0, cap.y, 0);
+        for (int i = 0; i <= kSlices; ++i) {
+            const auto& d = radial[side < 0 ? kSlices - i : i];
+            glVertex3f(cap.radius * d.x, cap.y, cap.radius * d.y);
+        }
+        glEnd();
+    }
 }
+
 
 // A geometric alphabet keeps signage independent of fonts and textures.
 std::array<unsigned, 7> glyph(char letter) {
@@ -476,7 +547,10 @@ void drawFerrisBase() {
 }
 
 void drawFerrisRims() {
-    for (float depth : {-0.75f, 0.75f}) {
+    for (float depth : {
+        -kWheelHalfDepth,
+        kWheelHalfDepth
+    }) {
         glPushMatrix();
         glTranslatef(0, 0, depth);
         glRotatef(90, 1, 0, 0);
@@ -491,9 +565,12 @@ void drawFerrisRims() {
 }
 
 void drawFerrisSpoke() {
-    for (float depth : {-0.75f, 0.75f})
-        beam({0, 0, depth}, {0, kWheelRadius, depth}, 0.13f, kSteel);
-    beam({0, kWheelRadius, -0.9f}, {0, kWheelRadius, 0.9f}, 0.18f, kGold);
+for (float depth : {
+    -kWheelHalfDepth,
+     kWheelHalfDepth
+})
+    beam({0, 0, depth}, {0, kWheelRadius, depth}, 0.13f, kSteel);
+    beam({0, kWheelRadius, -kWheelHalfDepth}, {0, kWheelRadius, kWheelHalfDepth}, 0.18f, kGold);
 }
 
 void drawSuspendedCabin(const glm::vec3& tint) {
@@ -852,7 +929,7 @@ public:
         carouselDegrees_ = wrappedAngle(frame.time, kCarouselDegreesPerSecond);
         for (int horse = 0; horse < kHorseCount; ++horse)
             horseOffsets_[horse] = horseHeight(frame.time, horse);
-        updateCoaster(frame.time);
+        updateCoaster(frame.dt);
         fountainSpray_.update(frame.dt);
     }
 
@@ -886,6 +963,7 @@ public:
         if (key == 'l') useLists_ = !useLists_;
         if (key == 'g') gateToggle_ = !gateToggle_;
         if (key == 'b') showCoasterPath_ = !showCoasterPath_;
+        if (key == 'v') constantSpeedMode_ = !constantSpeedMode_;
     }
 
     void reset() override {
@@ -898,6 +976,8 @@ public:
         carouselDegrees_ = 0;
         for (int horse = 0; horse < kHorseCount; ++horse)
             horseOffsets_[horse] = horseHeight(0, horse);
+        constantSpeedMode_ = wasConstantSpeed_ = false;
+        coasterCycle_ = coasterMeters_ = 0;
         updateCoaster(0);
         fountainSpray_.reset();
     }
@@ -938,10 +1018,35 @@ private:
         glPopMatrix();
     }
 
-    void updateCoaster(double seconds) {
-        const float cycle = static_cast<float>(std::fmod(seconds, coaster_.rideCycleSeconds()));
-        boomDegrees_ = boom_.angle(cycle);
-        const float center = coaster_.boardingDistance() + coaster_.travelDistance(cycle);
+    // Invert the normal ride's increasing distance curve only when leaving V mode.
+    float normalCycleAt(float meters) const {
+        if (meters <= 0) return 0;
+        float lo = kCoasterDwellSeconds;
+        float hi = coaster_.rideCycleSeconds();
+        constexpr int kSearchSteps = 24;
+        for (int i = 0; i < kSearchSteps; ++i) {
+            const float mid = (lo + hi) * 0.5f;
+            if (coaster_.travelDistance(mid) < meters) lo = mid;
+            else hi = mid;
+        }
+        return hi;
+    }
+
+    void updateCoaster(double dt) {
+        if (constantSpeedMode_) {
+            coasterMeters_ = std::fmod(coasterMeters_ + kCoasterCruiseMps * dt, coaster_.length());
+            // Use the closed keyframe at departure, even when passing the station.
+            boomDegrees_ = boom_.angle(kCoasterDwellSeconds);
+        } else {
+            if (wasConstantSpeed_)
+                coasterCycle_ = normalCycleAt(static_cast<float>(coasterMeters_));
+            coasterCycle_ = std::fmod(coasterCycle_ + dt, coaster_.rideCycleSeconds());
+            const float cycle = static_cast<float>(coasterCycle_);
+            coasterMeters_ = coaster_.travelDistance(cycle);
+            boomDegrees_ = boom_.angle(cycle);
+        }
+        wasConstantSpeed_ = constantSpeedMode_;
+        const float center = coaster_.boardingDistance() + static_cast<float>(coasterMeters_);
         for (int car = 0; car < kCoasterCars; ++car) {
             const float offset = (car - (kCoasterCars - 1) / 2.0f) * kCarSpacingM;
             carPoses_[car] = coaster_.atDistance(center + offset);
@@ -1175,6 +1280,10 @@ private:
     bool swapOrder_ = false;
     bool shiftParent_ = false;
     bool useLists_ = true;
+    bool constantSpeedMode_ = false;
+    bool wasConstantSpeed_ = false;
+    double coasterCycle_ = 0;
+    double coasterMeters_ = 0;  // Distance along the track from the boarding point.
 };
 
 } // namespace team13
