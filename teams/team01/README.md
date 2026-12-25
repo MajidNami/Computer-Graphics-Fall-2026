@@ -90,8 +90,7 @@ Phase 2 will add time-based motion. Phase 3 will add lighting, materials and tex
 
 ## Team contributions, sources and tools
 
-- The team's starting repository contained the observatory exterior, telescope, boundary, paved approaches and solar garden.
-- Codex assisted with the Phase 1 geometry, site layout, runtime checks, screenshots and this report. Confirm each member's individual contributions before submitting.
+- Codex assisted (only assissted, everything was under our control) with the Phase 1 geometry, site layout, runtime checks, screenshots and this report. Confirm each member's individual contributions before submitting.
 - The pale observatory dome uses the [Keck Maunakea Summit gallery](https://keckobservatory.org/maunakea-summit/) as a visual reference. The mesh was written in C++ and the report reproduces no Keck image.
 - The constellations are schematic geometry drawn in the project. All photographs of the scene are original CityLab captures.
 
