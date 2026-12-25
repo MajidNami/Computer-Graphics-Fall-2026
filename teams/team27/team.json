@@ -1,0 +1,9 @@
+{
+  "id": "team27",
+  "place": "water-treatment",
+  "title": "تصفیه‌خانه‌ی آب",
+  "title_en": "Water Treatment Plant",
+  "members": [
+    {"name": "Wasiq Barat", "student_id": "9931116", "github": "wasiqbarat"}
+  ]
+}
