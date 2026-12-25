@@ -7,6 +7,8 @@
 
 namespace team03 {
 
+inline constexpr float GardenBedHalfSize = 1.90f;
+
 struct GardenBed {
     Vec3 position;
     float treeScale;

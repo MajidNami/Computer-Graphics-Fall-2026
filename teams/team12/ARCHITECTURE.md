@@ -64,3 +64,19 @@ The interior decor revision brings the scene to **97,676** checker-counted verti
 - [x] M4. Ticket office and fan shop with accessible frontages and eight or more components each.
 - [ ] Verify complete plot coverage, all four structures, goal and tunnel geometry, final access and collider count, root-transform demonstration, and final visual/rubric evidence after integration.
 - [ ] Complete the README report and images, including student IDs, matrix and vertex experiments, contributions and AI use. Pack and submit after final verification.
+
+## Phase 2 architecture
+
+The Phase 1 checklist above records the earlier implementation. Phase 2 adds an Operations Center, a paved public route from the plaza spine and a dedicated cart lane behind the original parking stalls. The two fixed off-center pivots are the entrance canopy and Operations Center service door. The pitch's negative-X goal retains its static net, while the positive-X rear panel is drawn after the cached pitch so it can react to an impact.
+
+| Frame | Phase 2 reservation on SP-1 + SP-2 | Source |
+| --- | --- | --- |
+| Plot | Operations Center centered at (59, −41.7), 12 × 8 m. Service lane at (59, −34), 19 × 3.2 m. | [Layout](src/StadiumLayout.cpp), [Facilities](src/Facilities.cpp) |
+| Plot | Turnstile at (−7.7, 40.5), outside the main gate. Fountain at (27, 44), radius 2.45 m. | [Animated facilities](src/AnimatedFacilities.cpp), [Particles](src/Particles.cpp) |
+| Plot | Inner flag poles at (±11.8, 43.6) and outer poles at (±16.6, 46). Each flies away from the gate. | [Animated flags](src/AnimatedFlags.cpp) |
+| Stadium | Crane base at (10, 0.012, 24.75) inside the south pitch apron. Spidercam travels at y = 12. | [Crane](src/BroadcastCamera.cpp), [Spidercam](src/Spidercam.cpp) |
+| Pitch | Ball moves along the center of the positive-X goal and excites its rear net. | [Match](src/MatchAnimation.cpp), [Pitch](src/Pitch.cpp) |
+
+[`StadiumZone`](src/MyZone.cpp) owns all animation modules. The key handler queues requests and `update` consumes those requests along with `Frame::dt` and `Frame::time`. The match module emits an impact event for the fountain. `draw` reads the resulting poses in plot, stadium and pitch frames. `reset` clears the queue and restores every module's starting state, including the fountain's seed and staggered particle ages.
+
+The scene retains its static lists. The crane, Spidercam, cart, fountain basin and match ball also compile geometry in their local frames. The seating renderer batches the original compact meshes by row. Each seat's rigid transform is applied to its local vertices before submission while the section and row transforms stay on the matrix stack. This keeps all seat placements and checker-counted vertices. Flags, particles, live cables and the rear net submit small dynamic batches.

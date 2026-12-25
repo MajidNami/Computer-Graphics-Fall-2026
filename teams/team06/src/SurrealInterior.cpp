@@ -187,51 +187,118 @@ void figureSculpture() {
     limb({0.50f,1.24f,0.12f},{0.12f,0.88f,0.29f},0.085f,0.06f,stone);
 }
 
-void uncannyTree() {
-    constexpr Vec bark{0.38f,0.34f,0.32f};
-    constexpr std::array<Vec,5> spine{{{0,0,0},{0.10f,1.35f,0.07f},
-        {-0.05f,2.8f,0},{0.17f,4.0f,-0.05f},{0.02f,5.25f,0.03f}}};
-    for(int i=0;i<4;++i) limb(spine[i],spine[i+1],0.19f-i*0.028f,0.16f-i*0.028f,bark);
-    for(int i=0;i<8;++i) {
+namespace {
+
+constexpr Vec kTreeBark{0.38f,0.34f,0.32f};
+constexpr std::array<Vec,5> kTreeSpine{{{0,0,0},{0.10f,1.35f,0.07f},
+    {-0.05f,2.8f,0},{0.17f,4.0f,-0.05f},{0.02f,5.25f,0.03f}}};
+
+void treeBase() {
+    for(int i=0;i<4;++i) {
+        const float a=i*kPi*0.5f;
+        limb({0,0.19f,0},{0.60f*std::cos(a),0.015f,0.60f*std::sin(a)},0.15f,0.035f,kTreeBark);
+    }
+    ellipsoid({0,0.17f,0},{0.25f,0.19f,0.25f},palette::bronze);
+}
+
+void treeBranches(int first, int end) {
+    for(int i=first;i<end;++i) {
         const float side=i%2 ? 1.0f : -1.0f;
         const float y=1.6f+i*0.40f;
         const Vec root{0.05f,y,0}, elbow{side*(1.45f+0.13f*(i%3)),y+0.32f,(i%3-1)*0.45f};
         const Vec tip{side*(2.9f+0.17f*(i%3)),y+0.70f,(i%3-1)*0.73f};
-        limb(root,elbow,0.095f,0.050f,bark);
-        limb(elbow,tip,0.050f,0.012f,bark);
-        limb(elbow,elbow+Vec{side*0.63f,0.86f,0.21f},0.039f,0.009f,bark);
+        limb(root,elbow,0.095f,0.050f,kTreeBark);
+        limb(elbow,tip,0.050f,0.012f,kTreeBark);
+        limb(elbow,elbow+Vec{side*0.63f,0.86f,0.21f},0.039f,0.009f,kTreeBark);
     }
-    for(int i=0;i<4;++i) {
-        const float a=i*kPi*0.5f;
-        limb({0,0.19f,0},{0.60f*std::cos(a),0.015f,0.60f*std::sin(a)},0.15f,0.035f,bark);
-    }
+}
+
+void treeTrunk() {
+    for(int i=0;i<2;++i) limb(kTreeSpine[i],kTreeSpine[i+1],0.19f-i*0.028f,0.16f-i*0.028f,kTreeBark);
+    treeBranches(0,3);
+    ellipsoid(kTreeSpine[2],{0.18f,0.15f,0.18f},palette::bronze);
+}
+
+void treeCrown() {
+    for(int i=2;i<4;++i) limb(kTreeSpine[i],kTreeSpine[i+1],0.19f-i*0.028f,0.16f-i*0.028f,kTreeBark);
+    treeBranches(3,8);
     ellipsoid({0.02f,5.48f,0.05f},{0.48f,0.64f,0.45f},{0.76f,0.63f,0.62f});
     ellipsoid({0.19f,5.39f,0.34f},{0.23f,0.25f,0.17f},{0.48f,0.28f,0.30f});
 }
 
-void narrowingGallery() {
+constexpr std::array<void(*)(),3> kTreeParts{treeBase,treeTrunk,treeCrown};
+
+}  // namespace
+
+void compileUncannyTree(GLuint lists) {
+    for(GLuint part=0;part<kTreeParts.size();++part) {
+        glNewList(lists+part,GL_COMPILE);
+        kTreeParts[part]();
+        glEndList();
+    }
+}
+
+void uncannyTree(GLuint lists, float trunkDegrees, float crownDegrees) {
+    const auto drawPart = [lists](GLuint part) {
+        if(lists) glCallList(lists+part);
+        else kTreeParts[part]();
+    };
+    drawPart(0);
+
+    MatrixFrame trunk;
+    glRotatef(trunkDegrees,0,1,0);
+    drawPart(1);
+
+    MatrixFrame crown;
+    constexpr Vec joint=kTreeSpine[2];
+    glTranslatef(joint.x,joint.y,joint.z);
+    glRotatef(crownDegrees,0,1,0);
+    glTranslatef(-joint.x,-joint.y,-joint.z);
+    drawPart(2);
+}
+
+void narrowingGalleryFloor(float travelMetres) {
     constexpr int columns=16, rows=24;
-    constexpr float depth=17.0f;
+    constexpr float tileDepth=kNarrowingGalleryDepth/rows;
+    // Keep each accent with its row as the pattern scrolls through the shell.
+    const float shift=travelMetres/tileDepth;
+    const int wholeRows=static_cast<int>(shift);
+    const float fraction=shift-wholeRows;
     // Only the tile coordinates bend. The walking surface stays level.
-    const auto tile = [&](int column,int row) {
-        const float u=static_cast<float>(column)/columns, v=static_cast<float>(row)/rows;
-        const float trough=std::exp(-std::pow((u-0.62f)/0.23f,2));
+    const auto tile = [&](int column,float v) {
+        const float u=static_cast<float>(column)/columns;
+        const float trough=std::exp(-(u-0.62f)*(u-0.62f)/(0.23f*0.23f));
         const float left=-9.2f+7.2f*v, right=9.2f-7.2f*v;
         const float warped=(u-0.5f)*(1-0.24f*std::sin(kPi*v)*trough*4*u*(1-u))+0.5f;
         const float x=left+(right-left)*warped;
-        const float bend=2.7f*std::sin(kPi*u)*trough*std::sin(2*kPi*v);
-        return Vec{x,0.0f,-depth*v+bend};
+        // Preserve the lateral warp while every row advances at the same Z speed.
+        return Vec{x,0.0f,-kNarrowingGalleryDepth*v};
     };
     glBegin(GL_QUADS);
     glNormal3f(0,1,0);
-    for(int row=0;row<rows;++row) for(int column=0;column<columns;++column) {
-        const float u=(column+0.5f)/columns, v=(row+0.5f)/rows;
-        const float shade=1.0f-0.65f*std::exp(-std::pow((u-0.62f)/0.23f,2)-std::pow((v-0.54f)/0.24f,2));
-        color((row+column)%2 ? kIvory*shade : kBlack);
-        point(tile(column,row));point(tile(column+1,row));
-        point(tile(column+1,row+1));point(tile(column,row+1));
+    for(int row=0;row<=rows;++row) {
+        const float front=std::max(0.0f,(row-fraction)/rows);
+        const float back=std::min(1.0f,(row+1-fraction)/rows);
+        const int patternRow=(row+wholeRows)%rows;
+        if(front>=back) continue;
+        for(int column=0;column<columns;++column) {
+            const float u=(column+0.5f)/columns, v=(front+back)*0.5f;
+            const float shade=1.0f-0.65f*std::exp(-(u-0.62f)*(u-0.62f)/(0.23f*0.23f)-(v-0.54f)*(v-0.54f)/(0.24f*0.24f));
+            const bool pale=(patternRow+column)%2!=0;
+            const bool marker=(patternRow==3 && column>=3 && column<=5) ||
+                              (patternRow==11 && column>=7 && column<=10) ||
+                              (patternRow==20 && column>=11 && column<=14);
+            const Vec tileColor=pale ? kIvory*shade : kBlack;
+            color(marker ? Vec{0.35f} : tileColor);
+            point(tile(column,front));point(tile(column+1,front));
+            point(tile(column+1,back));point(tile(column,back));
+        }
     }
     glEnd();
+}
+
+void narrowingGallery() {
+    constexpr float depth=kNarrowingGalleryDepth;
     // A continuous striped shell narrows and sags above the flat optical floor.
     constexpr int bands=64, roofColumns=10;
     const auto roof = [&](int column,int band) {

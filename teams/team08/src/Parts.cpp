@@ -17,8 +17,9 @@ const Rgb kGlass{0.42f, 0.60f, 0.72f};
 const Rgb kDoorGlass{0.55f, 0.72f, 0.80f};
 const Rgb kSignColours[] = {{0.85f, 0.25f, 0.30f}, {0.20f, 0.55f, 0.80f}, {0.95f, 0.70f, 0.15f},
                             {0.30f, 0.65f, 0.40f}, {0.60f, 0.35f, 0.70f}, {0.95f, 0.50f, 0.20f}};
-const Rgb kCarPaint[kCarColours] = {{0.80f, 0.12f, 0.12f}, {0.92f, 0.92f, 0.94f}, {0.12f, 0.14f, 0.18f},
-                                      {0.15f, 0.35f, 0.70f}, {0.65f, 0.67f, 0.70f}, {0.95f, 0.75f, 0.20f}};
+const Rgb kCarPaint[kCarColours + 1] = {{0.80f, 0.12f, 0.12f}, {0.92f, 0.92f, 0.94f}, {0.12f, 0.14f, 0.18f},
+                                          {0.15f, 0.35f, 0.70f}, {0.65f, 0.67f, 0.70f}, {0.95f, 0.75f, 0.20f},
+                                          {0.98f, 0.45f, 0.08f}};
 
 constexpr float kMullion = 0.24f;  // width of a facade mullion
 }  // namespace
@@ -48,9 +49,10 @@ void drawTree() {
     glPopMatrix();
 }
 
-void drawCar(int colourIndex) {
-    const Rgb& paint = kCarPaint[colourIndex % kCarColours];
+namespace {
+constexpr float kWheelX = 0.8f, kWheelZ = 1.35f, kWheelRadius = 0.33f, kWheelWidth = 0.24f;
 
+void drawCarBody(const Rgb& paint) {
     colour(paint);  // body
     glPushMatrix();
     glTranslatef(0.0f, 0.65f, 0.0f);
@@ -70,16 +72,51 @@ void drawCar(int colourIndex) {
         scaledBox(0.35f, 0.15f, 0.04f);
         glPopMatrix();
     }
+}
 
-    glColor3f(0.08f, 0.08f, 0.08f);  // wheels: cylinders turned about z to lie along x
-    const float wheelX = 0.8f, wheelZ = 1.35f, wheelRadius = 0.33f, wheelWidth = 0.24f;
+// One wheel in its axle frame (origin on the axle at the wheel centre):
+// a cylinder turned about z to lie along x, and a light hub bar so that
+// its spin can be seen.
+void drawCarWheel() {
+    glColor3f(0.08f, 0.08f, 0.08f);
+    glPushMatrix();
+    glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
+    glTranslatef(0.0f, -kWheelWidth * 0.5f, 0.0f);
+    shapes::cylinder(kWheelRadius, kWheelWidth, 10);
+    glPopMatrix();
+    glColor3f(0.75f, 0.75f, 0.78f);
+    scaledBox(kWheelWidth + 0.02f, 0.4f, 0.09f);
+}
+}  // namespace
+
+void drawCar(int colourIndex) {
+    drawCarBody(kCarPaint[colourIndex % kCarColours]);
     for (float sx : {-1.0f, 1.0f}) {
         for (float sz : {-1.0f, 1.0f}) {
             glPushMatrix();
-            glTranslatef(sx * wheelX, wheelRadius, sz * wheelZ);
-            glRotatef(90.0f, 0.0f, 0.0f, 1.0f);
-            glTranslatef(0.0f, -wheelWidth * 0.5f, 0.0f);
-            shapes::cylinder(wheelRadius, wheelWidth, 10);
+            glTranslatef(sx * kWheelX, kWheelRadius, sz * kWheelZ);
+            drawCarWheel();
+            glPopMatrix();
+        }
+    }
+}
+
+void drawMovingCar(int colourIndex, float wheelDegrees, float steerDegrees, float pitchDegrees) {
+    // Body pitched about the axle line: p = (0, r, 0) in the car frame.
+    glPushMatrix();
+    glTranslatef(0.0f, kWheelRadius, 0.0f);    // T(p)
+    glRotatef(pitchDegrees, 1.0f, 0.0f, 0.0f);  // R: +x pitch dips the nose (+z) down
+    glTranslatef(0.0f, -kWheelRadius, 0.0f);   // T(-p)
+    drawCarBody(kCarPaint[colourIndex % (kCarColours + 1)]);
+    glPopMatrix();
+
+    for (float sx : {-1.0f, 1.0f}) {
+        for (float sz : {-1.0f, 1.0f}) {
+            glPushMatrix();
+            glTranslatef(sx * kWheelX, kWheelRadius, sz * kWheelZ);       // the axle frame
+            if (sz > 0.0f) glRotatef(steerDegrees, 0.0f, 1.0f, 0.0f);   // front wheels steer about y
+            glRotatef(wheelDegrees, 1.0f, 0.0f, 0.0f);                    // spin about the axle (x)
+            drawCarWheel();
             glPopMatrix();
         }
     }
@@ -199,8 +236,12 @@ void drawFacadeBay(float width, float height, int signColour) {
     }
 }
 
-void drawEntranceBay(float width, float height, float openDegrees) {
-    const float leafWidth = 1.4f, leafHeight = 2.5f, headerY = 2.75f;
+namespace {
+constexpr float kLeafWidth = 1.4f, kLeafHeight = 2.5f;
+}  // namespace
+
+void drawEntranceBay(float width, float height) {
+    const float leafWidth = kLeafWidth, headerY = 2.75f;
     const float sideWidth = (width - 2.0f * kMullion - 2.0f * leafWidth) * 0.5f;
 
     colour(kFrame);
@@ -226,25 +267,26 @@ void drawEntranceBay(float width, float height, float openDegrees) {
         scaledBox(sideWidth, headerY - 0.15f, 0.08f);
         glPopMatrix();
     }
+}
 
-    colour(kDoorGlass);
-    glPushMatrix();  // left leaf, closed
-    glTranslatef(-leafWidth * 0.5f, leafHeight * 0.5f, 0.08f);
-    scaledBox(leafWidth - 0.04f, leafHeight, 0.06f);
-    glPopMatrix();
-
-    // Right leaf, half open: it turns about its hinge on its right edge.
-    // In the leaf's own frame (origin at its centre) the hinge is p = (w/2, 0, 0).
-    glPushMatrix();
-    glTranslatef(leafWidth * 0.5f, leafHeight * 0.5f, 0.08f);  // place the leaf centre
-    glTranslatef(leafWidth * 0.5f, 0.0f, 0.0f);                 // T(p)
-    glRotatef(openDegrees, 0.0f, 1.0f, 0.0f);                  // R
-    glTranslatef(-leafWidth * 0.5f, 0.0f, 0.0f);                // T(-p)
-    scaledBox(leafWidth - 0.04f, leafHeight, 0.06f);
-    colour(kFrame);
-    glTranslatef(-leafWidth * 0.35f, 0.0f, 0.06f);
-    scaledBox(0.04f, 0.9f, 0.04f);  // handle bar
-    glPopMatrix();
+void drawEntranceLeaves(float openDegrees) {
+    const float w = kLeafWidth;
+    // side = -1: left leaf, hinged on its left edge; side = +1: right leaf,
+    // hinged on its right edge. In a leaf's own frame (origin at its centre)
+    // the hinge is p = (side * w/2, 0, 0); both leaves swing out towards +z.
+    for (float side : {-1.0f, 1.0f}) {
+        glPushMatrix();
+        glTranslatef(side * w * 0.5f, kLeafHeight * 0.5f, 0.08f);  // the leaf frame (closed)
+        glTranslatef(side * w * 0.5f, 0.0f, 0.0f);                 // T(p)
+        glRotatef(side * openDegrees, 0.0f, 1.0f, 0.0f);           // R = Ry(+-angle)
+        glTranslatef(-side * w * 0.5f, 0.0f, 0.0f);                // T(-p)
+        colour(kDoorGlass);
+        scaledBox(w - 0.04f, kLeafHeight, 0.06f);
+        colour(kFrame);
+        glTranslatef(-side * w * 0.35f, 0.0f, 0.06f);
+        scaledBox(0.04f, 0.9f, 0.04f);  // handle bar, near the meeting edge
+        glPopMatrix();
+    }
 }
 
 }  // namespace team08

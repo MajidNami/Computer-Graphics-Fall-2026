@@ -29,11 +29,23 @@ void tiledRect(const Rect& r, float tile) {
     flatRect(r, kPlazaY);
     setColor(palette::kPavingDark);
     const int nx = static_cast<int>(r.w / tile), nz = static_cast<int>(r.d / tile);
-    for (int i = 0; i < nx; ++i)
-        for (int j = 0; j < nz; ++j)
-            if ((i + j) % 2 == 0)
-                flatRect(r.cx - 0.5f * r.w + tile * (static_cast<float>(i) + 0.5f), kTileY,
-                         r.cz - 0.5f * r.d + tile * (static_cast<float>(j) + 0.5f), tile, tile);
+    // Batch all darker tiles into one GL_QUADS call (same tiles and positions).
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int i = 0; i < nx; ++i) {
+        for (int j = 0; j < nz; ++j) {
+            if ((i + j) % 2 != 0) continue;
+            const float cx = r.cx - 0.5f * r.w + tile * (static_cast<float>(i) + 0.5f);
+            const float cz = r.cz - 0.5f * r.d + tile * (static_cast<float>(j) + 0.5f);
+            const float x0 = cx - 0.5f * tile, x1 = cx + 0.5f * tile;
+            const float z0 = cz - 0.5f * tile, z1 = cz + 0.5f * tile;
+            glVertex3f(x0, kTileY, z1);
+            glVertex3f(x1, kTileY, z1);
+            glVertex3f(x1, kTileY, z0);
+            glVertex3f(x0, kTileY, z0);
+        }
+    }
+    glEnd();
 }
 
 // A band that follows the circuit, `offset` metres to the side of the centre line.
@@ -52,6 +64,22 @@ void ribbon(const Circuit& c, float offset, float width, float y, size_t first, 
     glEnd();
 }
 
+// One quad of a ribbon between two consecutive centre-line samples. Vertices
+// follow the same order as the old GL_QUAD_STRIP pair, so the shape is identical.
+void ribbonQuad(const Circuit& c, float offset, float width, float y, size_t i0, size_t i1) {
+    const size_t n = c.points.size();
+    const glm::vec2 side0(-c.tangents[i0].y, c.tangents[i0].x);
+    const glm::vec2 side1(-c.tangents[i1 % n].y, c.tangents[i1 % n].x);
+    const glm::vec2 a0 = c.points[i0] + side0 * (offset - 0.5f * width);
+    const glm::vec2 b0 = c.points[i0] + side0 * (offset + 0.5f * width);
+    const glm::vec2 a1 = c.points[i1 % n] + side1 * (offset - 0.5f * width);
+    const glm::vec2 b1 = c.points[i1 % n] + side1 * (offset + 0.5f * width);
+    glVertex3f(a0.x, y, a0.y);
+    glVertex3f(b0.x, y, b0.y);
+    glVertex3f(b1.x, y, b1.y);
+    glVertex3f(a1.x, y, a1.y);
+}
+
 void drawCircuit(const Circuit& c) {
     const size_t n = c.points.size();
     setColor(palette::kAsphalt);
@@ -59,13 +87,29 @@ void drawCircuit(const Circuit& c) {
     setColor(palette::kLineWhite);  // edge lines
     ribbon(c, c.roadHalfWidth - 0.35f, 0.15f, kMarkingY, 0, n);
     ribbon(c, -(c.roadHalfWidth - 0.35f), 0.15f, kMarkingY, 0, n);
-    setColor(palette::kLineYellow);  // dashed centre line: two samples drawn, two skipped
-    for (size_t i = 0; i < n; i += 4) ribbon(c, 0.0f, 0.15f, kMarkingY, i, 2);
-    for (size_t i = 0; i < n; i += 2) {  // red and white kerbs on both edges
-        setColor((i / 2) % 2 == 0 ? palette::kRed : palette::kWhite);
-        ribbon(c, c.roadHalfWidth + 0.25f, 0.5f, kMarkingY, i, 2);
-        ribbon(c, -(c.roadHalfWidth + 0.25f), 0.5f, kMarkingY, i, 2);
+
+    // Dashed centre line: two samples drawn, two skipped, batched in one call.
+    setColor(palette::kLineYellow);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (size_t i = 0; i < n; i += 4) {
+        ribbonQuad(c, 0.0f, 0.15f, kMarkingY, i, i + 1);
+        ribbonQuad(c, 0.0f, 0.15f, kMarkingY, i + 1, i + 2);
     }
+    glEnd();
+
+    // Red and white kerbs on both edges, batched in one call.
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (size_t i = 0; i < n; i += 2) {
+        setColor((i / 2) % 2 == 0 ? palette::kRed : palette::kWhite);
+        for (float side : {1.0f, -1.0f}) {
+            const float offset = side * (c.roadHalfWidth + 0.25f);
+            ribbonQuad(c, offset, 0.5f, kMarkingY, i, i + 1);
+            ribbonQuad(c, offset, 0.5f, kMarkingY, i + 1, i + 2);
+        }
+    }
+    glEnd();
 }
 
 void drawBay(const Rect& pad) {
@@ -192,7 +236,6 @@ void drawScenery(const SitePlan& plan) {
         glPopMatrix();
     };
     for (const Bay& b : plan.bays) placeCar(b.car);
-    for (const CarSpot& c : plan.circuitCars) placeCar(c);
 }
 
 void addSceneryColliders(Context& ctx, const SitePlan& plan) {
@@ -209,7 +252,6 @@ void addSceneryColliders(Context& ctx, const SitePlan& plan) {
         addColliderBox(ctx, frameAt(c.position.x, c.position.z, c.yawDegrees), {-l, 0.0f, -w}, {l, 1.5f, w});
     };
     for (const Bay& b : plan.bays) carCollider(b.car);
-    for (const CarSpot& c : plan.circuitCars) carCollider(c);
     for (size_t i = 0; i + 1 < plan.hedgeEdges.size(); i += 2)
         addPlotCollider(ctx, plan.hedgeEdges[i], 0.0f, plan.halfDepth - 2.2f, plan.hedgeEdges[i + 1], kHedgeHeight, plan.halfDepth - 1.0f);
 }

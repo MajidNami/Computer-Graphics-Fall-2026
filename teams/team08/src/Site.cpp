@@ -14,7 +14,6 @@ constexpr float kPathY = 0.03f;
 constexpr float kInlayY = 0.04f;
 constexpr float kPlazaY = 0.05f;
 
-constexpr float kFountainRadius = 4.2f;
 constexpr float kCrossPathHalfWidth = 1.5f;
 
 // A flat rectangle on the ground, from (x0, z0) to (x1, z1), at height y.
@@ -61,10 +60,21 @@ void drawGround(const SiteLayout& L) {
     const float driveZ0 = L.garage.z + kGarageDepth * 0.5f;
     glColor3f(0.27f, 0.28f, 0.30f);
     groundRect(L.driveX - L.driveHalfWidth, driveZ0, L.driveX + L.driveHalfWidth, L.halfDepth, kPathY);
+    const float pickupStart = L.pickup.z - kPickupRadius;  // the dashes stop at the turnaround
     glColor3f(0.95f, 0.95f, 0.90f);
-    for (float z = driveZ0 + 1.0f; z < L.halfDepth - 1.0f; z += 3.0f) {
+    for (float z = driveZ0 + 1.0f; z + 1.5f < pickupStart; z += 3.0f) {
         groundRect(L.driveX - 0.08f, z, L.driveX + 0.08f, z + 1.5f, kInlayY);
     }
+
+    // Phase 2: the pick-up turnaround, a paved circle round a planted island.
+    glColor3f(0.27f, 0.28f, 0.30f);
+    glPushMatrix();
+    glTranslatef(L.pickup.x, kPathY, L.pickup.z);
+    shapes::disk(kPickupRadius, 40);
+    glPopMatrix();
+    glColor3f(0.95f, 0.80f, 0.15f);  // a yellow pick-up line along the kerb side
+    groundRect(L.pickup.x - 2.5f, L.pickup.z + kPickupRadius - 0.5f, L.pickup.x + 2.5f,
+               L.pickup.z + kPickupRadius - 0.35f, kInlayY);
     // A zebra crossing where the path meets the driveway.
     for (float x = L.driveX - L.driveHalfWidth + 0.4f; x < L.driveX + L.driveHalfWidth; x += 1.0f) {
         groundRect(x, L.crossPathZ - kCrossPathHalfWidth, x + 0.5f, L.crossPathZ + kCrossPathHalfWidth, kInlayY);
@@ -102,13 +112,36 @@ void drawFountain(const RevolvedDome& dome) {
     dome.draw();
     glPopMatrix();
 
-    glColor3f(0.45f, 0.70f, 0.88f);  // water in the bowl and the jet
+    glColor3f(0.45f, 0.70f, 0.88f);  // water in the bowl
     glPushMatrix();
     glTranslatef(0.0f, 2.22f, 0.0f);
     shapes::disk(1.65f, 24);
-    shapes::cylinder(0.06f, 1.2f, 8);
-    glTranslatef(0.0f, 1.3f, 0.0f);
-    shapes::sphere(0.25f, 8, 6);
+    glColor3f(0.70f, 0.69f, 0.66f);  // the nozzle; the jets are particles (FountainJets)
+    shapes::cylinder(0.08f, 0.25f, 8);
+    glPopMatrix();
+
+    glColor3f(0.55f, 0.55f, 0.53f);  // eight small nozzles on the rim for the arcing jets
+    for (int k = 0; k < 8; ++k) {
+        glPushMatrix();
+        glRotatef(45.0f * static_cast<float>(k), 0.0f, 1.0f, 0.0f);
+        glTranslatef(0.0f, 0.6f, kFountainRadius - 0.5f);
+        shapes::cylinder(0.07f, 0.15f, 6);
+        glPopMatrix();
+    }
+}
+
+// The island in the middle of the pick-up turnaround: a kerb, grass and a shrub.
+void drawPickupIsland() {
+    glColor3f(0.78f, 0.77f, 0.74f);
+    shapes::cylinder(kPickupIslandRadius, 0.15f, 24);
+    glColor3f(0.36f, 0.55f, 0.27f);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.16f, 0.0f);
+    shapes::disk(kPickupIslandRadius - 0.15f, 24);
+    glPopMatrix();
+    glPushMatrix();
+    glTranslatef(0.0f, 0.15f, 0.0f);
+    drawPlanter();
     glPopMatrix();
 }
 
@@ -133,6 +166,11 @@ void drawSite(const SiteLayout& layout, const RevolvedDome& dome) {
     drawFountain(dome);
     glPopMatrix();
 
+    glPushMatrix();
+    glTranslatef(layout.pickup.x, layout.pickup.y, layout.pickup.z);
+    drawPickupIsland();
+    glPopMatrix();
+
     drawEach(layout.trees, drawTree);
     drawEach(layout.lamps, drawLampPost);
     drawEach(layout.benches, [] { props::bench(); });
@@ -143,6 +181,8 @@ void addSiteColliders(Context& ctx, const SiteLayout& layout) {
     const Placement& f = layout.fountain;
     ctx.addCollider({f.x - kFountainRadius, 0.0f, f.z - kFountainRadius},
                     {f.x + kFountainRadius, 0.6f, f.z + kFountainRadius});
+    const Placement& p = layout.pickup;  // the planter on the turnaround island
+    ctx.addCollider({p.x - 0.6f, 0.0f, p.z - 0.6f}, {p.x + 0.6f, 1.0f, p.z + 0.6f});
     for (const Placement& t : layout.trees) {
         ctx.addCollider({t.x - 0.3f, 0.0f, t.z - 0.3f}, {t.x + 0.3f, 3.0f, t.z + 0.3f});
     }

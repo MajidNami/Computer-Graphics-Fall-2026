@@ -13,7 +13,7 @@ constexpr float GridSpacing = 10.0f;
 constexpr float EdgeMargin = 5.0f;
 constexpr float GardenClearance = 2.5f;
 
-constexpr float BedSize = 3.8f;
+constexpr float BedSize = 2.0f * GardenBedHalfSize;
 constexpr float BedHeight = 0.2f;
 constexpr float GroundHeight = 0.01f;
 
@@ -47,7 +47,8 @@ void drawTree() {
     trunk.position = {0.0f, 0.9f, 0.0f};
     trunk.scale = {0.3f, 1.8f, 0.3f};
 
-    drawing::drawBox(trunk, colors::DarkWood);
+    // The canopy encloses the upper end and the planting bed covers the foot.
+    drawing::drawBox(trunk, colors::DarkWood, drawing::BoxTop | drawing::BoxBottom);
 
     // Tree canopy.
     glPushMatrix();
@@ -57,7 +58,7 @@ void drawTree() {
     glTranslatef(0.0f, 2.15f, 0.0f);
     glScalef(1.0f, 1.2f, 1.0f);
 
-    citylab::shapes::sphere(1.05f, 8, 6);
+    drawing::drawSphere(1.05f, 8, 6);
 
     glPopMatrix();
 }
@@ -70,7 +71,7 @@ void drawGardenBed(const GardenBed& garden) {
 
     bed.scale = {BedSize, BedHeight, BedSize};
 
-    drawing::drawBox(bed, SoilColor);
+    drawing::drawBox(bed, SoilColor, drawing::BoxBottom);
 
     // Place the tree on the planting bed.
     glPushMatrix();

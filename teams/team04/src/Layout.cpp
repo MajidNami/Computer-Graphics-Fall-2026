@@ -50,18 +50,33 @@ Layout makeLayout(const citylab::PlotInfo& plot) {
     L.kioskYaw = -90.0f;  // the counter faces the carpet (-x)
     L.landmark = {-15.0f, 0.0f, hd - 18.0f};
     L.billboard = {15.0f, 0.0f, hd - 16.0f};
+    L.crane = {11.0f, 0.0f, hd - 23.0f};  // right of the carpet, seen from the gate
 
     // The open-air cinema: the screen at the back of the left area, rows of
     // seats facing it.
     const float openAirCentreX = (L.openAirGround.x0 + L.openAirGround.x1) / 2.0f;
     L.screen = {openAirCentreX, 0.0f, -hd + 5.0f};
     L.firstRowZ = L.screen.z + 9.0f;
+    L.projectorZ = L.openAirGround.z1 - 3.5f;  // the lens on the booth's front (Site.cpp)
 
     // The parking: two rows of bays on either side of an aisle, behind a
     // barrier at the plaza.
     L.parkingAisleX = (L.parking.x0 + L.parking.x1) / 2.0f;
     L.barrierZ = L.parking.z1 - 1.0f;
     L.bayFirstZ = -hd + 5.0f;
+    // A short driveway from the plaza to the barrier; the valet car waits on
+    // it and drives down the aisle to the far end.
+    L.driveway = {L.parkingAisleX - 2.6f, L.parking.z1, L.parkingAisleX + 2.6f, L.barrierZ + 10.0f};
+    L.valetWaitZ = L.barrierZ + 6.0f;
+    L.valetParkZ = L.bayFirstZ + 7.0f;
+
+    // The drone's loop: over the front of the plaza, along the right, over
+    // the building and back along the left. Heights clear the building
+    // (16.6 m) and the blade sign (18.5 m).
+    L.droneWaypoints = {{0.0f, 16.0f, hd - 12.0f},          {hw - 18.0f, 15.0f, hd - 22.0f},
+                        {hw - 14.0f, 19.0f, 2.0f},           {12.0f, 24.0f, L.building.z + 7.0f},
+                        {-12.0f, 24.0f, L.building.z + 7.0f}, {-(hw - 14.0f), 21.0f, 2.0f},
+                        {-(hw - 18.0f), 15.0f, hd - 22.0f}};
 
     // Cars: which bays are taken. Left row faces +x, right row faces -x.
     const Rgb paints[] = {{0.75f, 0.10f, 0.10f}, {0.15f, 0.25f, 0.60f}, {0.90f, 0.90f, 0.88f},
@@ -77,17 +92,15 @@ Layout makeLayout(const citylab::PlotInfo& plot) {
         L.cars.push_back({{L.parkingAisleX + kCarRowOffset, L.bayFirstZ + bay * L.baySpacing, -90.0f, 1.0f},
                           paints[paint++ % 9]});
 
-    // Movie posters on both sides of the carpet, turned to face it.
-    const Rgb posterColours[][2] = {{{0.10f, 0.15f, 0.40f}, {0.95f, 0.75f, 0.20f}},
-                                    {{0.55f, 0.08f, 0.10f}, {0.95f, 0.95f, 0.90f}},
-                                    {{0.08f, 0.35f, 0.30f}, {0.90f, 0.55f, 0.20f}},
-                                    {{0.30f, 0.10f, 0.40f}, {0.30f, 0.85f, 0.90f}},
-                                    {{0.12f, 0.12f, 0.12f}, {0.90f, 0.20f, 0.20f}},
-                                    {{0.80f, 0.45f, 0.10f}, {0.15f, 0.15f, 0.30f}}};
-    const float posterZ[] = {4.0f, 14.0f, 24.0f};
-    for (int i = 0; i < 3; ++i) {
-        L.posters.push_back({{-5.5f, posterZ[i], 90.0f, 1.0f}, posterColours[2 * i][0], posterColours[2 * i][1]});
-        L.posters.push_back({{5.5f, posterZ[i], -90.0f, 1.0f}, posterColours[2 * i + 1][0], posterColours[2 * i + 1][1]});
+    // Film posters on both sides of the carpet, turned to face it: the
+    // classics on the left, the newer films on the right, ending with the
+    // film that is coming soon.
+    const Poster leftPosters[] = {kTwelveAngryMen, kTheKid, kCinemaParadiso, kChildrenOfHeaven};
+    const Poster rightPosters[] = {kEternalSunshine, kTheDeparted, kInterstellar, kAvengersDoomsday};
+    for (int i = 0; i < 4; ++i) {
+        const float z = 4.0f + 9.0f * i;
+        L.posters.push_back({{-5.5f, z, 90.0f, 1.0f}, leftPosters[i]});
+        L.posters.push_back({{5.5f, z, -90.0f, 1.0f}, rightPosters[i]});
     }
 
     // Trees: a row along the street and two pairs on the side lawns. A crown
@@ -103,6 +116,15 @@ Layout makeLayout(const citylab::PlotInfo& plot) {
     L.trees.push_back({hw - 5.0f, 20.0f, 70.0f, 0.95f});
     L.trees.push_back({-(hw - 5.0f), 4.0f, 100.0f, 0.9f});
     L.trees.push_back({hw - 5.0f, 4.0f, 130.0f, 1.05f});
+
+    // Velvet ropes on gold posts along the carpet, from the steps to the lawn.
+    L.ropePostX = kCarpetHalfWidth + 0.6f;
+    for (float z = facadeZ + 6.0f; z <= hd - kFrontLawnDepth; z += 3.0f) L.ropePostZ.push_back(z);
+
+    // Searchlights on the lobby roof (12.6 m + its 0.8 m slab), 2 m in from its front corners.
+    const float roofY = building::kPodiumHeight + building::kStoreys * building::kStoreyHeight + 0.8f;
+    for (float side : {-1.0f, 1.0f})
+        L.searchlights.push_back({side * (building::kWidth / 2.0f - 2.0f), roofY, facadeZ - 2.0f});
 
     // Lamps beside the carpet, benches facing it.
     for (float z = 9.0f; z < hd - 8.0f; z += 10.0f) {

@@ -61,30 +61,35 @@ void officeSolid(citylab::Context& ctx, float x, float y, float z,
     ctx.addCollider(center - half, center + half);
 }
 
-void attendant(citylab::Context& ctx, float x, float y, float z, float yaw, Color skin,
-               bool refueling = false) {
+void attendant(float x, float y, float z, const RefuelPose& pose, Color skin) {
     constexpr Color uniform{.18f, .31f, .29f};
     constexpr Color vest{.96f, .57f, .16f};
     glPushMatrix();
     glTranslatef(x, y, z);
-    glRotatef(yaw, 0, 1, 0);
+    glRotatef(pose.yaw, 0, 1, 0);
     for (float side : {-1.f, 1.f}) {
-        block(side * .10f, .39f, 0, .155f, .65f, .17f, uniform);
-        block(side * .10f, .065f, .035f, .165f, .13f, .27f, steel);
-        if (refueling && side < 0) {
-            const glm::vec3 shoulder{-.237f, 1.188f, .037f};
-            const glm::vec3 elbow{-.278f, .900f, .236f};
-            const glm::vec3 wrist{-.245f, .856f, .609f};
-            tube(shoulder, elbow, .063f, uniform);
-            tube(elbow, wrist, .053f, uniform);
-            ellipsoid({-.245f, .856f, .656f}, {.047f, .046f, .067f}, skin, 8, 3);
+        const float step=side*pose.stride;
+        tube({side*.10f,.70f,0},{side*.10f,.13f,step},.078f,uniform,6);
+        block(side*.10f,.065f+std::max(0.f,step*.35f),.035f+step,.165f,.13f,.27f,steel);
+        if(side<0) {
+            const float a=glm::radians(pose.yaw);
+            const auto v=pose.hand-pose.body;
+            const glm::vec3 hand{std::cos(a)*v.x-std::sin(a)*v.z,v.y,
+                                 std::sin(a)*v.x+std::cos(a)*v.z};
+            const glm::vec3 shoulder{-.237f,1.188f,.037f};
+            // Elbow bends down and slightly outward; the hand stays on the grip.
+            const glm::vec3 elbow=glm::mix(shoulder,hand,.49f)+glm::vec3{-.035f,-.105f,0};
+            tube(shoulder,elbow,.063f,uniform,6);
+            tube(elbow,hand,.053f,uniform,6);
+            ellipsoid(hand,{.047f,.046f,.06f},skin,8,3);
             continue;
         }
         glPushMatrix();
-        glTranslatef(side * .256f, 1.07f, .018f);
-        glRotatef(side * 14.f, 0, 0, 1);
-        block(0, .09f, 0, .105f, .35f, .128f, uniform);
-        block(0, -.10f, 0, .087f, .10f, .095f, skin);
+        glTranslatef(side*.256f,1.07f,.018f);
+        glRotatef(side*14.f,0,0,1);
+        glRotatef(pose.stride*110.f,1,0,0);
+        block(0,.09f,0,.105f,.35f,.128f,uniform);
+        block(0,-.10f,0,.087f,.10f,.095f,skin);
         glPopMatrix();
     }
     block(0, 1.02f, 0, .40f, .51f, .235f, vest);
@@ -93,15 +98,14 @@ void attendant(citylab::Context& ctx, float x, float y, float z, float yaw, Colo
     ellipsoid({0, 1.338f, 0}, {.052f, .081f, .051f}, skin * .96f, 8, 4);
     block(0, 1.300f, .042f, .19f, .066f, .150f, uniform);
     glTranslatef(0, -.017f, 0);
-    if (refueling) {
-        glTranslatef(0, 1.42f, 0);
-        glRotatef(-11.f, 0, 1, 0);
-        glRotatef(12.f, 1, 0, 0);
-        glTranslatef(0, -1.42f, 0);
+    if (pose.pumping) {
+        glTranslatef(0,1.42f,0);
+        glRotatef(9.f,1,0,0);
+        glTranslatef(0,-1.42f,0);
     }
     attendantHead(skin);
     glPopMatrix();
-    ctx.addCollider({x - .30f, y, z - .25f}, {x + .30f, y + 1.66f, z + .25f});
+
 }
 
 void office(citylab::Context& ctx) {
@@ -194,24 +198,42 @@ void office(citylab::Context& ctx) {
 void buildStaffFacilities(citylab::Context& ctx, float pumpX, float pumpZ) {
     office(ctx);
     buildFuelCar(ctx, pumpX - 3.30f, pumpZ);
-    attendant(ctx, pumpX - 1.50f, .024f, pumpZ + 1.34f, -90, {.79f, .57f, .41f}, true);
+    ctx.addCollider({pumpX - 1.80f, .024f, pumpZ + 1.09f},
+                    {pumpX - 1.20f, 1.684f, pumpZ + 1.59f});
 
     const float inletZ = pumpZ + 1.095f;
     const float inletX = pumpX - 2.34f;
     block(inletX, .810f, inletZ, .042f, .123f, .173f, steel);
     block(inletX + .04f, .816f, inletZ + .104f, .092f, .115f, .032f, {.58f, .24f, .18f});
-    block(pumpX - 2.119f, .872f, inletZ, .139f, .052f, .064f, jade);
-    block(pumpX - 2.081f, .823f, inletZ, .045f, .070f, .041f, steel);
-    tube({pumpX - 2.173f, .877f, inletZ}, {inletX, .811f, inletZ}, .018f, ivory);
-    tube({pumpX - 2.025f, .839f, inletZ}, {pumpX - 2.071f, .870f, inletZ}, .029f, ivory);
-    tube({pumpX - 2.088f, .836f, inletZ}, {pumpX - 2.176f, .834f, inletZ}, .011f, amber, 5);
-    const std::array<glm::vec3, 8> hose{{
-        {pumpX - .555f, 1.56f, pumpZ + .13f}, {pumpX - .792f, 1.23f, pumpZ + .17f},
-        {pumpX - 1.04f, .64f, pumpZ + .26f}, {pumpX - 1.33f, .33f, pumpZ + .39f},
-        {pumpX - 1.65f, .28f, pumpZ + .61f}, {pumpX - 1.86f, .38f, pumpZ + .83f},
-        {pumpX - 1.92f, .59f, pumpZ + 1.03f}, {pumpX - 2.05f, .851f, inletZ}
-    }};
-    for (std::size_t i = 1; i < hose.size(); ++i) tube(hose[i - 1], hose[i], .029f, steel);
+}
+
+void drawRefueling(float pumpX, float pumpZ, const RefuelPose& pose) {
+    attendant(pumpX+pose.body.x,pose.body.y,pumpZ+pose.body.z,pose,{.79f,.57f,.41f});
+    glPushMatrix();
+    glTranslatef(pumpX+pose.grip.x,pose.grip.y,pumpZ+pose.grip.z);
+    glRotatef(pose.nozzleYaw,0,1,0);
+    glRotatef(pose.nozzleTilt,0,0,1);
+    // Grip at origin, spout points toward the fuel port at x=-2.34.
+    block(-.069f,.016f,0,.139f,.052f,.064f,jade);
+    block(-.031f,-.033f,0,.045f,.070f,.041f,steel);
+    tube({-.123f,.021f,0},{-.29f,-.045f,0},.018f,ivory,6);
+    tube({.025f,-.017f,0},{-.021f,.014f,0},.029f,ivory,6);
+    tube({-.038f,-.020f,0},{-.126f,-.022f,0},.011f,amber,5);
+    glPopMatrix();
+    const glm::vec3 anchor{-.555f,1.56f,.13f};
+    const glm::vec3 end=pose.grip;
+    // A hanging cable follows the grip from the holster to the vehicle.
+    const float stretch=glm::length(glm::vec2{end.x-anchor.x,end.z-anchor.z});
+    glm::vec3 previous=anchor;
+    for(int i=1;i<=8;++i) {
+        const float u=float(i)/8;
+        auto next=glm::mix(anchor,end,u);
+        next.y-=std::sin(3.14159265f*u)*(.58f+.16f*std::min(stretch,1.6f));
+        next.z-=.09f*std::sin(3.14159265f*u);
+        next.y=std::max(.20f,next.y);
+        tube(previous+glm::vec3{pumpX,0,pumpZ},next+glm::vec3{pumpX,0,pumpZ},.029f,steel,6);
+        previous=next;
+    }
 }
 void buildTankerBay(citylab::Context& ctx) {
     constexpr float x = -27.65f, z = -17.5f;

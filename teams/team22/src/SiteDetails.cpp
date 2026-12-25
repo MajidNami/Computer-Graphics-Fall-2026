@@ -120,7 +120,33 @@ void roundShrub(glm::vec3 base, float radius, float height, unsigned variant) {
     }};
     color(foliage[variant % foliage.size()]);
     constexpr int crownSlices = 12, crownStacks = 6;
-    shapes::sphere(1, crownSlices, crownStacks);
+    // Same 12x6 silhouette and smooth normals as the SDK sphere, but
+    // use triangles at the poles instead of degenerate quad strips.
+    const auto crownVertex = [](int row, int slice) {
+        constexpr float pi = 3.14159265358979323846f;
+        const float latitude = pi * (float(row)/crownStacks - .5f);
+        const float longitude = 2*pi*float(slice)/crownSlices;
+        const glm::vec3 p{std::cos(latitude)*std::cos(longitude),
+                          std::sin(latitude),
+                          -std::cos(latitude)*std::sin(longitude)};
+        glNormal3f(p.x,p.y,p.z);
+        glVertex3f(p.x,p.y,p.z);
+    };
+    glBegin(GL_TRIANGLES);
+    for (int i=0; i<crownSlices; ++i) {
+        crownVertex(1,i); crownVertex(0,i); crownVertex(1,i+1);
+        crownVertex(crownStacks,i); crownVertex(crownStacks-1,i);
+        crownVertex(crownStacks-1,i+1);
+    }
+    glEnd();
+    for (int row=1; row<crownStacks-1; ++row) {
+        glBegin(GL_QUAD_STRIP);
+        for (int i=0; i<=crownSlices; ++i) {
+            crownVertex(row+1,i);
+            crownVertex(row,i);
+        }
+        glEnd();
+    }
     glPopMatrix();
     glPopAttrib();
 }

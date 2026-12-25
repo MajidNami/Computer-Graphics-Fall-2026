@@ -154,13 +154,16 @@ void ArchitectureLists::compile(const StadiumShell& shell) {
     }
 }
 
-void ArchitectureLists::draw(const StadiumShell& shell, float nightLight) const {
+void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, float celebration, float pulse) const {
     base_.draw([&] { drawShellBase(shell); });
     glPushAttrib(GL_LIGHTING_BIT);
     for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
         const auto& panel = panelMaterials[i];
-        const auto glow = panel.glow;
-        const GLfloat emission[] = {glow.r * nightLight, glow.g * nightLight, glow.b * nightLight, 1.0f};
+        const auto red = glm::vec3{.93f,.02f,.10f};
+        const auto white = glm::vec3{.94f,.91f,.92f};
+        const auto flash = glm::mix(red,white,i == 1 ? 1-pulse : pulse);
+        const auto glow = glm::mix(panel.glow*nightLight,flash,celebration);
+        const GLfloat emission[] = {glow.r,glow.g,glow.b,1};
         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
         panels_[i].draw([&] { drawMesh(shell.*panel.mesh, panel.paint); });
     }

@@ -177,13 +177,6 @@ void addRailings(std::vector<LibraryPart>& parts) {
              colors::DarkWood);
 }
 
-// Draw parts in their parent's coordinate system.
-void drawParts(const std::vector<LibraryPart>& parts) {
-    for (const auto& part : parts) {
-        drawing::drawBox(part.transform, part.color);
-    }
-}
-
 // Convert local bounding boxes to plot coordinates.
 void registerParts(citylab::Context& ctx, const std::vector<LibraryPart>& parts, const Vec3& origin) {
     for (const auto& part : parts) {
@@ -228,7 +221,7 @@ MainLibraryModel createMainLibrary(const BuildingPlacement& placement) {
 
     addRailings(library.floors[1]);
 
-    // Temporary flat roof.
+    // Flat roof deck below the sawtooth assembly.
     addBlock(library.roof, -halfWidth, halfWidth, 0.0f, RoofThickness, -halfDepth, halfDepth, colors::White);
 
     // Front parapet.
@@ -263,7 +256,7 @@ void drawMainLibrary(const MainLibraryModel& library) {
         glTranslatef(0.0f, floor * library.floorHeight, 0.0f);
 
         // Draw architectural parts.
-        drawParts(library.floors[floor]);
+        drawing::drawBoxGroup(library.floors[floor]);
 
         // Draw furniture in the floor coordinate system.
         drawFurniture(library.furniture[floor]);
@@ -276,7 +269,7 @@ void drawMainLibrary(const MainLibraryModel& library) {
 
     glTranslatef(0.0f, 2.0f * library.floorHeight, 0.0f);
 
-    drawParts(library.roof);
+    drawing::drawBoxGroup(library.roof);
 
     glPopMatrix();
 

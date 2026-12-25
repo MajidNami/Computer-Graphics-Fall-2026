@@ -2,6 +2,7 @@
 #include <cmath>
 #include <initializer_list>
 
+#include "Motion.h"
 #include <citylab/CityLab.h>
 
 namespace team19 {
@@ -218,18 +219,23 @@ void shell(const Structure& building) {
     }
 }
 
-void entrance(const Structure& building, bool hinged) {
+void entrance(const Structure& building, bool hinged, float opening) {
     const float front = building.depth / 2;
     const float width = hinged ? 5.7f : 8.8f;
     box({0, 1.48f, front + 0.12f}, {width - 1.0f, 2.70f, 0.34f}, kNavy);
-    box({0.71f, 1.42f, front + 0.33f}, {1.27f, 2.13f, 0.13f}, kGlass);
     if (hinged) {
+        box({0.71f, 1.42f, front + 0.33f}, {1.27f, 2.13f, 0.13f}, kGlass);
         glPushMatrix();
         glTranslatef(-0.66f, 1.42f, front + 0.40f);
         fixedDoorLeaf();
         glPopMatrix();
     } else {
-        box({-0.71f, 1.42f, front + 0.33f}, {1.27f, 2.13f, 0.13f}, kGlass);
+        for (float side : {-1.0f,1.0f}) {
+            const float x = side*(0.71f + opening);
+            box({x, 1.45f, front+0.38f}, {1.41f, 2.26f, 0.12f}, kIvory);
+            box({x, 1.49f, front+0.46f}, {1.27f, 2.04f, 0.06f}, kGlass);
+            box({x, 1.25f, front+0.50f}, {1.32f, 0.10f, 0.04f}, building.accent);
+        }
     }
     box({0, 2.99f, front + 1.57f}, {width, 0.32f, 3.30f}, building.accent);
     box({0, 2.94f, front + 3.25f}, {width, 0.15f, 0.16f}, kWhite);
@@ -253,14 +259,14 @@ void hospitalFloor(float z, float y, bool lower) {
     glPopMatrix();
 }
 
-void mainHospital(const Structure& building) {
+void mainHospital(const Structure& building, float opening) {
     const float front = building.depth / 2;
     shell(building);
     box({0, 3.88f, front + 0.15f}, {building.width - 1.5f, 0.38f, 0.48f}, kTeal);
     hospitalFloor(front + 0.14f, 1.97f, true);
     hospitalFloor(front + 0.14f, 5.70f, false);
     hospitalFloor(front + 0.14f, 9.34f, false);
-    entrance(building, false);
+    entrance(building, false, opening);
     for (float side : {-1.0f, 1.0f}) {
         for (float z : {-8.0f, -3.0f, 2.0f, 7.0f}) {
             glPushMatrix();
@@ -279,10 +285,10 @@ void mainHospital(const Structure& building) {
     }
 }
 
-void annex(const Structure& building, bool emergency) {
+void annex(const Structure& building, bool emergency, float opening) {
     const float front = building.depth / 2;
     shell(building);
-    entrance(building, !emergency);
+    entrance(building, !emergency, opening);
     for (float x : {-7.1f, -4.1f, 4.1f, 7.1f}) {
         glPushMatrix();
         glTranslatef(x, 2.08f, front + 0.13f);
@@ -301,13 +307,13 @@ void annex(const Structure& building, bool emergency) {
     }
 }
 
-void raisedBarrier() {
+void raisedBarrier(float angle) {
     box({-1.36f, 0.78f, 0}, {0.45f, 1.55f, 0.54f}, kGold);
     box({-0.02f, 0.18f, 1.32f}, {3.1f, 0.27f, 0.29f}, kNavy);
     constexpr vec3 pivot{-1.30f, 1.4f, 0};
     glPushMatrix();
     glTranslatef(pivot.x, pivot.y, pivot.z);  // T(p): mounting pin
-    glRotatef(57.0f, 0, 0, 1);                // R
+    glRotatef(angle, 0, 0, 1);               // Rz about the left pin
     glTranslatef(-pivot.x, -pivot.y, -pivot.z);  // T(-p)
     box({0.10f, 1.4f, 0}, {2.80f, 0.14f, 0.17f}, kWhite);
     for (float x : {-0.89f, -0.28f, 0.33f, 0.94f}) {
@@ -316,20 +322,26 @@ void raisedBarrier() {
     glPopMatrix();
 }
 
-void ambulance() {
+void ambulance(float wheel) {
     box({0, 0.83f, 0}, {2.46f, 0.73f, 5.25f}, kNavy);
     box({0, 1.81f, -0.60f}, {2.50f, 2.10f, 4.32f}, kWhite);
     box({0, 1.35f, 2.08f}, {2.44f, 1.34f, 1.61f}, kWhite);
     box({0, 2.14f, 1.62f}, {2.22f, 0.65f, 0.12f}, kGlass);
     for (float side : {-1.0f, 1.0f}) {
         box({side * 1.26f, 1.43f, -0.35f}, {0.06f, 0.24f, 4.35f}, kCoral);
+        box({side * 1.26f, 2.13f, 1.01f}, {0.06f, 0.69f, 0.94f}, kGlass);
+        box({side * 1.26f, 2.10f, -1.20f}, {0.06f, 0.93f, 0.31f}, kCoral);
+        box({side * 1.26f, 2.10f, -1.20f}, {0.07f, 0.31f, 0.93f}, kCoral);
         box({side * 0.77f, 1.32f, 2.91f}, {0.48f, 0.32f, 0.08f}, kGold);
         for (float z : {-1.76f, 1.90f}) {
             glPushMatrix();
             glTranslatef(side * 1.29f, 0.47f, z);
+            glRotatef(wheel, 1, 0, 0);
             glRotatef(-90.0f * side, 0, 0, 1);
             color(kNavy);
-            shapes::cylinder(0.43f, 0.22f, 12);
+            shapes::cylinder(Motion::kRadius, 0.22f, 12);
+            rod({0,0.22f,0},0.25f,0.04f,kPavers);
+            box({0,0.27f,0},{0.40f,0.03f,0.065f},kNavy);
             glPopMatrix();
         }
     }
@@ -373,6 +385,191 @@ void beacon() {
     badge();
 }
 
+void place(const Pose& pose) {
+    glTranslatef(pose.position.x, pose.position.y, pose.position.z);
+    glRotatef(pose.yaw,0,1,0);
+    glRotatef(pose.pitch,1,0,0);
+}
+
+void rotor(float radius, float width, int blades, float angle) {
+    glPushMatrix();
+    glRotatef(angle,0,1,0);
+    rod({0,-width*0.5f,0},width,width,kGold);
+    for (int i = 0; i < blades; ++i) {
+        glRotatef(360.0f/blades,0,1,0);
+        box({radius*0.47f,0,0},{radius*0.94f,width*0.32f,width},kNavy);
+        box({radius*0.97f,0,0},{radius*0.06f,width*0.32f,width},kGold);
+    }
+    glPopMatrix();
+}
+
+void medevac(const Motion& motion) {
+    glPushMatrix();
+    place(motion.helicopter);
+    prism({0,0,0},{2.5f,2.1f,5.1f},kWhite);
+    prism({0,-0.70f,0.12f},{2.56f,0.58f,5.28f},kCoral);
+    prism({0,0.25f,1.56f},{2.55f,1.18f,2.48f},kNavy);
+    box({0,0.25f,2.81f},{0.10f,1.19f,0.08f},kWhite);
+    prism({0,1.18f,-0.48f},{1.6f,0.48f,2.55f},kCoral);
+    for (float side : {-1.0f,1.0f}) {
+        box({1.26f*side,0.24f,-0.63f},{0.06f,1.06f,0.34f},kCoral);
+        box({1.26f*side,0.24f,-0.63f},{0.07f,0.34f,1.06f},kCoral);
+        for (float z : {-1.2f,1.2f})
+            box({0.91f*side,-1.23f,z},{0.13f,0.55f,0.16f},kNavy);
+        box({0.91f*side,-1.5f,0},{0.16f,0.15f,4.35f},kNavy);
+    }
+    glPushMatrix();
+    glTranslatef(0,1.4f,0);
+    rod({0,0,0},0.12f,0.52f,kNavy);
+    glTranslatef(0,0.52f,0);
+    rotor(5.2f,0.26f,3,motion.rotor);
+    glPopMatrix();
+
+    glTranslatef(0,0.15f,-2.36f);
+    prism({0,0,-2.1f},{0.5f,0.54f,4.6f},kCoral);
+    box({0,0.40f,-4.04f},{0.22f,1.84f,0.78f},kWhite);
+    box({0,1.23f,-4.04f},{0.26f,0.24f,0.80f},kCoral);
+    box({0,0.04f,-2.52f},{2.28f,0.11f,0.56f},kNavy);
+    glTranslatef(0.39f,0.55f,-4.04f);
+    glRotatef(-90,0,0,1);
+    rod({0,-0.32f,0},0.10f,0.32f,kNavy);
+    rotor(0.93f,0.14f,4,motion.tail);
+    glPopMatrix();
+}
+
+// The pan yoke carries a horizontal axle. The camera pitches at that axle,
+// so rotating the mast also rotates the pitch axis and the lens.
+void securityCamera(const Motion& motion) {
+    glPushMatrix();
+    glTranslatef(-6.3f,0,38);
+    prism({0,0.19f,0},{0.88f,0.38f,0.88f},kNavy);
+    rod({0,0.24f,0},0.14f,3.8f,kTeal);
+    rod({0,3.83f,0},0.26f,0.20f,kGold);
+
+    glTranslatef(0,4.03f,0);
+    glRotatef(motion.pan,0,1,0);
+    box({0,0.10f,0},{1.08f,0.2f,0.62f},kNavy);
+    for (float side : {-1.0f,1.0f}) {
+        box({side*0.46f,0.60f,0},{0.16f,1.08f,0.27f},kTeal);
+        box({side*0.46f,1.02f,0},{0.25f,0.19f,0.19f},kGold);
+    }
+    glTranslatef(0,1.02f,0);
+    glRotatef(motion.tilt,1,0,0);
+    box({0,0,0.08f},{0.70f,0.56f,1.18f},kWhite);
+    box({0,0.30f,0.18f},{0.73f,0.09f,1.48f},kTeal);
+    glTranslatef(0,0,0.67f);
+    glRotatef(90,1,0,0);
+    rod({0,0,0},0.24f,0.19f,kNavy);
+    rod({0,0.19f,0},0.15f,0.02f,kGlass);
+    glPopMatrix();
+}
+
+void signedLamp(Instance pose, float swing) {
+    glPushMatrix();
+    glTranslatef(pose.x,0,pose.z);
+    glRotatef(pose.yaw,0,1,0);
+    glScalef(pose.scale,pose.scale,pose.scale);
+    lampModule();
+    glTranslatef(0.77f,3.43f,0);
+    glRotatef(-pose.yaw,0,1,0);
+    glRotatef(swing,1,0,0);
+    box({0,-0.24f,0},{0.065f,0.48f,0.065f},kGold);
+    box({0,-0.84f,0},{0.92f,1.22f,0.09f},kTeal);
+    medicalCross(0,-0.79f,0.04f,0.61f,kIvory);
+    box({0,-1.36f,0},{0.93f,0.10f,0.11f},kGold);
+    glPopMatrix();
+}
+
+void gardenFountain(const Fountain& fountain) {
+    glPushMatrix();
+    glTranslatef(8.7f,0,39.0f);
+    rod({0,0,0},3.12f,0.17f,kNavy);
+    rod({0,0.17f,0},2.91f,0.22f,kTeal);
+    rod({0,0.39f,0},3,0.10f,kIvory);
+    rod({0,0.49f,0},2.66f,0.018f,{0.10f,0.43f,0.57f});
+    for (float radius : {0.91f,1.58f,2.38f}) {
+        color({0.36f,0.70f,0.76f});
+        glBegin(GL_QUAD_STRIP);
+        glNormal3f(0,1,0);
+        for (int j=0; j<=48; ++j) {
+            const float a = j*kPi/24;
+            for (float r : {radius,radius+0.031f})
+                glVertex3f(r*std::cos(a),0.518f,r*std::sin(a));
+        }
+        glEnd();
+    }
+    rod({0,0.5f,0},0.52f,0.27f,kNavy);
+    rod({0,0.77f,0},0.27f,0.25f,kGold);
+    // Small octahedra in one batch keep the spray visible from all angles.
+    glBegin(GL_TRIANGLES);
+    for (const auto& drop : fountain.drops) {
+        float age = drop.age/drop.life;
+        const vec3 p = drop.position;
+        const float r = 0.073f - 0.037f*age;
+        color((1-age)*vec3{0.20f,0.78f,1.0f} + age*kWhite);
+        const vec3 x{r,0,0}, z{0,0,r}, y{0,1.8f*r,0};
+        face({p+y,p+z,p+x}); face({p+y,p+x,p-z});
+        face({p+y,p-z,p-x}); face({p+y,p-x,p+z});
+        face({p-y,p+x,p+z}); face({p-y,p-z,p+x});
+        face({p-y,p-x,p-z}); face({p-y,p+z,p-x});
+    }
+    glEnd();
+    glPopMatrix();
+}
+
+void routeMarker(vec3 p, float radius, vec3 tint) {
+    glPushMatrix();
+    glTranslatef(p.x,0.19f,p.z);
+    color(tint);
+    shapes::sphere(radius,8,5);
+    glPopMatrix();
+}
+
+void roadGuides() {
+    glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    glLineWidth(3);
+    for (const auto& curve : kRoad.segments) {
+        color(kGold);
+        glBegin(GL_LINE_STRIP);
+        for (vec3 p : {curve.a,curve.b,curve.c,curve.d}) glVertex3f(p.x,0.16f,p.z);
+        glEnd();
+        color({0.12f,0.98f,1});
+        glBegin(GL_LINE_STRIP);
+        for (int j = 0; j <= 48; ++j) {
+            const vec3 p = curve.point(float(j)/48);
+            glVertex3f(p.x,0.19f,p.z);
+        }
+        glEnd();
+        routeMarker(curve.a,0.22f,kWhite);
+        routeMarker(curve.b,0.17f,kGold);
+        routeMarker(curve.c,0.17f,kGold);
+    }
+    // Independent hand evaluation of segment 1 (zero-based) at u=0.5.
+    routeMarker({-10.625f,0,21.125f},0.31f,{1,0.12f,0.62f});
+    glPopAttrib();
+}
+
+void ambulanceLane() {
+    paving(-21,25,29.8f,16.3f,0.032f,kAsphalt);
+    // An inset garden and broken edge stripes follow the one-way drive.
+    prism({-21,0.12f,25},{16.2f,0.19f,5.2f},kIvory);
+    prism({-21,0.224f,25},{15.5f,0.08f,4.55f},kGarden);
+    for (float x : {-26.0f,-21.0f,-16.0f}) {
+        glPushMatrix();
+        glTranslatef(x,0.26f,25);
+        planterModule();
+        glPopMatrix();
+    }
+    for (int i=0; i<32; ++i) {
+        const Pose mark = kRoad.atDistance(kRoad.length()*i/32);
+        glPushMatrix();
+        place(mark);
+        paving(2.18f,0,0.13f,1.12f,0.038f,kGold);
+        glPopMatrix();
+    }
+}
+
 class HospitalZone : public citylab::Zone {
 public:
     void init(Context& ctx) override {
@@ -392,7 +589,31 @@ public:
         const float bx = width_ * 0.115f;
         const float bz = depth_ * 0.325f;
         ctx.addCollider({bx - 0.60f, 0, bz - 0.49f}, {bx + 0.60f, 5.04f, bz + 0.51f});
-        ctx.log("Hospital campus ready on " + plot.id);
+        ctx.addCollider({6.5f,0,36.8f},{10.9f,0.6f,41.2f});
+        ctx.addCollider({-6.57f,0,37.73f},{-6.03f,4.0f,38.27f});
+        if (!track_.load(ctx.assetPath("assets/entry.txt")))
+            ctx.log("Check assets/entry.txt. The main doors will remain closed.");
+        reset();
+        ctx.log("Hospital campus ready on " + plot.id + " | B barrier | P route");
+    }
+
+    void reset() override {
+        motion_ = Motion{};
+        motion_.fountain.reset();
+        motion_.advance(0,0,track_);
+        toggleBarrier_ = toggleGuides_ = false;
+    }
+
+    void onKey(int key) override {
+        if (key == 'b') toggleBarrier_ = !toggleBarrier_;
+        if (key == 'p') toggleGuides_ = !toggleGuides_;
+    }
+
+    void update(const citylab::Frame& frame) override {
+        if (toggleBarrier_) motion_.barrier.reverse();
+        if (toggleGuides_) motion_.guides = !motion_.guides;
+        toggleBarrier_ = toggleGuides_ = false;
+        motion_.advance(frame.time, frame.dt, track_);
     }
 
     void draw(const Context&) const override {
@@ -400,12 +621,18 @@ public:
         drawGardens();
         drawBuildings();
         drawForecourt();
+        medevac(motion_);
     }
 
 private:
     void drawGround() const {
         paving(0, 0, width_, depth_, 0.009f, kGrass);
-        paving(0, depth_ * 0.175f, gateWidth_ * 0.86f, depth_ * 0.65f, 0.022f, kPavers);
+        paving(0, depth_ * 0.175f, gateWidth_ * 0.86f, depth_ * 0.65f, 0.022f,
+               {0.54f,0.55f,0.51f});
+        for (float side : {-1.0f,1.0f}) {
+            paving(side*3.94f,17.5f,0.25f,65,0.027f,kTeal);
+            paving(side*3.69f,17.5f,0.085f,65,0.027f,kWhite);
+        }
         paving(0, depth_ * 0.196f, width_ * 0.922f, depth_ * 0.109f, 0.023f, kPavers);
         paving(0, -depth_ * 0.079f, width_ * 0.46f, depth_ * 0.105f, 0.024f, kPavers);
         for (float side : {-1.0f, 1.0f}) {
@@ -430,6 +657,7 @@ private:
         for (float t : {-0.09f, 0.033f, 0.12f, 0.28f, 0.40f}) {
             paving(0, depth_ * t, gateWidth_ * 0.83f, 0.13f, 0.030f, kIvory);
         }
+        ambulanceLane();
     }
 
     void drawGardens() const {
@@ -443,11 +671,14 @@ private:
                 const float x = side * width_ * 0.328f;
                 instance({x, depth_ * z, side * (15 + 130 * z), 0.92f + std::abs(z) * 0.42f}, planterModule);
             }
+            size_t sign = side < 0 ? 0 : 2;
             for (float z : {-0.10f, 0.024f, 0.142f, 0.293f, 0.445f}) {
-                instance({side * width_ * 0.079f, depth_ * z, side * 94 + 28 * z,
-                          0.94f + std::abs(z) * 0.30f}, lampModule);
+                const Instance lamp{side * width_ * 0.079f, depth_ * z, side * 94 + 28 * z,
+                                    0.94f + std::abs(z) * 0.30f};
+                if (z > 0.25f) signedLamp(lamp, motion_.signs[sign++]);
+                else instance(lamp, lampModule);
             }
-            for (float z : {-0.035f, 0.060f, 0.304f}) {
+            for (float z : {-0.035f, 0.060f, side < 0 ? 0.362f : 0.304f}) {
                 const float x = side * width_ * (z > 0.30f ? 0.172f : 0.141f);
                 paving(x, depth_ * z, 6.45f, 6.0f, 0.019f, kGarden);
                 instance({x + side * 1.2f, depth_ * z + 1.03f, side * 16.0f, 1.06f}, tree);
@@ -466,18 +697,27 @@ private:
             const Structure& b = structures_[i];
             glPushMatrix();
             glTranslatef(b.x, 0, b.z);
-            if (i == 0) mainHospital(b);
-            else annex(b, i == 1);
+            if (i == 0) mainHospital(b, motion_.entry);
+            else annex(b, i == 1, motion_.emergency);
             glPopMatrix();
         }
     }
 
     void drawForecourt() const {
         instance({width_ * 0.115f, depth_ * 0.325f, 0, 1}, beacon);
-        instance({-width_ * 0.314f, depth_ * 0.206f, 82, 1}, ambulance);
-        instance({-width_ * 0.371f, depth_ * 0.285f, 0, 1}, raisedBarrier);
+        glPushMatrix();
+        place(motion_.van);
+        ambulance(motion_.wheel);
+        glPopMatrix();
+        glPushMatrix();
+        glTranslatef(-29.68f,0,34.3f);
+        raisedBarrier(motion_.barrier.angle);
+        glPopMatrix();
+        if (motion_.guides) roadGuides();
+        securityCamera(motion_);
+        gardenFountain(motion_.fountain);
         for (float side : {-1.0f, 1.0f}) {
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; side > 0 && i < 4; ++i) {
                 const float x = side * width_ * (0.258f + 0.055f * i);
                 rod({x, 0.025f, depth_ * 0.262f}, 0.10f, 0.81f, kNavy);
                 rod({x, 0.69f, depth_ * 0.262f}, 0.103f, 0.09f, kGold);
@@ -487,6 +727,9 @@ private:
         }
     }
 
+    DoorTrack track_;
+    Motion motion_;
+    bool toggleBarrier_ = false, toggleGuides_ = false;
     float width_ = 0;
     float depth_ = 0;
     float gateWidth_ = 0;
