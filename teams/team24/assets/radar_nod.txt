@@ -1,0 +1,9 @@
+# Keyframes for the radar dish nod (joint 2 of RadarMotion).
+# Each line:  time_in_seconds  pitch_in_degrees        (tilt of the dish about its horizontal axle)
+# The last time is the length of the loop; its pitch must equal the first one so the loop has no jump.
+# Between two keyframes the pitch is eased with smoothstep. Edit the numbers and restart the city: no recompile needed.
+0.0    6
+2.0   42
+4.0   26
+6.0   48
+8.0    6

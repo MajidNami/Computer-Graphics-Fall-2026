@@ -7,6 +7,9 @@ namespace team24 {
 // Draws the opaque structure, open door, furnished 2-story interior, staircase, and ADMINISTRATION sign.
 void drawAdminBuilding(const AdminBuildingSpec& spec, unsigned int signTexture);
 
+// Phase 2: the entrance door alone, swung open by doorAngleDeg (0 = closed, 82 = fully open).
+void drawAdminEntryDoor(const AdminBuildingSpec& spec, float doorAngleDeg);
+
 // Draws all see-through window glass and the visitation room glass divider (call during GL_BLEND pass).
 void drawAdminBuildingGlass(const AdminBuildingSpec& spec);
 

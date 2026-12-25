@@ -366,13 +366,8 @@ void drawWatchtower(const WatchtowerSpec& spec) {
     shapes::box(0.20f, 0.20f, 0.20f);
     glPopMatrix();
 
-    // Two swiveled searchlights mounted on the inward (+z) catwalk corners.
-    for (const float side : {-1.0f, 1.0f}) {
-        glPushMatrix();
-        glTranslatef(side * 2.02f, 9.65f, 2.02f);
-        drawSearchlight(28.0f, -side * 18.0f);
-        glPopMatrix();
-    }
+    // (Phase 2) The two searchlights on the inward (+z) catwalk corners are animated: see
+    // SearchlightMotion, which draws them every frame (mount point: searchlight::kMount_m).
 
     glPopMatrix();
 }

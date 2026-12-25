@@ -201,14 +201,7 @@ void drawRooftopCommsRadarTower(float baseY) {
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
-    // Tilted radar scanner bar & upper dish dome.
-    glPushMatrix();
-    glTranslatef(0.0f, deckY + 1.55f, 0.0f);
-    glRotatef(26.0f, 1.0f, 0.0f, 0.0f);
-    glColor3fv(palette::kBarrierWhite);
-    glScalef(2.20f, 0.42f, 0.28f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    // (Phase 2) The tilted radar scanner bar is no longer static: RadarMotion turns and nods it.
 
     glColor3fv(palette::kSteelDark);
     glPushMatrix();

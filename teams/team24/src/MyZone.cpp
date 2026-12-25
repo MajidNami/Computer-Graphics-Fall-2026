@@ -1,4 +1,4 @@
-// team24 - Central Prison (Phase 1: Build the Plot)
+// team24 - Central Prison (Phase 1: Build the Plot, Phase 2: Animate the Plot)
 //
 // Coordinates are plot-local metres:
 // x from -width/2 to +width/2, z from -depth/2 (back) to +depth/2 (street gate),
@@ -13,7 +13,10 @@
 #include "Cellblock.h"
 #include "Courtyard.h"
 #include "Gatehouse.h"
+#include "ParticleSystem.h"
+#include "PatrolDrone.h"
 #include "Perimeter.h"
+#include "PlotMotions.h"
 #include "PrisonTypes.h"
 #include "Signboard.h"
 #include "Watchtower.h"
@@ -51,6 +54,16 @@ public:
         buildCourtyardDetailsLayout();
         registerColliders(ctx);
 
+        // Phase 2: motions that need the city (asset files, colliders).
+        radar_.init(ctx);
+        cctv_.init(ctx);
+        searchlights_.reset(layout_.watchtowers);
+        float posGap = 0.0f, tanGap = 0.0f;
+        drone_.path().joinErrors(posGap, tanGap);
+        ctx.log("patrol path: " + std::to_string(drone_.path().segmentCount()) + " cubic segments, " +
+                std::to_string(drone_.path().totalLength()) + " m long, joint gaps: position " +
+                std::to_string(posGap) + " m, tangent " + std::to_string(tanGap) + " m (0 = C1)");
+
         if (staticDisplayList_ != 0) {
             glDeleteLists(staticDisplayList_, 1);
             staticDisplayList_ = 0;
@@ -65,7 +78,21 @@ public:
         ctx.log("initialized Central Prison (all enterable buildings & signs) on plot " + plot.id);
     }
 
-    void update(const Frame&) override {}
+    // ---- Phase 2: state changes ONLY here; draw() below just reads it. ----
+    void update(const Frame& frame) override {
+        constexpr float kMaxStep_s = 0.1f;  // a stalled frame must not make Euler blow up
+        const float dt = std::min(std::max(frame.dt, 0.0f), kMaxStep_s);
+        time_ = frame.time;
+
+        entryDoor_.update(time_);
+        boomBarriers_.update(time_);
+        radar_.update(time_);
+        cctv_.update(time_);
+        drone_.update(dt, constantSpeed_);
+        searchlights_.update(dt, layout_.watchtowers, drone_.position(), frame.daylight);
+        sprinkler_.setCameraPosition(frame.cameraPosition);
+        sprinkler_.update(dt, sprinklerOn_);
+    }
 
     void draw(const Context&) const override {
         if (staticDisplayList_ != 0) {
@@ -73,12 +100,75 @@ public:
         } else {
             renderStaticScene();
         }
+        drawMovingParts();
     }
 
-    void reset() override {}
-    void onKey(int) override {}
+    // F8: every motion goes back to its starting state.
+    void reset() override {
+        time_ = 0.0;
+        entryDoor_.reset();
+        boomBarriers_.reset();
+        radar_.reset();
+        cctv_.reset();
+        drone_.reset();
+        searchlights_.reset(layout_.watchtowers);
+        sprinkler_.reset();
+        showPath_ = false;
+        sprinklerOn_ = true;
+        constantSpeed_ = true;
+    }
+
+    // Keys (digits only; letters w a s d q e belong to the camera):
+    //   1  open / close the Administration door      2  show / hide the patrol path
+    //   3  sprinkler on / off                        4  drone: constant speed <-> equal steps in t
+    void onKey(int key) override {
+        switch (key) {
+            case '1': entryDoor_.toggle(time_); break;
+            case '2': showPath_ = !showPath_; break;
+            case '3': sprinklerOn_ = !sprinklerOn_; break;
+            case '4': constantSpeed_ = !constantSpeed_; break;
+            default: break;
+        }
+    }
 
 private:
+    // Everything that moves, drawn after the static display list. Opaque parts first, then the
+    // blended ones (beams, droplets, path overlay) with depth writes off.
+    void drawMovingParts() const {
+        entryDoor_.draw(layout_.adminBuilding);
+        boomBarriers_.draw(layout_.gatehouses);
+        radar_.draw(layout_.cellblock);
+        searchlights_.drawLamps(layout_.watchtowers);
+        cctv_.draw();
+        drone_.draw();
+        sprinkler_.drawHardware();
+
+        glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        searchlights_.drawBeams(layout_.watchtowers);
+        sprinkler_.drawParticles();
+        glPopAttrib();
+
+        if (showPath_) drawPathOverlay();
+    }
+
+    void drawPathOverlay() const {
+        glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_CURRENT_BIT);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        drone_.drawPath();
+        // a small sphere on segment 0 at t = 0.5, computed with de Casteljau (the "Code in Math" point)
+        const glm::vec3 mid = BezierPath::deCasteljau(drone_.path().segment(0), 0.5f);
+        glColor3f(1.0f, 0.2f, 0.9f);
+        glPushMatrix();
+        glTranslatef(mid.x, mid.y, mid.z);
+        shapes::sphere(0.55f, 12, 8);
+        glPopMatrix();
+        glPopAttrib();
+    }
+
     void renderStaticScene() const {
         drawGround(layout_);
         drawPerimeterFence(layout_);
@@ -553,6 +643,19 @@ private:
 
     PrisonLayout layout_;
     GLuint staticDisplayList_ = 0;
+
+    // Phase 2 state (changed only in update() / onKey() / reset()).
+    double time_ = 0.0;
+    bool showPath_ = false;
+    bool sprinklerOn_ = true;
+    bool constantSpeed_ = true;
+    EntryDoorMotion entryDoor_;
+    BoomBarrierMotion boomBarriers_;
+    RadarMotion radar_;
+    CctvMotion cctv_;
+    SearchlightMotion searchlights_;
+    PatrolDrone drone_;
+    Sprinkler sprinkler_;
 };
 
 }  // namespace team24
