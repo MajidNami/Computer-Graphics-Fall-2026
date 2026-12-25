@@ -144,6 +144,7 @@ public:
         turbineMotion_.capture(turbines_);
         siteMotion_.reset();
         initInspectionPath(path_, halfWidth_, halfDepth_, gateWidth_);
+        loadCameraKeyframes(path_, ctx);
         initWindParticles(particles_, halfWidth_, halfDepth_);
         bird_.reset(turbines_[0]);
         gate_.init(halfDepth_, buildings_[3].root.position);
