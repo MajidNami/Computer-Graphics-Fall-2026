@@ -94,10 +94,10 @@ inline void drawStaffRoom() {
     const glm::vec3 tile{0.62f, 0.64f, 0.62f};
     const glm::vec3 wood{0.48f, 0.34f, 0.20f};
     structureBox({0.0f, 0.04f, -0.6f}, {12.0f, 0.08f, 8.2f}, tile);
-    structureBox({0.0f, 1.74f, -4.75f}, {12.0f, 3.28f, 0.22f}, kStructureIvory);
-    structureBox({-6.05f, 1.74f, -0.55f}, {0.22f, 3.28f, 8.40f}, kStructureIvory);
-    structureBox({6.05f, 1.74f, -0.55f}, {0.22f, 3.28f, 8.40f}, kStructureIvory);
-    drawSlabWithOpening(3.34f, 0.16f, {0.90f, 0.90f, 0.88f});
+    structureBox({0.0f, 1.94f, -4.75f}, {12.0f, 3.68f, 0.22f}, kStructureIvory);
+    structureBox({-6.05f, 1.94f, -0.55f}, {0.22f, 3.68f, 8.40f}, kStructureIvory);
+    structureBox({6.05f, 1.94f, -0.55f}, {0.22f, 3.68f, 8.40f}, kStructureIvory);
+    drawSlabWithOpening(3.42f, 0.28f, {0.90f, 0.90f, 0.88f});
 
     structureBox({-3.6f, 0.35f, 1.7f}, {2.1f, 0.1f, 0.95f}, {0.45f, 0.48f, 0.50f});
     structureBox({-3.6f, 0.48f, 1.7f}, {1.95f, 0.12f, 0.85f}, {0.55f, 0.62f, 0.72f});
@@ -128,7 +128,7 @@ inline void drawStaffRoom() {
     structureBox({-5.2f, 0.9f, 1.5f}, {0.7f, 1.6f, 0.7f}, {0.82f, 0.84f, 0.86f});
     structureBox({-4.6f, 1.55f, -1.5f}, {0.9f, 0.55f, 0.06f}, {0.85f, 0.82f, 0.70f});
     structureBox({5.4f, 0.22f, 2.4f}, {0.35f, 0.4f, 0.35f}, {0.25f, 0.28f, 0.26f});
-    drawFrontWall(-6.05f, 6.05f, 3.55f, 0.15f, 3.38f,
+    drawFrontWall(-6.05f, 6.05f, 3.55f, 0.15f, 3.78f,
                   {{-4.85f, -2.95f, 2.95f, 4.85f}}, 0.8f, false, 0.82f);
     drawDoorFrame(3.55f, kStructureNavy);
     drawSpiralStair();
@@ -141,9 +141,9 @@ inline void drawStorageRoom() {
     // Rails sit on the rim of the stair opening. The landing itself stays empty.
     structureBox({3.55f, 0.55f, -1.4f}, {0.06f, 0.9f, 2.2f}, kStructureMetal);
     structureBox({5.85f, 0.55f, -2.35f}, {0.06f, 0.9f, 0.4f}, kStructureMetal);
-    structureBox({0.0f, 1.84f, -4.75f}, {12.0f, 3.48f, 0.22f}, kStructureIvory);
-    structureBox({-6.05f, 1.84f, -0.55f}, {0.22f, 3.48f, 8.40f}, kStructureIvory);
-    structureBox({6.05f, 1.84f, -0.55f}, {0.22f, 3.48f, 8.40f}, kStructureIvory);
+    structureBox({0.0f, 1.70f, -4.75f}, {12.0f, 3.76f, 0.22f}, kStructureIvory);
+    structureBox({-6.05f, 1.70f, -0.55f}, {0.22f, 3.76f, 8.40f}, kStructureIvory);
+    structureBox({6.05f, 1.70f, -0.55f}, {0.22f, 3.76f, 8.40f}, kStructureIvory);
     structureBox({0.0f, 3.44f, -0.58f}, {12.32f, 0.28f, 8.46f}, {0.90f, 0.90f, 0.88f});
 
     for (float x : {-4.2f, -1.4f, 1.4f}) {
@@ -161,7 +161,7 @@ inline void drawStorageRoom() {
     structureBox({-4.8f, 0.45f, 0.4f}, {0.7f, 0.9f, 0.45f}, {0.30f, 0.55f, 0.28f});
     structureBox({1.6f, 0.42f, -3.9f}, {0.45f, 0.84f, 0.45f}, {0.22f, 0.24f, 0.28f});
     structureBox({-2.0f, 0.85f, 2.2f}, {0.4f, 0.08f, 0.55f}, {0.90f, 0.90f, 0.86f});
-    drawFrontWall(-6.05f, 6.05f, 3.55f, 0.15f, 3.58f,
+    drawFrontWall(-6.05f, 6.05f, 3.55f, -0.18f, 3.58f,
                   {{-4.85f, -2.95f, 2.95f, 4.85f}}, 0.8f, false);
 }
 
@@ -392,6 +392,7 @@ inline void drawControlBuilding() {
         }
         glPopMatrix();
     }
+    structureBox({0.0f, 3.68f, -0.55f}, {12.36f, 0.42f, 8.62f}, kStructureIvory);
     structureBox({0.0f, 7.29f, -0.6f}, {13.2f, 0.22f, 9.4f}, kStructureNavy);
     for (float x : {-6.05f, 6.05f}) {
         structureBox({x, 3.68f, kFrontZ + 0.15f}, {0.22f, 7.0f, 0.30f},
