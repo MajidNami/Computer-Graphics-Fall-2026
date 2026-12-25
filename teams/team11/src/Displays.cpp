@@ -73,7 +73,7 @@ void drawHillClimb(const Pose& pose) {
     glPopMatrix();
 }
 
-void drawOutdoorTurntable(const Pose& pose) {
+void drawOutdoorTurntableBase(const Pose& pose) {
     glPushMatrix();
     applyPose(pose);
     setColor(palette::kConcreteDark);
@@ -85,15 +85,6 @@ void drawOutdoorTurntable(const Pose& pose) {
     glPushMatrix();
     glTranslatef(0.0f, 0.1f, 0.0f);
     shapes::torus(kTurntableBaseRadius - 0.9f, 0.05f, 24, 3);
-    glPopMatrix();
-    glPushMatrix();
-    glTranslatef(0.0f, 0.12f, 0.0f);
-    glRotatef(25.0f, 0.0f, 1.0f, 0.0f);
-    CarSpec coupe;
-    coupe.style = CarStyle::Sport;
-    coupe.paint = palette::kYellow;
-    coupe.doorAjarDegrees = 45.0f;
-    drawCar(coupe);
     glPopMatrix();
     glPopMatrix();
 
@@ -108,6 +99,28 @@ void drawOutdoorTurntable(const Pose& pose) {
         glPopMatrix();
     }
     glPopMatrix();
+}
+
+void drawOutdoorTurntableCar(const Pose& pose, float exhibitYawDegrees, GLuint carList) {
+    glPushMatrix();
+    applyPose(pose);
+    glTranslatef(0.0f, 0.12f, 0.0f);
+    glRotatef(exhibitYawDegrees, 0.0f, 1.0f, 0.0f);
+    if (carList != 0) {
+        glCallList(carList);
+    } else {
+        CarSpec coupe;
+        coupe.style = CarStyle::Sport;
+        coupe.paint = palette::kYellow;
+        coupe.doorAjarDegrees = 45.0f;
+        drawCar(coupe);
+    }
+    glPopMatrix();
+}
+
+void drawOutdoorTurntable(const Pose& pose, float exhibitYawDegrees) {
+    drawOutdoorTurntableBase(pose);
+    drawOutdoorTurntableCar(pose, exhibitYawDegrees);
 }
 
 void addColliders(Context& ctx, const Pose& ramp, const Pose& turntable) {

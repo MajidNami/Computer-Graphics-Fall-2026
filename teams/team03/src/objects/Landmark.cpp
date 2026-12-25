@@ -235,7 +235,7 @@ void drawPlanter(float x, float z) {
 
     glScalef(1.0f, 0.75f, 1.0f);
 
-    citylab::shapes::sphere(0.70f, 12, 8);
+    drawing::drawSphere(0.70f, 12, 8);
 
     glPopMatrix();
 

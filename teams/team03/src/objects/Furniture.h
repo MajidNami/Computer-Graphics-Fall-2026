@@ -30,7 +30,7 @@ struct FurnitureInstance {
     bool collidable = true;
 };
 
-void drawFurniture(const std::vector<FurnitureInstance>& items);
+void drawFurniture(const std::vector<FurnitureInstance>& items, bool floorCoversFeet = true);
 
 void registerFurnitureColliders(citylab::Context& ctx, const std::vector<FurnitureInstance>& items, const Vec3& origin);
 

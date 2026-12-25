@@ -28,28 +28,24 @@ constexpr Color PaperColor{0.91f, 0.88f, 0.79f};
 // Drawing helpers
 // ============================================================
 
-void drawLocalBox(const Vec3& position, const Vec3& dimensions, const Color& color) {
+void drawLocalBox(const Vec3& position, const Vec3& dimensions, const Color& color, unsigned coveredFaces = 0) {
     Transform transform{};
 
     transform.position = position;
     transform.scale = dimensions;
 
-    drawing::drawBox(transform, color);
+    drawing::drawBox(transform, color, coveredFaces);
 }
 
-void drawQuad(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, const Vec3& normal, const Color& color) {
+void emitQuad(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, const Vec3& normal, const Color& color) {
     drawing::setColor(color);
 
     glNormal3f(normal.x, normal.y, normal.z);
-
-    glBegin(GL_QUADS);
 
     glVertex3f(a.x, a.y, a.z);
     glVertex3f(b.x, b.y, b.z);
     glVertex3f(c.x, c.y, c.z);
     glVertex3f(d.x, d.y, d.z);
-
-    glEnd();
 }
 
 Color getBookColor(const BookshelfPalette& palette, int index) {
@@ -91,22 +87,22 @@ void drawBookGroup(float left, float height, float depth, float z, int count, in
     for (int i = 0; i < count; ++i) {
         const float nextX = x + BookWidths[i];
 
-        drawQuad({x, 0.0f, front}, {nextX, 0.0f, front}, {nextX, height, front}, {x, height, front}, {0.0f, 0.0f, 1.0f},
+        emitQuad({x, 0.0f, front}, {nextX, 0.0f, front}, {nextX, height, front}, {x, height, front}, {0.0f, 0.0f, 1.0f},
                  getBookColor(palette, colorOffset + i));
 
         x = nextX;
     }
 
     // 2. Shared top surface.
-    drawQuad({left, height, front}, {right, height, front}, {right, height, back}, {left, height, back},
+    emitQuad({left, height, front}, {right, height, front}, {right, height, back}, {left, height, back},
              {0.0f, 1.0f, 0.0f}, PaperColor);
 
     // 3. Left end of the book group.
-    drawQuad({left, 0.0f, back}, {left, 0.0f, front}, {left, height, front}, {left, height, back}, {-1.0f, 0.0f, 0.0f},
+    emitQuad({left, 0.0f, back}, {left, 0.0f, front}, {left, height, front}, {left, height, back}, {-1.0f, 0.0f, 0.0f},
              getBookColor(palette, colorOffset));
 
     // 4. Right end of the book group.
-    drawQuad({right, 0.0f, front}, {right, 0.0f, back}, {right, height, back}, {right, height, front},
+    emitQuad({right, 0.0f, front}, {right, 0.0f, back}, {right, height, back}, {right, height, front},
              {1.0f, 0.0f, 0.0f}, getBookColor(palette, colorOffset + count - 1));
 
     // Hidden bottom and rear faces are not submitted.
@@ -126,6 +122,7 @@ void drawBookRow(float left, float right, float y, float z, float maxHeight, flo
     float x = left;
     int groupIndex = 0;
 
+    glBegin(GL_QUADS);
     while (x < right) {
         int count = 0;
         float groupWidth = 0.0f;
@@ -155,6 +152,7 @@ void drawBookRow(float left, float right, float y, float z, float maxHeight, flo
 
         ++groupIndex;
     }
+    glEnd();
 
     glPopMatrix();
 }
@@ -174,7 +172,7 @@ void drawDisplayedBooks(float left, float right, float y, float z, const Bookshe
 
     while (x + CoverWidth <= right) {
         drawLocalBox({x + CoverWidth / 2.0f, y + CoverHeight / 2.0f, z}, {CoverWidth, CoverHeight, CoverDepth},
-                     getBookColor(palette, index));
+                     getBookColor(palette, index), drawing::BoxBottom);
 
         x += CoverWidth + Spacing;
         ++index;
@@ -189,22 +187,25 @@ void drawShelfBody(float width, float height, float depth, const BookshelfPalett
     // Side panels.
     for (float side : {-1.0f, 1.0f}) {
         drawLocalBox({side * (width / 2.0f - SideThickness / 2.0f), height / 2.0f, 0.0f},
-                     {SideThickness, height, depth}, palette.bodyColor);
+                     {SideThickness, height, depth}, palette.bodyColor, drawing::BoxBottom);
     }
 
-    // Back panel.
+    // The floor and the side panels cover these faces of the back panel.
     drawLocalBox({0.0f, height / 2.0f, -depth / 2.0f + BackThickness / 2.0f},
-                 {width - 2.0f * SideThickness, height, BackThickness}, palette.bodyColor);
+                 {width - 2.0f * SideThickness, height, BackThickness}, palette.bodyColor,
+                 drawing::BoxBottom | drawing::BoxLeft | drawing::BoxRight);
 
     // Bottom board.
-    drawLocalBox({0.0f, ShelfThickness / 2.0f, 0.0f}, {width, ShelfThickness, depth}, palette.shelfColor);
+    drawLocalBox({0.0f, ShelfThickness / 2.0f, 0.0f}, {width, ShelfThickness, depth}, palette.shelfColor,
+                 drawing::BoxBottom);
 
     // Top board.
     drawLocalBox({0.0f, height - ShelfThickness / 2.0f, 0.0f}, {width, ShelfThickness, depth}, palette.shelfColor);
 }
 
 void drawInnerShelf(float width, float depth, float y, const Color& color) {
-    drawLocalBox({0.0f, y, 0.0f}, {width - 2.0f * SideThickness, ShelfThickness, depth - 0.02f}, color);
+    drawLocalBox({0.0f, y, 0.0f}, {width - 2.0f * SideThickness, ShelfThickness, depth - 0.02f}, color,
+                 drawing::BoxLeft | drawing::BoxRight | drawing::BoxBack);
 }
 
 }  // namespace

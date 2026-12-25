@@ -7,7 +7,7 @@ namespace team08 {
 using namespace citylab;
 
 namespace {
-constexpr float kRoofSlab = 0.5f;        // mall roof slab thickness
+constexpr float kRoofSlab = kMallRoofSlab;  // mall roof slab thickness
 constexpr float kFacadeInset = 0.3f;     // the mall body sits this far behind the facade bays
 constexpr float kCanopyRadius = 3.0f;    // entrance canopy, before it is flattened
 constexpr float kCanopyLength = 13.0f;
@@ -100,7 +100,7 @@ void drawMallFloor(int floor) {
         glPushMatrix();
         glTranslatef(x, 0.0f, kMallDepth * 0.5f - kFacadeInset);  // bay frame
         if (entrance) {
-            drawEntranceBay(bayWidth, kMallFloorHeight, kDoorOpenDegrees);
+            drawEntranceBay(bayWidth, kMallFloorHeight);  // its leaves: drawMallDoors()
         } else {
             drawFacadeBay(bayWidth, kMallFloorHeight, floor == 0 ? b : -1);
         }
@@ -271,14 +271,31 @@ void drawDomeLandmark(const RevolvedDome& dome) {
     glPopMatrix();
 }
 
-void drawMall(const SiteLayout& layout, const RevolvedDome& dome) {
-    const Placement& mall = layout.mall;
+void applyMallFrame(const SiteLayout& layout) {
+    glTranslatef(layout.mall.x, layout.mall.y, layout.mall.z);
+    glRotatef(layout.mall.yaw, 0.0f, 1.0f, 0.0f);
+}
 
-    // Level 1: the mall frame. Moving or turning the whole mall (dome
-    // included) is a change to these two lines only.
+void drawMallDoors(const SiteLayout& layout, float openDegrees) {
+    // The same frames as in drawMall(): mall -> floor 0 -> entrance bay.
+    const float bayWidth = kMallWidth / static_cast<float>(kMallFrontBays);
     glPushMatrix();
-    glTranslatef(mall.x, mall.y, mall.z);
-    glRotatef(mall.yaw, 0.0f, 1.0f, 0.0f);
+    applyMallFrame(layout);  // floor 0 frame = mall frame (T(0, 0, 0))
+    for (int b : {kMallFrontBays / 2 - 1, kMallFrontBays / 2}) {
+        const float x = -kMallWidth * 0.5f + bayWidth * (static_cast<float>(b) + 0.5f);
+        glPushMatrix();
+        glTranslatef(x, 0.0f, kMallDepth * 0.5f - kFacadeInset);  // bay frame
+        drawEntranceLeaves(openDegrees);
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
+void drawMall(const SiteLayout& layout, const RevolvedDome& dome) {
+    // Level 1: the mall frame. Moving or turning the whole mall (dome
+    // included) is a change to `layout.mall` only.
+    glPushMatrix();
+    applyMallFrame(layout);
 
     drawMallShell();
 
@@ -434,7 +451,7 @@ void drawGarage(const SiteLayout& layout) {
     glPopMatrix();
 }
 
-void drawBarrier(const SiteLayout& layout, bool swappedOrder) {
+void drawBarrier(const SiteLayout& layout, float boomDegrees, bool swappedOrder) {
     const Placement& b = layout.barrier;
     const float boomLength = 2.0f * layout.driveHalfWidth - 0.6f;
     const float boomY = 1.0f;
@@ -454,12 +471,12 @@ void drawBarrier(const SiteLayout& layout, bool swappedOrder) {
     glTranslatef(0.2f + boomLength * 0.5f, boomY, 0.0f);  // the boom frame (closed position)
     if (!swappedOrder) {
         glTranslatef(-boomLength * 0.5f, 0.0f, 0.0f);       // T(p)
-        glRotatef(kBoomOpenDegrees, 0.0f, 0.0f, 1.0f);      // R
+        glRotatef(boomDegrees, 0.0f, 0.0f, 1.0f);           // R, the animated joint
         glTranslatef(boomLength * 0.5f, 0.0f, 0.0f);        // T(-p)
     } else {
         // Order experiment (key O): R and T(p) swapped. T(p) and T(-p)
         // now cancel, so the boom turns about its own centre instead.
-        glRotatef(kBoomOpenDegrees, 0.0f, 0.0f, 1.0f);      // R
+        glRotatef(boomDegrees, 0.0f, 0.0f, 1.0f);           // R
         glTranslatef(-boomLength * 0.5f, 0.0f, 0.0f);       // T(p)
         glTranslatef(boomLength * 0.5f, 0.0f, 0.0f);        // T(-p)
     }

@@ -35,10 +35,32 @@ void Circuit::build(const glm::vec2& middle, float rx, float rz) {
         {{-rx, 0}, {-rx, -k * rz}, {-k * rx, -rz}, {0, -rz}},
         {{0, -rz}, {k * rx, -rz}, {rx, -k * rz}, {rx, 0}},
     };
+    segments.clear();
+    for (const auto& c : curve)
+        segments.push_back({center + c[0], center + c[1], center + c[2], center + c[3]});
+
+    // Precompute cumulative chord lengths for constant-speed path traversal.
+    arcLengths.clear();
+    segmentLengths.clear();
+    pathLength = 0.0f;
+    for (const auto& c : segments) {
+        std::array<float, kArcSamples + 1> table{};
+        glm::vec2 previous = bezier(c[0], c[1], c[2], c[3], 0.0f);
+        for (int i = 1; i <= kArcSamples; ++i) {
+            const glm::vec2 current = bezier(c[0], c[1], c[2], c[3],
+                                             static_cast<float>(i) / static_cast<float>(kArcSamples));
+            table[i] = table[i - 1] + glm::length(current - previous);
+            previous = current;
+        }
+        pathLength += table[kArcSamples];
+        segmentLengths.push_back(table[kArcSamples]);
+        arcLengths.push_back(table);
+    }
+
     constexpr int kSteps = 32;
     points.clear();
-    for (const auto& c : curve)
-        for (int i = 0; i < kSteps; ++i) points.push_back(center + bezier(c[0], c[1], c[2], c[3], static_cast<float>(i) / kSteps));
+    for (const auto& c : segments)
+        for (int i = 0; i < kSteps; ++i) points.push_back(bezier(c[0], c[1], c[2], c[3], static_cast<float>(i) / kSteps));
     const size_t n = points.size();
     tangents.resize(n);
     distance.resize(n);
@@ -81,10 +103,6 @@ namespace {
 constexpr float kHallBackMargin = 2.0f;
 constexpr float kCircuitCentreZ = 22.5f;
 constexpr float kBayLength = 6.4f, kBayWidth = 3.2f;
-
-float headingOf(const glm::vec2& direction) {  // Ry(heading) turns +x into `direction`
-    return toDegrees(std::atan2(-direction.y, direction.x));
-}
 
 }  // namespace
 
@@ -159,18 +177,6 @@ SitePlan makeSitePlan(const PlotInfo& plot) {
         spec.paint = b.paint;
         plan.bays.push_back({{b.x, b.z, kBayLength, kBayWidth}, {{b.x, 0.06f, b.z}, b.yaw, spec}});
         plan.boards.push_back({b.x + side * 4.6f, b.z, side < 0.0f ? 90.0f : -90.0f, {0.10f, 0.40f, 0.60f}});
-    }
-
-    // --- cars on the circuit: placed by a rule (distance along the curve) -----------
-    const Rgb driverPaint[2] = {{0.92f, 0.92f, 0.94f}, {0.12f, 0.13f, 0.16f}};
-    const CarStyle driverStyle[2] = {CarStyle::Sport, CarStyle::Sedan};
-    for (int i = 0; i < 2; ++i) {
-        glm::vec2 position, direction;
-        circuit.at(circuit.length * (i == 0 ? 0.20f : 0.70f), position, direction);
-        CarSpec spec;
-        spec.style = driverStyle[i];
-        spec.paint = driverPaint[i];
-        plan.circuitCars.push_back({{position.x, 0.09f, position.y}, headingOf(direction), spec});
     }
 
     // --- things that must stay clear of trees ---------------------------------------
