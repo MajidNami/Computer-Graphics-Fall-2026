@@ -10,7 +10,7 @@ namespace team13 {
 constexpr float kPi = 3.141592654f;
 constexpr float kWheelStartDegrees = 8.0f;
 constexpr float kWheelDegreesPerSecond = 10.0f;
-constexpr float kCarouselDegreesPerSecond = 21.0f;
+constexpr float kCarouselDegreesPerSecond = -21.0f;
 constexpr float kHorseTravelAmplitudeM = 0.30f;
 constexpr float kHorseCycleSeconds = 3.2f;
 constexpr int kHorseCount = 12;
