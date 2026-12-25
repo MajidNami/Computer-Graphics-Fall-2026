@@ -1,0 +1,38 @@
+CityLab Phase 2 validation for team13, SP-4 + SP-5
+
+Local audit of phase2 at 8367a4a with the cruise transition and rim budget fixes.
+Release build with Visual Studio C++17 and CMake.
+CityLab --check team13: PASS, 0 failures and 0 warnings.
+The checker detected moving geometry and measured 98,628 vertices, 3.59 ms
+mean draw time, 22.09 ms maximum draw time and 41 colliders. Team folder
+size was 8.7 MB. The zone uses no textures or custom lights.
+tools/citylab.py lint team13 passed.
+
+The supplementary scene test sampled geometry every 0.8 seconds across a
+full 25.15-second train cycle. With B, M and H enabled together it measured
+99,670 vertices and every sampled frame stayed inside the plot. The
+display-list and direct paths generated the same counts. Reset restored
+the default geometry count. The park gate led to all four attractions in
+the city collision world, including the Coral Run platform at y = 1.225 m.
+
+The curve test covered all 13 joins, including the closing seam. The
+maximum first-derivative discrepancy was 0.0000032 m per unit parameter
+and endpoints were identical. Estimated length: 99.907 m. The curve
+matched the independent B(0.5) marker. The car bodies were checked at
+5,200 points around the loop. The closest support footing cleared the
+station deck by 0.050 m and all four cars stopped on the level segment.
+
+At nominal 6 m/s, equal parameter increments measured 0.933 to 9.806 m/s.
+Approximate arc-length lookup measured 5.903 to 6.091 m/s. The actual
+boarding cycle intentionally stops and ramps the speed at the station.
+
+The gate kept its angle at a mid-motion reversal and reached both endpoints.
+The station keyframes loaded with the same start and end angle. Requesting
+V while boarding kept the train parked and the boom up until the normal
+cycle finished boarding. Requesting the normal cycle near the wrap point
+kept the train at cruise speed until both modes could share the same state.
+The test checked distance travelled, boom angle and reset in both cases.
+The water test compared 0.1 s and 1/120 s frame intervals over 50 seconds.
+All 144 droplet states matched, the seed reproduced the initial spray,
+and the sampled horizontal radius stayed within 1.483 m of the nozzle.
+All six Phase 2 report images were captured from the release build with F12.
