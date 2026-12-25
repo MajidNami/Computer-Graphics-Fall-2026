@@ -1,70 +1,79 @@
 # Rendered evidence
 
-All PNGs in this directory were regenerated on December 11, 2026 from the final Team 13
-code, including Mahsa's layout, signage, fence and bonus changes. They are actual CityLab
-renders, without editing pixels. They support section 7 (pages 9–10) and the bonus requirements
-(page 7) of the [Phase 1 specification](../../../docs/phases/phase1-build-the-plot.pdf).
+[Team report and mathematical derivations](../README.md)
 
-- `street.png`: automatic checker, street entrance at visitor eye height.
-- `overview.png`: aerial view of all four attractions and circulation; the team README's plan labels them.
-- `entrance.png`: gate view at visitor eye height (1.7 m).
-- `wheel.png`: Ferris wheel, supports, spokes and upright cabins.
-- `math-before.png`: M demonstration, matrix `T(p0) T(p) R T(-p) S`; scale acts first.
-- `math-after.png`: T demonstration, matrix `T(p0) S T(p) R T(-p)`; pivot rotation acts first.
-- `parent-before.png`, `parent-after.png`: H translates the entire wheel parent by three metres.
-- `bonus.png`: shear tower, recursive tree and turned entrance column in the current layout.
+Run commands from the repository root. Camera tuples are `X,Y,Z,YAW,PITCH` in CityLab world coordinates (metres and degrees). The two phases have separate `entrance.png` files. Save Phase 2 replacements in `phase2/` so they do not overwrite the Phase 1 archive.
 
-The gold sphere in the math images marks the independently calculated transformed vertex.
-See the team README for the calculation, controls and academic requirement mapping.
+## Phase 1 captures
 
-## Reproduce the captures
+The PNGs directly in this directory were regenerated on December 11, 2026 from the final Phase 1 code, including Mahsa's layout, signage, fence and bonus changes. They are unedited CityLab renders supporting section 7 (pages 9–10) and the bonuses (page 7) of the [Phase 1 specification](../../../docs/phases/phase1-build-the-plot.pdf).
 
-The table gives the `--camera X,Y,Z,YAW,PITCH` arguments in city coordinates and degrees.
-SP-4 has centre `(230, 0, -220)` and zero yaw; the math proof is in plot coordinates,
-so its original gold marker is at city coordinate `(206.819078, 1.826060, -180.5)`.
+SP-4 has centre `(230, 0, -220)` and zero yaw. The original gold marker in the matrix proof is at `(206.819078, 1.826060, -180.5)` in city coordinates. It marks the independently calculated roof vertex. See the [hand calculation](../README.md#hand-calculation-of-one-vertex).
 
-| Image | Camera | Diagnostic state |
+| Image | `--camera` | Diagnostic state and evidence |
 |---|---|---|
-| `overview.png` | `300,90,-139,-41,-40` | default |
-| `entrance.png` | `230,1.7,-170,0,10` | default |
-| `wheel.png` | `248,17,-228,-40,0` | default |
-| `parent-before.png` | `248,17,-228,-40,0` | default |
-| `parent-after.png` | `248,17,-228,-40,0` | H |
-| `math-before.png` | `206,4,-173,-8,-18` | M |
-| `math-after.png` | `206,4,-173,-8,-18` | M then T |
-| `bonus.png` | `279,23,-163,-12,-29` | default |
-| `street.png` | automatic checker street camera | default; 16:30 |
+| `overview.png` | `300,90,-139,-41,-40` | Default; four attractions and circulation, labelled in the team plan |
+| `entrance.png` | `230,1.7,-170,0,10` | Default; gate at visitor eye height (1.7 m) |
+| `wheel.png` | `248,17,-228,-40,0` | Default; supports, spokes and upright cabins |
+| `parent-before.png` | `248,17,-228,-40,0` | Default wheel parent |
+| `parent-after.png` | `248,17,-228,-40,0` | **H**; the whole wheel shifts three metres |
+| `math-before.png` | `206,4,-173,-8,-18` | **M**; `T(p0) T(p) R T(-p) S`, scale first |
+| `math-after.png` | `206,4,-173,-8,-18` | **M**, then **T**; `T(p0) S T(p) R T(-p)`, pivot rotation first |
+| `bonus.png` | `279,23,-163,-12,-29` | Default; shear tower, recursive tree and turned entrance column |
+| `street.png` | Automatic checker street camera | Default; street entrance at eye height, 16:30 |
 
-For any default view, run from the repository root:
+### Reproduce the captures
+
+For the original appearance use the Phase 1 revision. For example:
 
 ```powershell
 python tools/citylab.py run team13 -- --fly --camera 230,1.7,-170,0,10 --time 11 --time-scale 0
 ```
 
-Replace the camera with the desired row, apply its diagnostic keys and press F12. Use F8
-to reset the toggles before starting another comparison. Each pair must use the same camera.
+Replace the camera with the desired row, apply its diagnostic keys and press **F12**. Use **F8** to reset before another comparison. Keep the camera fixed within each pair.
 
-The saved report PNGs used `--screenshot teams/team13/report/NAME.png --frames 4
---size 1280x720 --fixed-dt 0.0166667` in addition to the camera, fly mode, 11:00 and a frozen
-clock. This calls the same `saveScreenshot` routine as F12. `street.png` comes from
-`python tools/citylab.py check team13` instead. The two math captures and H-after capture
-used temporary initial values of the existing M/T/H fields; all three defaults were restored
-to false before the final build and validation. No geometry was changed for the images.
+The saved Phase 1 images used `--screenshot teams/team13/report/NAME.png --frames 4 --size 1280x720 --fixed-dt 0.0166667` in addition to fly mode, the camera and a frozen 11:00 clock. This uses the same `saveScreenshot` routine as **F12**. The exception, `street.png`, came from `python tools/citylab.py check team13`. For the two math captures and H-after capture, the existing M/T/H fields were temporarily initialized to the required states. All three defaults were restored to false before the final build and validation. No geometry was changed for the images.
 
 ## Phase 2 captures
 
-The images in `phase2/` use the revised zone at 11:00 with the city clock frozen and the
-camera in fly mode. Coordinates use the CityLab world frame.
+The recorded settings for `phase2/` use fly mode and a frozen city clock at 11:00. Frame counts and fixed steps below describe the capture settings, not measured timestamps.
 
-| Image | `--camera` | Animation / diagnostic |
-|---|---|---|
-| `wheel-start.png` | `249,14,-210,-45,3` | 4 frames at a fixed step of 0.016667 s |
-| `wheel-later.png` | `249,14,-210,-45,3` | 80 frames at a fixed step of 0.1 s |
-| `bezier-controls.png` | `154,23,-201,57,-29` | **B** after launch, 30 frames at a fixed step of 0.1 s |
-| `bezier-detail.png` | `166,12,-217,31,-26` | Same time and diagnostic, close view of the gold proof sphere |
-| `fountain.png` | `234,3.8,-194,-30,-8` | 22 frames at a fixed step of 0.016667 s |
-| `entrance.png` | `230,1.7,-170,0,8` | 4 frames at a fixed step of 0.016667 s |
+| Image | `--camera` | Frames | `--fixed-dt` (s) | Animation / diagnostic |
+|---|---|---:|---:|---|
+| [wheel-start.png](phase2/wheel-start.png) | `249,14,-210,-45,3` | 4 | 0.016667 | Near reset; identify a cabin and its floor |
+| [wheel-later.png](phase2/wheel-later.png) | `249,14,-210,-45,3` | 80 | 0.1 | Same camera; compare cabin position and floor orientation |
+| [bezier-controls.png](phase2/bezier-controls.png) | `154,23,-201,57,-29` | 30 | 0.1 | **B** after launch; closed curve and control polygon |
+| [bezier-detail.png](phase2/bezier-detail.png) | `166,12,-217,31,-26` | 30 | 0.1 | **B**; gold sphere on piece 6 at local parameter 0.5 |
+| [fountain.png](phase2/fountain.png) | `234,3.8,-194,-30,-8` | 22 | 0.016667 | Default; check the tiers, nozzle and spray |
+| [entrance.png](phase2/entrance.png) | `230,1.7,-170,0,8` | 4 | 0.016667 | Default; landmark from visitor eye height |
 
-The command-line captures call the same screenshot routine as **F12**. To inspect the proof
-interactively, start at the coaster-camera coordinates, press **B**, and look for the gold sphere
-on the west slope. Its city coordinates are `(172.709375, 5.459375, −228.275)`.
+### Reproduce a Phase 2 view
+
+For the fountain, save a preview outside the report before replacing the old image:
+
+```powershell
+python tools/citylab.py run team13 -- --fly --camera 234,3.8,-194,-30,-8 --time 11 --time-scale 0 --frames 22 --fixed-dt 0.016667 --screenshot fountain-preview.png
+```
+
+For an interactive close-up, run:
+
+```powershell
+python tools/citylab.py run team13 -- --fly --camera 166,12,-217,31,-26 --time 11 --time-scale 0
+```
+
+Press **B**, look for the gold sphere on the west slope, then press **F12**. The command-line screenshot option alone does not enable **B**. The coaster origin is `(230 + 2·(-24), 0, -220 + 0.5) = (182, 0, -219.5)`. Adding the local midpoint `(-9.290625, 5.459375, -8.775)` gives the city position **`(172.709375, 5.459375, -228.275)`**.
+
+## Motion and validation notes
+
+For live tests, run `python tools/citylab.py run team13` with normal time. The wheel uses `frame.time`, while the train and particles advance with `frame.dt`. Check that animation advances before comparing captures. If the frozen-clock settings also stop animation in your build, repeat with normal time and record the changed settings.
+
+- **G:** Test the entrance leaves separately from the timed station barrier.
+- **V:** Time a lap between successive crossings of the same landmark (about 16.65 s at 6 m/s). Toggle back mid-lap and check for a position jump. A still frame cannot establish constant speed.
+- **F8:** Check that the normal boarding cycle and initial diagnostic states return.
+
+```powershell
+python tools/citylab.py check team13
+python tools/citylab.py lint team13
+```
+
+Keep `validation.txt` for Phase 1. Record the Phase 2 revision, checker status, vertex count, draw average and maximum, moving geometry result and lint output in `phase2/validation.txt`. Keep the entire team folder under 15 MB.
