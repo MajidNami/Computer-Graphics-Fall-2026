@@ -1,7 +1,9 @@
+#include "Animations.h"
 #include "Layout.h"
 namespace team15 {
 class MyZone : public citylab::Zone {
     Layout layout_;
+    Animations animations_;
 public:
     void init(citylab::Context& ctx) override {
         const auto& p=ctx.plot();
@@ -50,12 +52,17 @@ public:
         collider(doorX,0,trackZ+1.27f,1.23f,1.525f,.29f);
         collider(doorX,0,trackZ+.49f,1.23f,1.725f,1.27f);
         ctx.log("Railway Station on " + p.id);
+        animations_.init(layout_, ctx);
     }
-    void draw(const citylab::Context&) const override {
+    void update(const citylab::Frame& frame) override { animations_.update(frame); }
+    void draw(const citylab::Context& ctx) const override {
         drawGround(layout_);
         drawStation(layout_);
         drawRailway(layout_);
+        animations_.draw(ctx);
     }
+    void reset() override { animations_.reset(); }
+    void onKey(int key) override { animations_.onKey(key); }
 };
 }
 CITYLAB_REGISTER_ZONE(team15::MyZone);
