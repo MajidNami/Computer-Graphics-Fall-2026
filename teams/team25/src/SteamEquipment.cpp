@@ -31,6 +31,7 @@ constexpr float kReceiverY = kPlatformY + 1.95f;
 constexpr float kPipeOffset = 3.5f;
 constexpr float kInletY = 2.15f;
 constexpr float kInletZ = -4.55f;  // relative to the generator
+constexpr float kGeneratorBodyZ = 3.0f;
 constexpr vec3 kTowerFootprint{6.5f, 0.5f, 6.5f};
 constexpr vec3 kGeneratorFootprint{6.0f, 0.5f, 12.8f};
 constexpr vec3 kCabinetPosition{-5.2f, 0.0f, 1.5f};
@@ -207,7 +208,7 @@ void drawGeneratorBody() {
         pipe({0.0f, 0.0f, z - 0.06f}, {0.0f, 0.0f, z + 0.06f}, 1.22f, kBlue, 24);
     }
     pipe({0.0f, 0.0f, 1.50f}, {0.0f, 0.0f, 1.80f}, 1.17f, kSilver, 24);
-    pipe({0.0f, 0.0f, 1.78f}, {0.0f, 0.0f, 1.88f}, 0.83f, kDark, 24);
+    pipe({0.0f, 0.0f, 1.78f}, {0.0f, 0.0f, 1.816f}, 0.83f, kDark, 24);
     for (int bar = -3; bar <= 3; ++bar) {
         const float x = bar * 0.20f;
         const float height = 2.0f * std::sqrt(0.80f * 0.80f - x * x);
@@ -257,7 +258,7 @@ void drawTurbineGenerator() {
     pipe({0.0f, kInletY, -1.80f}, {0.0f, kInletY, 0.95f}, 0.64f, kYellow);
 
     glPushMatrix();
-    glTranslatef(0.0f, kInletY, 3.0f);
+    glTranslatef(0.0f, kInletY, kGeneratorBodyZ);
     drawGeneratorBody();
     glPopMatrix();
 
@@ -341,6 +342,31 @@ void draw(const PlotInfo& plot) {
     drawTurbineGenerator();
     glPopMatrix();
     drawSteamLine(yard);
+    glPopMatrix();
+}
+
+void drawRotors(const PlotInfo& plot, float angleDegrees) {
+    const YardLayout yard(plot);
+    const vec3 axis = yard.world(yard.generator + vec3(0.0f, kInletY, 0.0f));
+    glPushMatrix();
+    glTranslatef(axis.x, axis.y, axis.z);
+    glScalef(kYardScale, kYardScale, kYardScale);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.0f, -1.97f);
+    glRotatef(angleDegrees, 0.0f, 0.0f, 1.0f);
+    pipe({0.0f, 0.0f, -0.07f}, {0.0f, 0.0f, 0.07f}, 0.53f, kDark);
+    box({0.0f, 0.50f, 0.02f}, {0.21f, 0.09f, 0.115f}, kOrange);
+    glPopMatrix();
+    // The fan shares the shaft angle and sits just behind the fixed grille.
+    glTranslatef(0.0f, 0.0f, kGeneratorBodyZ + 1.838f);
+    glRotatef(angleDegrees, 0.0f, 0.0f, 1.0f);
+    pipe({0.0f, 0.0f, -0.018f}, {0.0f, 0.0f, 0.019f}, 0.23f, kSilver);
+    for (int blade = 0; blade < 6; ++blade) {
+        glPushMatrix();
+        glRotatef(blade * 60.0f, 0.0f, 0.0f, 1.0f);
+        box({0.06f, 0.45f, 0.0f}, {0.19f, 0.53f, 0.032f}, blade == 0 ? kOrange : kSilver);
+        glPopMatrix();
+    }
     glPopMatrix();
 }
 
