@@ -1,4 +1,7 @@
 #include "Geometry.h"
+#include "Mechanisms.h"
+#include "Inspection.h"
+#include "Backwash.h"
 
 namespace team27 {
 namespace {
@@ -32,7 +35,7 @@ void railPost() {
     box(safetyOrange,{0,1,0},{0.15f,0.12f,1.95f});
 }
 
-void clarifier(float angle) {
+void clarifier() {
     drum(concrete,{},12,1.15f,48);
     drum(marineBlue,{0,0.85f,0},12.03f,0.18f,48);
     drum(water,{0,1.15f,0},11.6f,0.03f,48);
@@ -46,16 +49,47 @@ void clarifier(float angle) {
         railPost();
         glPopMatrix();
     }
-    glRotatef(angle,0,1,0);
-    box(steel,{0,0.3f,0},{24,0.32f,1.45f});
+    glPopMatrix();
+}
+
+void bridge() {
+    // Cantilever from the central drive, clear of the fixed rim and rail.
+    box(steel,{0,0.3f,0},{22.6f,0.32f,1.45f});
     for (float side : sides) {
-        box(safetyOrange,{0,1.45f,side*0.68f},{24,0.09f,0.09f});
+        box(safetyOrange,{0,1.45f,side*0.68f},{22.6f,0.09f,0.09f});
         for (int i=-6; i<=6; ++i)
-            box(zinc,{2.0f*i,0.93f,side*0.68f},{0.08f,1,0.08f});
+            box(zinc,{1.86f*i,0.93f,side*0.68f},{0.08f,1,0.08f});
     }
     drum(zinc,{},1.55f,1.9f);
     drum(marineBlue,{0,1.9f,0},1.7f,0.3f);
     drum(safetyOrange,{0,2.2f,0},0.66f,0.6f);
+}
+
+void joint() {
+    beginAt({0,0,-0.41f});
+    glRotatef(90,1,0,0);
+    drum(steel,{},0.35f,0.82f,16);
+    drum(safetyOrange,{0,0.82f,0},0.22f,0.04f,16);
+    drum(safetyOrange,{0,-0.04f,0},0.22f,0.04f,16);
+    glPopMatrix();
+}
+
+void samplingArm(const Mechanisms& m) {
+    // Inherit the bridge yaw. Reach out perpendicular to the walkway.
+    beginAt({0,3,0});
+    glRotatef(90,0,1,0);
+    glRotatef(m.shoulder,0,0,1);
+    joint();
+    box(safetyOrange,{1.6f,0,0},{3.2f,0.42f,0.52f});
+    box(enamel,{1.6f,0,0},{1.6f,0.16f,0.54f});
+    glTranslatef(3.2f,0,0);
+    glRotatef(m.elbow,0,0,1);
+    joint();
+    box(zinc,{1.595f,0,0},{3.19f,0.23f,0.24f});
+    glTranslatef(3.19f,0,0);
+    glRotatef(-90,0,0,1);
+    drum(marineBlue,{},0.26f,0.32f,16);
+    drum(safetyOrange,{0,0.32f,0},0.27f,0.08f,16);
     glPopMatrix();
 }
 
@@ -127,15 +161,52 @@ void controlHall() {
     }
 }
 
+// Centre of the dial in each pump's local frame. The face looks towards +z.
+constexpr Vec gaugeCenter{0,3.05f,-0.23f};
+
+void pressureGauge() {
+    beginAt(gaugeCenter);
+    beginAt({0,0,-0.72f});
+    glRotatef(90,1,0,0);
+    drum(steel,{},0.92f,0.64f,24);
+    drum(zinc,{0,0.64f,0},0.95f,0.06f,24);
+    drum(enamel,{0,0.70f,0},0.84f,0.02f,24);
+    glPopMatrix();
+    for (int i=-4; i<=4; ++i) {
+        glPushMatrix();
+        glRotatef(20.f*i,0,0,1);
+        box(i==-4 ? safetyOrange : steel,{0,0.69f,0.012f},
+            {0.055f,i%2==0 ? 0.19f : 0.11f,0.02f});
+        glPopMatrix();
+    }
+    box(marineBlue,{0,-0.43f,0.015f},{0.6f,0.09f,0.02f});
+    glPopMatrix();
+}
+
 void pumpStation() {
     box(concrete,{0,0.25f,0},{21,0.5f,10});
-    constexpr float pumpSpacing=4, lidAngle=-55;
     for (int i=-2; i<=2; ++i) {
-        beginAt({pumpSpacing*i,0.5f,0});
+        beginAt({4.f*i,0.5f,0});
         drum(marineBlue,{0,0,-2},1.45f,4);
         drum(zinc,{0,3.6f,-2},1.49f,0.28f);
         drum(steel,{0,4,-2},0.8f,0.6f);
+        pressureGauge();
         box(graphite,{0,0.6f,2},{2.4f,1.2f,2.4f});
+        glPopMatrix();
+    }
+}
+
+void pumps(const Mechanisms& m) {
+    beginAt(station);
+    for (int i=-2; i<=2; ++i) {
+        beginAt({4.f*i,0.5f,0});
+        beginAt(gaugeCenter);
+        glRotatef(m.needleAngle[i+2],0,0,1);
+        box(safetyOrange,{0,0.24f,0.05f},{0.09f,0.84f,0.04f});
+        glRotatef(90,1,0,0);
+        drum(steel,{},0.13f,0.1f,12);
+        glPopMatrix();
+        float lidAngle=i==0 ? m.middle.angle : m.automatic;
         // Rear hinge p=(0,1.2,1) in the pump frame.
         glPushMatrix();
         glTranslatef(0,1.2f,1);    // T(p)
@@ -146,6 +217,7 @@ void pumpStation() {
         glPopMatrix();
         glPopMatrix();
     }
+    glPopMatrix();
 }
 
 void tree() {
@@ -240,16 +312,20 @@ void scenery(const PlotInfo& plot) {
     glPopMatrix();
     for (float side : sides) {
         beginAt({side*tankX,0,tankZ});
-        clarifier(side*bridgeAngle);
+        clarifier();
         glPopMatrix();
         // The feed line crosses above the service path with 3 m clearance.
-        for (float z : {-10.f,-3.f}) {
-            drum(marineBlue,{side*tankX,1,z},0.42f,2.5f);
+        for (float z : {-10.f,-5.85f}) {
+            drum(marineBlue,{side*tankX,0.55f,z},0.42f,2.95f);
             drum(safetyOrange,{side*tankX,2.6f,z},0.54f,0.18f);
         }
         beginAt({side*tankX,3.5f,-10.4f});
         glRotatef(90,1,0,0);
-        drum(marineBlue,{},0.43f,7.8f);
+        drum(marineBlue,{},0.43f,4.95f);
+        glPopMatrix();
+        beginAt({side*tankX,0.6f,-6.25f});
+        glRotatef(90,1,0,0);
+        drum(marineBlue,{},0.4f,1.7f);
         glPopMatrix();
         beginAt({side*filterX,0,filterZ});
         filterBeds();
@@ -261,6 +337,8 @@ void scenery(const PlotInfo& plot) {
 class MyZone : public Zone {
 public:
     void init(Context& ctx) override {
+        cycle_.load(ctx.assetPath("assets/covers.txt"));
+        reset();
         scenery_ = glGenLists(1);
         glNewList(scenery_,GL_COMPILE);
         scenery(ctx.plot());
@@ -281,8 +359,42 @@ public:
             block(center,5,2,12);
         }
     }
-    void draw(const Context&) const override { glCallList(scenery_); }
+    void reset() override {
+        machines_=Mechanisms{};
+        machines_.update(0,0,cycle_);
+        patrol_.guides=false;
+        patrol_.update(0);
+        spray_.reset();
+    }
+    void onKey(int key) override {
+        if (key=='l') machines_.middle.reverse();
+        if (key=='b') patrol_.guides=!patrol_.guides;
+    }
+    void update(const Frame& frame) override {
+        machines_.update(frame.time,frame.dt,cycle_);
+        patrol_.update(frame.time);
+        spray_.update(frame.dt);
+    }
+    void draw(const Context&) const override {
+        glCallList(scenery_);
+        pumps(machines_);
+        patrol_.draw();
+        beginAt({filterX,0,filterZ+12.4f});
+        spray_.draw();
+        glPopMatrix();
+        for (float side : sides) {
+            beginAt({side*tankX,1.2f,tankZ});
+            glRotatef(side*(bridgeAngle+machines_.sweep),0,1,0);
+            bridge();
+            if (side<0) samplingArm(machines_);
+            glPopMatrix();
+        }
+    }
 private:
+    CoverCycle cycle_;
+    Mechanisms machines_;
+    Patrol patrol_;
+    Backwash spray_;
     GLuint scenery_=0;
 };
 }  // namespace team27
