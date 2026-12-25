@@ -389,12 +389,15 @@ void drawTracking(float time,float shutter,GLuint cache) {
     glTranslatef(0,-9.4f*(1-deployed),0);
     part(4);
     glPopMatrix();
-    // Outer vent above the rim, hinged along the bottom edge.
-    glTranslatef(6.7f,domeBase+.4f,11.9f);
-    glRotatef(30,0,1,0);
-    glRotatef(shutter,1,0,0);
+    // The vent's local origin is its center. The hinge is on its lower edge.
+    constexpr float ventHalfHeight = 0.65f;
+    glTranslatef(6.7f, domeBase + 0.4f + ventHalfHeight, 11.9f);
+    glRotatef(30.0f, 0.0f, 1.0f, 0.0f);
+    glTranslatef(0.0f, -ventHalfHeight, 0.0f);  // T(p)
+    glRotatef(shutter, 1.0f, 0.0f, 0.0f);      // R
+    glTranslatef(0.0f, ventHalfHeight, 0.0f);   // T(-p)
     mesh::tint(mesh::bronze);
-    boxAt(0,.65f,0,2.1f,1.3f,.11f);
+    shapes::box(2.1f, 2.0f * ventHalfHeight, 0.11f);
     glPopMatrix();
 }
 
