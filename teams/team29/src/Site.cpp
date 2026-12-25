@@ -19,7 +19,9 @@ void placeAt(const Placement& p) {
 }
 
 void drawReusedObjects(const SiteLayout& site) {
-    for (const BinPlacement& bin : site.bins) {
+    // First 5 bins (along the entrance promenade) have animated lids toggled by key 'l'.
+    for (size_t i = 5; i < site.bins.size(); ++i) {
+        const BinPlacement& bin = site.bins[i];
         glPushMatrix();
         placeAt(bin.at);
         fixtures::recyclingBin(bin.stream, bin.lidOpenDegrees);
@@ -37,7 +39,9 @@ void drawReusedObjects(const SiteLayout& site) {
         fixtures::skipContainer(skip.stream);
         glPopMatrix();
     }
-    for (const TruckPlacement& truck : site.trucks) {
+    // Truck 0 (on the weighbridge) is animated in Phase 2; truck 1 stays parked at the hall.
+    for (size_t i = 1; i < site.trucks.size(); ++i) {
+        const TruckPlacement& truck = site.trucks[i];
         glPushMatrix();
         placeAt(truck.at);
         fixtures::wasteTruck(truck.bodyColor);
@@ -108,7 +112,7 @@ SiteMeshes buildMeshes() {
     return meshes;
 }
 
-void drawSite(const SiteLayout& site, const SiteMeshes& meshes) {
+void drawSiteStatic(const SiteLayout& site, const SiteMeshes& meshes) {
     drawGrounds(site);
     drawFence(site);
     drawGarden(site.garden);
@@ -124,6 +128,61 @@ void drawSite(const SiteLayout& site, const SiteMeshes& meshes) {
     drawLandmark(site.landmark);
 
     drawReusedObjects(site);
+}
+
+void drawSiteDynamic(const SiteLayout& site, const PlantAnimation& anim) {
+    // Section 1: Rotating plaza landmark recycling symbol (visible from gate)
+    drawLandmarkArrows(site.landmark, anim.landmarkAngleDeg());
+
+    // Section 2: Hierarchical 3-joint bale-handling crane
+    anim.crane().draw();
+
+    // Section 3: Eased weighbridge barrier ('b' + truck coordination)
+    drawBarrierArm(site.gatehouse, anim.barrierAngleDeg());
+
+    // Section 3 (time-cyclic) + Bonus #4 (file keyframes): Visitor centre doors & solar panels
+    drawVisitorCenterMoving(site.visitorCenter, anim.visitorDoorDeg(), anim.solarTiltDeg());
+
+    // Section 3 ('o' + anticipation): Sorting hall roller door #2
+    drawHallRollerDoor(site.hall, anim.hallRollerDoorLift());
+
+    // Coordinated Pair #3: Conveyor waste packages & drive rollers
+    drawConveyorMoving(site.hall, anim.conveyorOffset(), anim.conveyorRollerDeg());
+
+    // Section 3 ('l'): Promenade recycling bin lids (90 deg off-center back hinge)
+    const size_t promenadeBinCount = std::min<size_t>(5, site.bins.size());
+    for (size_t i = 0; i < promenadeBinCount; ++i) {
+        const BinPlacement& bin = site.bins[i];
+        glPushMatrix();
+        placeAt(bin.at);
+        fixtures::recyclingBin(bin.stream, anim.promenadeBinLidDeg());
+        glPopMatrix();
+    }
+
+    // Coordinated Pair #1 & #2: Animated green waste truck with rolling wheels & ramp pitch
+    if (!site.trucks.empty()) {
+        glPushMatrix();
+        const glm::vec3 pos = anim.truckPosition();
+        glTranslatef(pos.x, pos.y, pos.z);
+        glRotatef(anim.truckYawDeg(), 0.0f, 1.0f, 0.0f);
+        glRotatef(anim.truckPitchDeg(), 1.0f, 0.0f, 0.0f);
+        fixtures::wasteTruck(site.trucks[0].bodyColor, anim.truckWheelDeg());
+        glPopMatrix();
+    }
+
+    // Bonus #1: Periodic sinusoidal sway on the 5 hanging drop-off stream signs
+    std::array<float, 5> sway{};
+    for (size_t i = 0; i < sway.size(); ++i) sway[i] = anim.signSwayDeg(i);
+    drawDropOffSigns(site.dropOff, site.skips, sway);
+
+    // Section 4 + Bonus #2 + Bonus #3: Environmental inspection drone on C1 Catmull-Rom->Bezier loop
+    anim.drawDrone();
+    if (anim.showDronePath()) {
+        anim.dronePath().drawDebug(0, 0.5f);
+    }
+
+    // Section 5: Recycled-water eco-fountain particle system (180 particles)
+    anim.fountain().draw();
 }
 
 void addColliders(Context& ctx, const SiteLayout& site) {
@@ -165,11 +224,15 @@ void addColliders(Context& ctx, const SiteLayout& site) {
     for (const StreamPlacement& skip : site.skips)
         addBox(ctx, footprintAt(skip.at, -0.5f * kSkipLength, 0.5f * kSkipLength, -0.5f * kSkipWidth, 0.5f * kSkipWidth),
                0.0f, kSkipHeight);
-    for (const TruckPlacement& truck : site.trucks) {
+    // Skip collider for truck 0 (it drives along the truck lane in Phase 2).
+    for (size_t i = 1; i < site.trucks.size(); ++i) {
+        const TruckPlacement& truck = site.trucks[i];
         const Rect r = footprintAt(truck.at, -0.5f * kTruckWidth, 0.5f * kTruckWidth, -kTruckRearOverhang,
                                    kTruckLength - kTruckRearOverhang);
         addBox(ctx, r, 0.0f, kTruckHeight);
     }
+    // Pedestal of the hierarchical bale-handling crane in the industrial yard.
+    addBox(ctx, around({-11.0f, 0.0f, -23.0f}, 1.3f, 1.3f), 0.0f, 3.0f);
     for (const Placement& tree : site.trees) addBox(ctx, around(tree.position, 0.3f, 0.3f), 0.0f, 3.0f);
     for (const Placement& bay : site.garden.compostBays)
         addBox(ctx, footprintAt(bay, -1.25f, 1.25f, -1.15f, 1.1f), 0.0f, 1.0f);

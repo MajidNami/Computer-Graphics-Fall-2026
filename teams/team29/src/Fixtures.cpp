@@ -59,7 +59,6 @@ constexpr float kFrame = 0.08f, kFrameDepth = 0.10f;
 
 // ---- solar module ----
 constexpr float kPanelWidth = 1.0f, kPanelLength = 1.7f, kPanelFrontHeight = 0.35f;
-constexpr float kPanelTiltDegrees = 25.0f;
 
 // ---- recursive tree ----
 constexpr int kTreeDepth = 2;          // branching levels above the trunk
@@ -223,14 +222,14 @@ void window(float width, float height) {
     glPopMatrix();
 }
 
-void solarPanel() {
+void solarPanel(float tiltDegrees) {
     // The module turns about its lower (front) edge.
     const glm::vec3 edge{0.0f, 0.0f, 0.5f * kPanelLength};  // p, in the module's frame
     glPushMatrix();
     glTranslatef(0.0f, kPanelFrontHeight, 0.0f);
-    glTranslatef(edge.x, edge.y, edge.z);            // T(p)
-    glRotatef(kPanelTiltDegrees, 1.0f, 0.0f, 0.0f);  // R
-    glTranslatef(-edge.x, -edge.y, -edge.z);         // T(-p)
+    glTranslatef(edge.x, edge.y, edge.z);        // T(p)
+    glRotatef(tiltDegrees, 1.0f, 0.0f, 0.0f);    // R
+    glTranslatef(-edge.x, -edge.y, -edge.z);     // T(-p)
     paint(palette::kSteel);
     prim::block(kPanelWidth + 0.04f, 0.03f, kPanelLength + 0.04f);  // frame
     glTranslatef(0.0f, 0.025f, 0.0f);
@@ -239,7 +238,7 @@ void solarPanel() {
     glPopMatrix();
 
     // The stand: where the tilted edges end up decides the post heights.
-    const float tilt = glm::radians(kPanelTiltDegrees);
+    const float tilt = glm::radians(tiltDegrees);
     const float backZ = 0.5f * kPanelLength - kPanelLength * std::cos(tilt);
     const float backHeight = kPanelFrontHeight + kPanelLength * std::sin(tilt);
     paint(palette::kSteelDark);
@@ -286,7 +285,7 @@ void recyclingSymbol(const Rgb& color, float radius) {
     }
 }
 
-void wasteTruck(const Rgb& bodyColor) {
+void wasteTruck(const Rgb& bodyColor, float wheelAngleDeg) {
     glPushMatrix();
     glTranslatef(0.0f, kTruckWheelRadius, 0.0f);  // chassis frame: on the axle line
 
@@ -304,10 +303,13 @@ void wasteTruck(const Rgb& bodyColor) {
         for (const float s : {-1.0f, 1.0f}) {
             glPushMatrix();
             glTranslatef(s * 0.5f * kTruckTrack, 0.0f, 0.0f);
+            glRotatef(wheelAngleDeg, 1.0f, 0.0f, 0.0f);  // wheel rolls about its x-axle
             paint(palette::kRubber);
             wheel(kTruckWheelRadius, kTruckWheelWidth, 12);
             paint(palette::kSteel);
             wheel(0.26f, kTruckWheelWidth + 0.02f, 8);
+            paint(palette::kSteelDark);
+            prim::block(kTruckWheelWidth + 0.04f, 0.08f, 0.44f);  // hub bar shows wheel spin clearly
             glPopMatrix();
         }
         glPopMatrix();

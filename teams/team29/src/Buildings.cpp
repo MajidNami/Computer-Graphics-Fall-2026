@@ -28,7 +28,7 @@ constexpr float kHopperBase = 2.0f;
 constexpr float kSlab = 0.3f;
 constexpr float kVisitorWindowWidth = 2.0f, kVisitorWindowHeight = 1.6f;
 constexpr float kParapet = 0.7f;
-constexpr float kDoorLeafWidth = 0.95f, kDoorHeight = 2.4f, kDoorOpenDegrees = 65.0f;
+constexpr float kDoorLeafWidth = 0.95f, kDoorHeight = 2.4f;
 constexpr float kCanopyWidth = 6.0f, kCanopyDepth = 2.8f, kCanopyHeight = 3.1f;
 constexpr float kColumnLean = 0.3f;  // shear of the canopy columns: metres forward per metre up
 
@@ -133,7 +133,7 @@ void drawStorey(const VisitorCenterSpec& v, int storey) {
     }
 }
 
-void drawEntrance(const VisitorCenterSpec& v) {
+void drawEntranceStatic(const VisitorCenterSpec& v) {
     const float front = 0.5f * v.depth;
 
     paint(kDarkOpening);  // the doorway
@@ -141,21 +141,6 @@ void drawEntrance(const VisitorCenterSpec& v) {
     glTranslatef(0.0f, kSlab, front + 0.01f);
     prim::blockOnGround(2.0f * kDoorLeafWidth + 0.1f, kDoorHeight, 0.02f);
     glPopMatrix();
-
-    for (const float side : {-1.0f, 1.0f}) {
-        // Each glass leaf turns outwards about the hinge on its outer edge.
-        const glm::vec3 hinge{side * 0.5f * kDoorLeafWidth, 0.0f, 0.0f};  // p, in the leaf's frame
-        glPushMatrix();
-        glTranslatef(side * 0.5f * kDoorLeafWidth, kSlab + 0.5f * kDoorHeight, front + 0.05f);  // the closed leaf
-        glTranslatef(hinge.x, hinge.y, hinge.z);                // T(p)
-        glRotatef(side * kDoorOpenDegrees, 0.0f, 1.0f, 0.0f);   // R
-        glTranslatef(-hinge.x, -hinge.y, -hinge.z);             // T(-p)
-        paint(palette::kFrame);
-        prim::block(kDoorLeafWidth, kDoorHeight, 0.06f);
-        paint(palette::kGlass);
-        prim::block(kDoorLeafWidth - 0.16f, kDoorHeight - 0.2f, 0.08f);
-        glPopMatrix();
-    }
 
     paint(palette::kConcrete);  // entrance step
     glPushMatrix();
@@ -238,10 +223,10 @@ void drawSortingHall(const SortingHallSpec& hall) {
         }
     }
 
-    for (size_t i = 0; i < hall.truckDoorX.size(); ++i) {  // the first door stands open
+    for (size_t i = 0; i < hall.truckDoorX.size(); ++i) {  // door 0 stays open; door 1's curtain is animated
         glPushMatrix();
         glTranslatef(hall.truckDoorX[i], 0.0f, front);
-        truckDoor(i == 0);
+        truckDoor(true);  // static frame + dark opening behind
         glPopMatrix();
     }
 
@@ -280,6 +265,30 @@ void drawSortingHall(const SortingHallSpec& hall) {
     glPopMatrix();
 }
 
+void drawHallRollerDoor(const SortingHallSpec& hall, float liftMeters) {
+    if (hall.truckDoorX.size() < 2) return;
+    const float d = hall.footprint.depth();
+    const glm::vec3 c = hall.footprint.center();
+    const float front = 0.5f * d;
+    const float visibleHeight = std::fmax(0.25f, kTruckDoorHeight - liftMeters);
+
+    glPushMatrix();
+    glTranslatef(c.x + hall.truckDoorX[1], liftMeters, c.z + front + 0.06f);
+    paint(palette::kRollerDoor);
+    prim::blockOnGround(kTruckDoorWidth, visibleHeight, 0.06f);
+    paint(shade(palette::kRollerDoor, 0.8f));
+    for (int i = 1; i < 8; ++i) {
+        const float y = kTruckDoorHeight * static_cast<float>(i) / 8.0f - liftMeters;
+        if (y > 0.08f && y < visibleHeight - 0.05f) {
+            glPushMatrix();
+            glTranslatef(0.0f, y, 0.04f);
+            prim::block(kTruckDoorWidth, 0.05f, 0.03f);
+            glPopMatrix();
+        }
+    }
+    glPopMatrix();
+}
+
 void drawConveyor(const SortingHallSpec& hall) {
     const float len = hall.conveyorLength;
     const glm::vec3 pivot = hall.conveyorPivot;  // the lower end, in the plot frame
@@ -307,15 +316,6 @@ void drawConveyor(const SortingHallSpec& hall) {
         glPushMatrix();
         glTranslatef(0.0f, 0.25f, s * 0.5f * kBeltWidth);
         prim::block(len, 0.5f, 0.06f);
-        glPopMatrix();
-    }
-    const Stream load[] = {Stream::Plastic, Stream::Paper, Stream::Metal, Stream::Cardboard, Stream::Plastic};
-    for (int i = 0; i < 5; ++i) {  // mixed waste riding up the belt
-        glPushMatrix();
-        glTranslatef(-0.5f * len + 1.8f + 1.3f * static_cast<float>(i), 0.16f, 0.25f * static_cast<float>(i % 3 - 1));
-        glRotatef(25.0f * static_cast<float>(i), 0.0f, 1.0f, 0.0f);
-        paint(streamColor(load[i]));
-        prim::block(0.45f, 0.24f, 0.35f);
         glPopMatrix();
     }
     glPopMatrix();
@@ -360,6 +360,48 @@ void drawConveyor(const SortingHallSpec& hall) {
     glPopMatrix();
 }
 
+void drawConveyorMoving(const SortingHallSpec& hall, float beltOffset, float rollerAngleDeg) {
+    const float len = hall.conveyorLength;
+    const glm::vec3 pivot = hall.conveyorPivot;
+    const glm::vec3 p{-0.5f * len, 0.0f, 0.0f};
+
+    glPushMatrix();
+    glTranslatef(pivot.x - p.x, pivot.y - p.y, pivot.z - p.z);
+    glTranslatef(p.x, p.y, p.z);
+    glRotatef(hall.conveyorAngle, 0.0f, 0.0f, 1.0f);
+    glTranslatef(-p.x, -p.y, -p.z);
+
+    // Waste parcels riding continuously up the inclined belt into the sorting hall.
+    const Stream load[] = {Stream::Plastic, Stream::Paper, Stream::Metal, Stream::Cardboard, Stream::Plastic};
+    for (int i = 0; i < 5; ++i) {
+        const float x = -0.5f * len + 1.35f + 1.3f * static_cast<float>(i) + beltOffset;
+        if (x > 0.5f * len - 0.25f) continue;
+        glPushMatrix();
+        glTranslatef(x, 0.16f, 0.22f * static_cast<float>(i % 3 - 1));
+        glRotatef(25.0f * static_cast<float>(i), 0.0f, 1.0f, 0.0f);
+        paint(streamColor(load[i]));
+        prim::block(0.45f, 0.24f, 0.35f);
+        glPopMatrix();
+    }
+
+    // Coordinated drive rollers at both ends of the belt (spin synced to belt speed).
+    for (const float endX : {-0.5f * len + 0.18f, 0.5f * len - 0.18f}) {
+        glPushMatrix();
+        glTranslatef(endX, -0.14f, 0.0f);
+        glRotatef(rollerAngleDeg, 0.0f, 0.0f, 1.0f);
+        paint(palette::kSteel);
+        glPushMatrix();
+        glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+        glTranslatef(0.0f, -0.5f * (kBeltWidth - 0.14f), 0.0f);
+        shapes::cylinder(0.16f, kBeltWidth - 0.14f, 10);
+        glPopMatrix();
+        paint(palette::kSafetyYellow);
+        prim::block(0.34f, 0.06f, kBeltWidth + 0.06f);  // visual stripe showing roller rotation
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
 void drawVisitorCenter(const VisitorCenterSpec& v) {
     glPushMatrix();
     glTranslatef(v.position.x, v.position.y, v.position.z);  // T_b: the building on the plot
@@ -391,15 +433,41 @@ void drawVisitorCenter(const VisitorCenterSpec& v) {
     }
     glPopMatrix();
 
+    drawEntranceStatic(v);
+    glPopMatrix();
+}
+
+void drawVisitorCenterMoving(const VisitorCenterSpec& v, float doorOpenDeg, float solarTiltDeg) {
+    const float front = 0.5f * v.depth;
+    glPushMatrix();
+    glTranslatef(v.position.x, v.position.y, v.position.z);
+    glRotatef(v.yaw, 0.0f, 1.0f, 0.0f);
+
+    // Animated double glass entrance doors (Section 3: time-cyclic smoothstep easing
+    // around off-center outer-edge hinges).
+    for (const float side : {-1.0f, 1.0f}) {
+        const glm::vec3 hinge{side * 0.5f * kDoorLeafWidth, 0.0f, 0.0f};  // p, in the leaf's frame
+        glPushMatrix();
+        glTranslatef(side * 0.5f * kDoorLeafWidth, kSlab + 0.5f * kDoorHeight, front + 0.05f);  // closed leaf
+        glTranslatef(hinge.x, hinge.y, hinge.z);             // T(p)
+        glRotatef(side * doorOpenDeg, 0.0f, 1.0f, 0.0f);     // R
+        glTranslatef(-hinge.x, -hinge.y, -hinge.z);          // T(-p)
+        paint(palette::kFrame);
+        prim::block(kDoorLeafWidth, kDoorHeight, 0.06f);
+        paint(palette::kGlass);
+        prim::block(kDoorLeafWidth - 0.16f, kDoorHeight - 0.2f, 0.08f);
+        glPopMatrix();
+    }
+
+    // Bonus #4: 12 roof solar panels tilted by keyframes loaded from assets/solar_keyframes.txt.
     for (const Placement& panel : v.solarPanels) {
         glPushMatrix();
         glTranslatef(panel.position.x, panel.position.y, panel.position.z);
         glRotatef(panel.yaw, 0.0f, 1.0f, 0.0f);
-        fixtures::solarPanel();
+        fixtures::solarPanel(solarTiltDeg);
         glPopMatrix();
     }
 
-    drawEntrance(v);
     glPopMatrix();
 }
 

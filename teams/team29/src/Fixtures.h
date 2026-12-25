@@ -32,14 +32,14 @@ void skipContainer(Stream stream);
 // A framed window centred on the origin, on a wall whose surface is z = 0.
 void window(float width, float height);
 // A solar module on its stand, tilted towards +z about its lower edge.
-void solarPanel();
+void solarPanel(float tiltDegrees = 25.0f);
 // A tree drawn by a recursive branching rule (about 6 m tall).
 void tree();
 // Three chasing arrows in the x-y plane around the origin, facing +z.
 // `radius` is the distance from the centre to the corners of the triangle.
 void recyclingSymbol(const Rgb& color, float radius);
-// A refuse truck, front towards +z.
-void wasteTruck(const Rgb& bodyColor);
+// A refuse truck, front towards +z. Wheels rotate by wheelAngleDeg about local x.
+void wasteTruck(const Rgb& bodyColor, float wheelAngleDeg = 0.0f);
 // A yellow safety bollard.
 void bollard();
 
