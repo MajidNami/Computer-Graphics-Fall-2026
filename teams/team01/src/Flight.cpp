@@ -9,6 +9,7 @@ constexpr float showSeconds = 24.f;
 constexpr float ventOpenDegrees = 58.f;
 constexpr float openingSeconds = 6.f;
 constexpr float carrierMetresPerSecond = 2.4f;
+constexpr float railHeight = 8.0f;
 }  // namespace
 float eased(float u) {
     u = std::clamp(u, 0.0f, 1.0f);
@@ -25,7 +26,7 @@ void Flight::init(citylab::Context& ctx, const PlotLayout& p) {
     // Suspended service track along the rear boundary, behind both domes.
     const float z = -p.halfDepth + 4.0f;
     const std::array<glm::vec3, 6> stations{
-        {{-23, 6.5f, z}, {-14, 6.5f, z - 1}, {14, 6.5f, z - 1}, {23, 6.5f, z}, {14, 6.5f, z + 1}, {-14, 6.5f, z + 1}}};
+        {{-23, railHeight, z}, {-14, railHeight, z - 1}, {14, railHeight, z - 1}, {23, railHeight, z}, {14, railHeight, z + 1}, {-14, railHeight, z + 1}}};
     lengths = {0};
     for (int i = 0; i < 6; ++i) {
         auto a = stations[i], d = stations[(i + 1) % 6];
