@@ -43,6 +43,7 @@ struct PlotLayout {
 };
 
 void drawSite(const PlotLayout& layout);
+void drawOrbitingPlanets(const PlotLayout& layout, double seconds);
 void drawCampusGrounds(const PlotLayout& layout);
 void addCampusColliders(citylab::Context& ctx, const PlotLayout& layout);
 void addSiteColliders(citylab::Context& ctx, const PlotLayout& layout);
@@ -54,6 +55,8 @@ struct TransformDemo {
 };
 
 void drawPlanetarium();
+bool canSeePlanetariumInterior(const glm::vec3& eye);
+void drawTheaterInterior();
 void drawPlanetariumShade(const TransformDemo& demo);
 void addPlanetariumColliders(citylab::Context& ctx, const PlotLayout& layout);
 

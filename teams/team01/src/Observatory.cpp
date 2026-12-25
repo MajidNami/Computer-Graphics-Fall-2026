@@ -1,4 +1,5 @@
 #include "Plot.h"
+#include "Flight.h"
 #include "CampusGeometry.h"
 
 #include <cmath>
@@ -131,7 +132,7 @@ void drawGallery() {
             shapes::sphere(0.39f, 14, 8);
             mesh::tint(mesh::bronze);
             shapes::torus(0.58f, 0.033f, 18, 5);
-        } else {
+        } else if (i == 2) {
             mesh::tint(mesh::bronze);
             shapes::cylinder(0.20f, 0.51f, 12);
             mesh::tint(mesh::teal);
@@ -158,28 +159,26 @@ void domeVertex(float across, float along, float shell, float normalSign) {
 void drawDomePanel(float left, float right, int firstRow, int columns, bool shutter) {
     constexpr int rows = 24;
     constexpr float rowStep = pi / rows;
-    glBegin(GL_QUADS);
     for (int column = 0; column < columns; ++column) {
-        const float a = left + (right - left) * column / columns;
-        const float b = left + (right - left) * (column + 1) / columns;
+        const float a = left + (right-left)*column/columns;
+        const float b = left + (right-left)*(column+1)/columns;
         const float shade = column % 4 == 0 ? 0.09f : 0.0f;
-        for (int row = firstRow; row < rows; ++row) {
-            const float near = row * rowStep;
-            const float far = (row + 1) * rowStep;
-
-            glColor3f(0.87f - shade, 0.92f - shade, 0.96f - shade);
-            domeVertex(a, near, 1.0f, 1.0f);
-            domeVertex(b, near, 1.0f, 1.0f);
-            domeVertex(b, far, 1.0f, 1.0f);
-            domeVertex(a, far, 1.0f, 1.0f);
-
-            glColor3f(0.21f, 0.27f, 0.34f);
-            domeVertex(a, far, shellInner, -1.0f);
-            domeVertex(b, far, shellInner, -1.0f);
-            domeVertex(b, near, shellInner, -1.0f);
-            domeVertex(a, near, shellInner, -1.0f);
+        // Adjacent faces share their latitude edge on both skins.
+        glColor3f(.87f-shade,.92f-shade,.96f-shade);
+        glBegin(GL_QUAD_STRIP);
+        for (int row=firstRow;row<=rows;++row) {
+            domeVertex(a,row*rowStep,1,1);
+            domeVertex(b,row*rowStep,1,1);
         }
-
+        glEnd();
+        glColor3f(.21f,.27f,.34f);
+        glBegin(GL_QUAD_STRIP);
+        for (int row=firstRow;row<=rows;++row) {
+            domeVertex(b,row*rowStep,shellInner,-1);
+            domeVertex(a,row*rowStep,shellInner,-1);
+        }
+        glEnd();
+        glBegin(GL_QUADS);
         for (const float edge : {firstRow * rowStep, pi}) {
             // The rear shutter edge is shared with the adjacent panels.
             glColor3f(shutter && edge < pi ? 0.35f : 0.49f, 0.59f, 0.67f);
@@ -188,8 +187,9 @@ void drawDomePanel(float left, float right, int firstRow, int columns, bool shut
             domeVertex(b, edge, shellInner, 1.0f);
             domeVertex(a, edge, shellInner, 1.0f);
         }
+        glEnd();
     }
-    glEnd();
+
 }
 
 void drawSlitRail(float across, int slitRows) {
@@ -255,15 +255,35 @@ void drawTelescopeMount() {
     }
 }
 
+// One formed shutter leaf, reused on the opposite side of the slit.
+void drawShutterLeaf() {
+    constexpr int ribs = 12;
+    constexpr float end = 17.f*pi/24.f;
+    glBegin(GL_QUADS);
+    for(int i=0;i<ribs;++i) {
+        const float a=end*i/ribs, b=end*(i+1)/ribs;
+        glColor3f(.71f,.81f,.86f);
+        domeVertex(0,a,1.04f,1); domeVertex(.32f,a,1.04f,1);
+        domeVertex(.32f,b,1.04f,1); domeVertex(0,b,1.04f,1);
+        glColor3f(.16f,.23f,.29f);
+        domeVertex(0,b,1.017f,-1); domeVertex(.32f,b,1.017f,-1);
+        domeVertex(.32f,a,1.017f,-1); domeVertex(0,a,1.017f,-1);
+        mesh::tint(mesh::bronze);
+        domeVertex(0,a,1.017f,1); domeVertex(0,a,1.045f,1);
+        domeVertex(0,b,1.045f,1); domeVertex(0,b,1.017f,1);
+    }
+    glEnd();
+}
+
 void drawOpticalTube() {
     // The tube's local +y axis points toward the objective lens.
     glColor3f(0.87f, 0.86f, 0.79f);
     glPushMatrix();
     glTranslatef(0.0f, -5.6f, 0.0f);
-    shapes::cylinder(1.84f, 17.5f, 28);
+    shapes::cylinder(1.84f, 8.20f, 28);
     glPopMatrix();
 
-    for (const float position : {-5.9f, -2.4f, 1.7f, 8.5f, 11.3f}) {
+    for (const float position : {-5.9f, -2.4f, 1.7f}) {
         glPushMatrix();
         glTranslatef(0.0f, position, 0.0f);
         glColor3f(0.22f, 0.30f, 0.41f);
@@ -282,6 +302,14 @@ void drawOpticalTube() {
     shapes::cylinder(1.06f, 0.32f, 28);
     glPopMatrix();
 
+}
+
+void drawObjectiveSleeve() {
+    glColor3f(.66f,.74f,.79f);
+    glPushMatrix();
+    glTranslatef(0,2.4f,0);
+    shapes::cylinder(1.55f,9.45f,24,false);
+    glPopMatrix();
     glPushMatrix();
     glTranslatef(0.0f, 11.82f, 0.0f);
     glColor3f(0.19f, 0.26f, 0.36f);
@@ -298,16 +326,6 @@ void drawOpticalTube() {
     glTranslatef(0.0f, 1.368f, 0.0f);
     glColor3f(0.82f, 0.67f, 0.42f);
     shapes::torus(2.15f, 0.13f, 32, 6);
-    glPopMatrix();
-}
-
-void drawTelescope() {
-    glPushMatrix();
-    drawTelescopeMount();
-    glTranslatef(0.0f, telescopePivotY, 0.0f);
-    glRotatef(53.0f, 1.0f, 0.0f, 0.0f);
-    glScalef(1.28f, 1.32f, 1.28f);
-    drawOpticalTube();
     glPopMatrix();
 }
 
@@ -329,11 +347,57 @@ void addObservatoryColliders(citylab::Context& ctx, const PlotLayout& layout) {
 void drawObservatory() {
     drawBuilding();
     drawGallery();
+}
+
+void drawTrackingPart(int part) {
+    if(part==0) drawDome();
+    if(part==1) drawTelescopeMount();
+    if(part==2) drawOpticalTube();
+    if(part==3) drawShutterLeaf();
+    if(part==4) drawObjectiveSleeve();
+}
+
+void drawTracking(float time,float shutter,GLuint cache) {
+    const float sweep=.5f-.5f*std::cos(time*2*pi/24);
     // The dome slit and the telescope use the same heading.
     glPushMatrix();
-    glRotatef(-35.0f, 0.0f, 1.0f, 0.0f);
-    drawDome();
-    drawTelescope();
+    const float opening=shutter/58.f;
+    const float deployed=eased((opening-.55f)/.45f);
+    glRotatef(-35.0f+50*sweep*deployed, 0.0f, 1.0f, 0.0f);
+    auto part=[&](int i) {
+        if(cache) glCallList(cache+i);
+        else drawTrackingPart(i);
+    };
+    part(0);
+    const float doorTravel=4.55f*eased(opening/.55f);
+    for(float side : {-1.f,1.f}) {
+        glPushMatrix();
+        glTranslatef(side*doorTravel,domeBase,0);
+        // Reflection across x; preserve the winding used by face culling.
+        glPushAttrib(GL_POLYGON_BIT);
+        if(side<0) {glScalef(-1,1,1); glFrontFace(GL_CW);}
+        part(3);
+        glPopAttrib();
+        glPopMatrix();
+    }
+    part(1);
+    glPushMatrix();
+    glTranslatef(0,telescopePivotY,0);
+    glRotatef(glm::mix(73.f,40+32*sweep,deployed),1,0,0);
+    glScalef(1.28f,1.32f,1.28f);
+    part(2);
+    glTranslatef(0,-9.4f*(1-deployed),0);
+    part(4);
+    glPopMatrix();
+    // The vent's local origin is its center. The hinge is on its lower edge.
+    constexpr float ventHalfHeight = 0.65f;
+    glTranslatef(6.7f, domeBase + 0.4f + ventHalfHeight, 11.9f);
+    glRotatef(30.0f, 0.0f, 1.0f, 0.0f);
+    glTranslatef(0.0f, -ventHalfHeight, 0.0f);  // T(p)
+    glRotatef(shutter, 1.0f, 0.0f, 0.0f);      // R
+    glTranslatef(0.0f, ventHalfHeight, 0.0f);   // T(-p)
+    mesh::tint(mesh::bronze);
+    shapes::box(2.1f, 2.0f * ventHalfHeight, 0.11f);
     glPopMatrix();
 }
 

@@ -1,6 +1,8 @@
 #include "CampusGeometry.h"
 #include "Constellations.h"
 #include "Plot.h"
+#include "Flight.h"
+#include "PlanetariumDetails.h"
 
 namespace team01 {
 namespace {
@@ -167,6 +169,12 @@ void drawTheater() {
         tint(bronze);
         box(0.0f, y + 0.014f, z - rowDepth * 0.5f + 0.10f, 15.4f, 0.028f, 0.08f);
         for (const float side : {-1.0f, 1.0f}) {
+            // Recessed aisle markers pick out each change of level in the dark.
+            glPushAttrib(GL_LIGHTING_BIT);
+            glDisable(GL_LIGHTING);
+            glColor3f(.66f,.49f,.24f);
+            box(side*1.12f, y+.018f, z-rowDepth*.5f+.18f, .36f,.023f,.055f);
+            glPopAttrib();
             for (int seat = 0; seat < 5; ++seat) {
                 glPushMatrix();
                 glTranslatef(side * (2.17f + 1.11f * seat), y, z + 0.15f);
@@ -241,7 +249,7 @@ void drawStarCeiling() {
                         0.025f + 0.013f * (star % 5));
     }
 
-    for (std::size_t group = 0; group < constellations.size(); ++group) {
+    for (std::size_t group = 0; group + 1 < constellations.size(); ++group) {
         const auto& pattern = constellations[group];
         const auto position = [&](int star) { return centers[group] + 2.45f * pattern.stars[star]; };
         glColor3f(0.29f, 0.51f, 0.68f);
@@ -295,17 +303,110 @@ void drawPlanetarium() {
     glPushMatrix();
     glTranslatef(0.0f, 0.0f, theaterZ);
     tint(navy);
-    disk(0.0f, floorY, 0.0f, shellRadius, 48);
+    disk(0.0f, floorY - 0.02f, 0.0f, shellRadius, 48);
     tint(limestone);
     theaterWall.draw();
+    // Close the upper part of the theater entrance, above the lobby roof.
+    const float openingHalfWidth = theaterWall.outer * std::sin(theaterWall.gap);
+    const float lintelZ = (theaterWall.outer + theaterWall.inner) * 0.5f * std::cos(theaterWall.gap);
+    constexpr float lintelBottom = 4.55f;
+    box(0.0f, (domeSpring + lintelBottom) * 0.5f, lintelZ,
+        2.0f * openingHalfWidth, domeSpring - lintelBottom, 0.44f);
     tint(bronze);
     ring(13.18f, 13.28f, domeSpring - 0.09f);
     drawDome();
-    drawTheater();
-    drawStarCeiling();
     glPopMatrix();
     drawLobbyShell();
     drawLobby();
+    planetarium_detail::drawEntranceSign(lobbyFront);
+}
+
+// The lobby is the only opening. Once behind its facade, an eye outside
+// this padded building envelope can only see the opaque sides or back.
+bool canSeePlanetariumInterior(const glm::vec3& eye) {
+    return eye.z >= lobbyFront - 0.6f ||
+        (std::abs(eye.x) <= shellRadius + 1.0f && eye.z >= theaterZ - shellRadius - 1.0f);
+}
+
+void drawTheaterInterior() {
+    glPushMatrix();
+    glTranslatef(0, 0, theaterZ);
+    drawTheater();
+    planetarium_detail::drawAcousticRing();
+    drawStarCeiling();
+    glPopMatrix();
+}
+
+void drawTheaterShow(const Flight& f, GLuint head) {
+    planetarium_detail::drawAurora(f.time);
+    glPushMatrix();
+    glTranslatef(0,0,theaterZ);
+    planetarium_detail::drawProjector(f.tilt(), head);
+    const auto& swan=constellations.back();
+    auto position=[&](int i){ return glm::vec2{4.3f,4.35f}+2.45f*swan.stars[i]; };
+    glPushAttrib(GL_LIGHTING_BIT);
+    glDisable(GL_LIGHTING);
+    float fade=1-eased((f.time-20)/4);
+    for(int i=0;i<swan.count;++i) {
+        auto p=position(i);
+        float onset=4+3*(1+swan.stars[i].x);
+        float light=fade*eased((f.time-onset)/.65f);
+        glColor3f(.18f+.8f*light,.24f+.65f*light,.32f+.55f*light);
+        drawCeilingStar(p.x,p.y,.055f+.09f*light);
+    }
+    // Thin curved ribbons keep their width in metres from every seat.
+    for (int i=0; i<swan.linkCount; ++i) {
+        const float amount=eased((f.time-10-i*.55f)/1.4f);
+        if(amount<=0 || fade<=0) continue;
+        const auto start=position(swan.links[i].x);
+        const auto end=position(swan.links[i].y);
+        const auto axis=glm::normalize(end-start);
+        const glm::vec2 halfWidth=glm::vec2(-axis.y,axis.x)*(.022f*fade);
+        glColor3f(.24f+.55f*fade,.28f+.47f*fade,.36f+.22f*fade);
+        glBegin(GL_QUAD_STRIP);
+        for(int j=0;j<=4;++j) {
+            const auto center=glm::mix(start,end,amount*j/4.f);
+            for(auto q:{center-halfWidth,center+halfWidth})
+                glVertex3f(q.x,skyY(q.x,q.y)-.065f,q.y);
+        }
+        glEnd();
+    }
+    // A short optical bloom marks only the instant when the scan finds a star.
+    glPushAttrib(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_ENABLE_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    glDisable(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    for(int i=0;i<swan.count;++i) {
+        const float age=f.time-(4+3*(1+swan.stars[i].x));
+        if(age<=0 || age>=1.6f) continue;
+        const float pulse=std::sin(pi*age/1.6f);
+        const auto c=position(i);
+        glBegin(GL_TRIANGLE_FAN);
+        glColor4f(.5f,.86f,1,.65f*pulse);
+        glVertex3f(c.x,skyY(c.x,c.y)-.10f,c.y);
+        glColor4f(.22f,.62f,.88f,0);
+        for(int j=0;j<=16;++j) {
+            const float angle=2*pi*j/16;
+            const auto q=c+(.18f+.36f*pulse)*glm::vec2(std::cos(angle),std::sin(angle));
+            glVertex3f(q.x,skyY(q.x,q.y)-.10f,q.y);
+        }
+        glEnd();
+    }
+    glPopAttrib();
+    if(f.time>=4 && f.time<=10) {
+        float x=4.3f+2.45f*((f.time-4)/3-1);
+        float strength=eased((f.time-4)/.4f)*eased((10-f.time)/.4f);
+        glColor3f(.16f*strength,.65f*strength,.70f*strength);
+        glBegin(GL_LINE_STRIP);
+        for(int i=0;i<=12;++i) {
+            float z=1.6f+i*.45f;
+            glVertex3f(x,skyY(x,z)-.06f,z);
+        }
+        glEnd();
+    }
+    glPopAttrib();
+    glPopMatrix();
 }
 
 void drawPlanetariumShade(const TransformDemo& demo) { drawShade(demo); }
@@ -314,6 +415,9 @@ void addPlanetariumColliders(citylab::Context& ctx, const PlotLayout& layout) {
     const float x = layout.planetariumX, z = layout.planetariumZ;
     theaterWall.addColliders(ctx, x, z + theaterZ);
     addTheaterColliders(ctx, x, z + theaterZ);
+    collider(ctx, x, z + theaterZ - 9.05f, 11.6f, 2.15f, planetarium_detail::stageHeight);
+    collider(ctx, x, z + theaterZ + planetarium_detail::projectorZ,
+             1.45f, 1.45f, 2.4f, planetarium_detail::stageHeight);
     collider(ctx, x - 4.65f, z + 12.62f, 3.0f, 1.30f, 1.29f);
     collider(ctx, x + 4.65f, z + 12.02f, 2.5f, 0.86f, 1.38f);
     for (const float side : {-1.0f, 1.0f}) {
