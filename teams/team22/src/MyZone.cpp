@@ -5,6 +5,10 @@
 #include "PersianSign.h"
 #include "ServiceBuilding.h"
 #include "SiteDetails.h"
+#include "ServiceRoute.h"
+#include "WashStation.h"
+#include "Motion.h"
+#include "ServiceCycles.h"
 
 #include <algorithm>
 #include <array>
@@ -133,25 +137,15 @@ void segments(unsigned mask, Color shade) {
     glEnd();
 }
 
-void pump(float x, float z, Color grade, bool premium, bool refueling) {
+void pumpMeter(float side, float liters) {
     glPushMatrix();
-    glTranslatef(x, .20f, z);
-    glPushMatrix();
-    glScalef(1.05f, 1.8f, .78f);
-    color(white);
-    prism(cabinet, 0, 1);
-    glPopMatrix();
-    for (float side : {-1.f, 1.f}) {
-        block(0, .54f, side * .399f, .76f, .72f, .035f, grade);
-        block(0, 1.26f, side * .399f, .73f, .48f, .03f, ink);
-        block(0, 1.34f, side * .421f, .44f, .16f, .014f, teal);
-        glPushMatrix();
         glTranslatef(0, 1.34f, side * .431f);
         if (side < 0) glRotatef(180, 0, 1, 0);
         glScalef(.34f, .34f, 1);
         constexpr float offsets[] = {-.44f, -.15f, .23f, .52f};
-        const unsigned display[] = {refueling ? digits[4] : 0u,
-                                    refueling ? digits[5] : digits[0], digits[0], 0x38u};
+        const int tenth=std::clamp(int(liters*10.f+.001f),0,999);
+        const unsigned display[] = {tenth>=100?digits[tenth/100]:0u,
+                                    digits[(tenth/10)%10], digits[tenth%10], 0x38u};
         for (int i = 0; i < 4; ++i) {
             glPushMatrix();
             glTranslatef(offsets[i], 0, 0);
@@ -166,6 +160,26 @@ void pump(float x, float z, Color grade, bool premium, bool refueling) {
         glVertex3f(.073f, -.109f, 0);
         glVertex3f(.018f, -.109f, 0);
         glEnd();
+        glPopMatrix();
+}
+
+void pump(float x, float z, Color grade, bool premium, bool refueling) {
+    glPushMatrix();
+    glTranslatef(x, .20f, z);
+    glPushMatrix();
+    glScalef(1.05f, 1.8f, .78f);
+    color(white);
+    prism(cabinet, 0, 1);
+    glPopMatrix();
+    for (float side : {-1.f, 1.f}) {
+        block(0, .54f, side * .399f, .76f, .72f, .035f, grade);
+        block(0, 1.26f, side * .399f, .73f, .48f, .03f, ink);
+        block(0, 1.34f, side * .421f, .44f, .16f, .014f, teal);
+        if (!refueling) pumpMeter(side,0);
+        glPushMatrix();
+        glTranslatef(0, 1.34f, side * .431f);
+        if (side < 0) glRotatef(180, 0, 1, 0);
+        glScalef(.34f, .34f, 1);
         glTranslatef(.12f, -2.38f, -.004f);
         // S identifies the premium island and U the regular islands.
         segments(premium ? 0x6d : 0x3e, white);
@@ -174,7 +188,20 @@ void pump(float x, float z, Color grade, bool premium, bool refueling) {
     block(0, 1.78f, 0, .89f, .12f, .71f, grade);
     block(.53f, .98f, 0, .16f, .33f, .16f, ink);
     hangingHose(.63f, 1.48f, .12f, 1.05f);
-    if (refueling) block(-.53f, 1.36f, .13f, .10f, .105f, .105f, ink);
+    if (refueling) {
+        block(-.53f, 1.36f, .13f, .10f, .105f, .105f, ink);
+        block(-.55f,.90f,.13f,.10f,.26f,.17f,ink);
+    }
+    glPopMatrix();
+}
+
+void drawFuelMeter(float x,float z,const RefuelPose& pose) {
+    glPushMatrix();
+    glTranslatef(x,.20f,z);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    for(float side:{-1.f,1.f}) pumpMeter(side,pose.liters);
+    glPopAttrib();
     glPopMatrix();
 }
 
@@ -194,7 +221,7 @@ void charger(float x, int number, bool connected) {
     block(0, 1.245f, .302f, .440f, .345f, .024f, ink);
     block(0, 1.250f, .319f, .365f, .234f, .010f, {.16f, .33f, .38f});
     drawing::luminousPanel(0, 1.493f, .300f, .372f, .021f, .017f,
-                          connected ? Color{.30f, 1.f, .59f} : Color{.30f, .67f, .72f});
+                          Color{.30f, .67f, .72f});
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
     glDisable(GL_LIGHTING);
     glPushMatrix();
@@ -221,7 +248,7 @@ void charger(float x, int number, bool connected) {
 constexpr float fuelDepth = 16.f;
 constexpr float chargeDepth = 18.f;
 constexpr float chargeCarX = 21.f;
-constexpr float chargeCarZ = chargeDepth - 17.65f;
+
 constexpr int bollardSlices = 8;
 
 void bayNumber(int number, float x, float z) {
@@ -391,81 +418,72 @@ void chargingShelter() {
     glPopMatrix();
 }
 
-void connectedChargingCable() {
-    constexpr float portZ = chargeCarZ - 1.34f;
-    block(chargeCarX + .928f, .758f, portZ, .044f, .121f, .142f, ink);
-    block(chargeCarX + .975f, .755f, portZ, .067f, .080f, .086f, {.10f, .25f, .25f});
-    block(chargeCarX + 1.036f, .754f, portZ, .072f, .061f, .069f, teal);
+// Live percent and energy indicator on the occupied charger's display.
+void drawChargingFlow(const EvCycle& pose, float phase) {
+    constexpr Color dark{.06f,.16f,.19f}, active{.35f,1.f,.62f};
+    const float z=chargeDepth-23.8f+.333f;
+    const float y=.14f+1.25f;
+    block(chargeCarX,y,z,.35f,.22f,.008f,dark);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    const int percent=int(pose.charge);
     glPushMatrix();
-    glTranslatef(chargeCarX + .946f, .772f, portZ + .071f);
-    glRotatef(56.f, 0, 1, 0);
-    block(0, 0, .070f, .023f, .113f, .139f, {.15f, .43f, .47f});
+    glTranslatef(chargeCarX-.069f,y+.023f,z+.007f);
+    glScalef(.48f,.48f,1);
+    segments(digits[percent/10],active);
+    glTranslatef(.24f,0,0);
+    segments(digits[percent%10],active);
     glPopMatrix();
-    const std::array<glm::vec3, 8> cable{{
-        {chargeCarX + .48f, 1.50f, chargeDepth - 23.64f},
-        {chargeCarX + .74f, 1.10f, chargeDepth - 23.47f},
-        {chargeCarX + .91f, .52f, chargeDepth - 23.14f},
-        {chargeCarX + 1.02f, .19f, chargeDepth - 22.75f},
-        {chargeCarX + 1.22f, .08f, chargeDepth - 22.12f},
-        {chargeCarX + 1.33f, .22f, portZ - .84f},
-        {chargeCarX + 1.29f, .63f, portZ - .28f},
-        {chargeCarX + 1.069f, .754f, portZ}
-    }};
-    constexpr int steps = 3;
-    constexpr int sides = 5;
-    std::array<glm::vec3, (cable.size() - 1) * steps + 1> spine{};
-    for (std::size_t i = 0; i + 1 < cable.size(); ++i) {
-        const auto a = cable[i == 0 ? 0 : i - 1];
-        const auto b = cable[i], c = cable[i + 1];
-        const auto d = cable[std::min(i + 2, cable.size() - 1)];
-        for (int step = 0; step < steps; ++step) {
-            const float t = static_cast<float>(step) / steps;
-            const auto tangent = c - a;
-            const auto curvature = 2.f * a - 5.f * b + 4.f * c - d;
-            const auto cubic = -a + 3.f * b - 3.f * c + d;
-            spine[i * steps + step] = b + .5f * t * (tangent + t * (curvature + t * cubic));
-        }
+    // Compact percent symbol built from two points and a diagonal.
+    glPushMatrix();
+    glTranslatef(chargeCarX+.105f,y+.023f,z+.008f);
+    color(active);
+    glBegin(GL_QUADS);
+    glNormal3f(0,0,1);
+    glVertex3f(-.025f,-.039f,0);glVertex3f(-.015f,-.039f,0);glVertex3f(.025f,.039f,0);glVertex3f(.015f,.039f,0);
+    glEnd();
+    glPopMatrix();
+    block(chargeCarX+.09f,y+.059f,z+.009f,.018f,.018f,.006f,active);
+    block(chargeCarX+.121f,y-.013f,z+.009f,.018f,.018f,.006f,active);
+    glPopAttrib();
+    for(int i=0;i<3;++i) {
+        const float u=phase-i/3.f;
+        const float strength=pose.connected?.5f+.5f*std::cos(u*6.28318530718f):0.f;
+        drawing::luminousPanel(chargeCarX+(i-1)*.095f,y-.076f,z+.008f,
+                      .025f+.050f*strength,.027f,.009f,pose.connected?active:Color{.25f,.40f,.42f});
     }
-    spine.back() = cable.back();
-    const auto ringVertex = [&](std::size_t i, int side) {
-        const auto previous = spine[i == 0 ? 0 : i - 1];
-        const auto next = spine[std::min(i + 1, spine.size() - 1)];
-        const auto tangent = glm::normalize(next - previous);
-        const auto across = glm::normalize(glm::cross(tangent, glm::vec3{0, 1, 0}));
-        const auto up = glm::cross(across, tangent);
-        const float angle = 6.28318531f * side / sides;
-        const auto normal = std::cos(angle) * across + std::sin(angle) * up;
-        const auto p = spine[i] + .024f * normal;
-        glNormal3f(normal.x, normal.y, normal.z);
-        vertex(p);
-    };
-    color({.075f, .095f, .105f});
-    for (std::size_t i = 1; i < spine.size(); ++i) {
-        glBegin(GL_QUAD_STRIP);
-        for (int side = 0; side <= sides; ++side) {
-            ringVertex(i - 1, side);
-            ringVertex(i, side);
-        }
-        glEnd();
-    }
+    drawing::luminousPanel(chargeCarX,.14f+1.493f,chargeDepth-23.8f+.314f,.34f,.021f,.017f,pose.connected?active:Color{.30f,.67f,.72f});
 }
 
-// Stations stand on either side of the optional service lane.
-// The arm is centered at x=0 in its own frame, with the hinge at x=-2.4.
-void barrier(float x, float yaw, float angle) {
+struct ServiceGate {
+    float x, z, width;
+};
+constexpr ServiceGate washGate{-19.65f, 1.65f, 5.3f};
+constexpr ServiceGate deliveryGate{-31.17f, -7.65f, 7.04f};
+
+void gateBase(Context& ctx, ServiceGate gate) {
+    for (float x : {gate.x, gate.x + gate.width}) {
+        block(x, .54f, gate.z, .34f, 1.08f, .38f, ink);
+        block(x, 1.025f, gate.z, .36f, .105f, .40f, amber);
+        ctx.addCollider({x-.17f, 0, gate.z-.19f}, {x+.17f, 1.08f, gate.z+.19f});
+    }
+    paving(gate.x+gate.width/2,.045f,gate.z+.48f,gate.width-.42f,.16f,white);
+}
+
+void barrier(ServiceGate gate, float angle) {
     glPushMatrix();
-    glTranslatef(x, 0, -35);
-    glRotatef(yaw, 0, 1, 0);
-    block(0, .6f, 0, .34f, 1.2f, .42f, ink);
-    glTranslatef(2.4f, 1.05f, 0);
-    const glm::vec3 pivot{-2.4f, 0, .16f};
-    glTranslatef(pivot.x, pivot.y, pivot.z);      // T(p)
-    glRotatef(angle, 0, 0, 1);                   // R
-    glTranslatef(-pivot.x, -pivot.y, -pivot.z);   // T(-p)
-    block(0, 0, .16f, 4.8f, .12f, .16f, white);
-    for (float offset : {.7f, 1.8f, 2.9f, 4.f})
-        block(offset - 2.4f, 0, .16f, .52f, .128f, .168f, amber);
+    // Translate to the hinge, rotate, then offset the arm from its center.
+    glTranslatef(gate.x, 1.05f, gate.z);
+    glRotatef(angle, 0, 0, 1);
+    block(gate.width/2, 0, 0, gate.width, .12f, .15f, white);
+    for (int i = 1; i <= 5; ++i)
+        block(gate.width*i/6, 0, 0, .47f, .129f, .159f, amber);
     glPopMatrix();
+    // Green only when the arm has nearly cleared the lane.
+    const Color signal = angle >= 72.f ? Color{.24f,.95f,.45f}
+                        : angle >= 5.f ? Color{1.f,.60f,.10f}
+                        : Color{.91f,.17f,.12f};
+    drawing::luminousPanel(gate.x, .93f, gate.z + .197f, .20f, .085f, .018f, signal);
 }
 
 constexpr float signX = -11.9f;
@@ -667,7 +685,14 @@ void fuelLaneMarkings(float gateDepth) {
             paving(x, .044f, z - 2.50f, 2.66f, .14f, amber);
         }
     }
-    for (float x : {-9.3f, -19.3f, -27.7f}) arrow(x, 3.75f, 90, exitPaint);
+    arrow(-27.7f, 3.75f, 90, exitPaint);
+    // Wash circulation is the short loop behind the fuel forecourt, not a pump bay.
+    constexpr Color washPaint{.40f,.80f,.87f};
+    arrow(-10.4f,-4.f,180,washPaint);
+    arrow(-17.f,-8.6f,0,washPaint);
+    arrow(-13.1f,4.7f,90,washPaint);
+    for(float z:{-6.f,-3.f,0.f})
+        paving(-8.8f,.039f,z,.105f,1.3f,washPaint);
     for (float z : {10.f, 22.f, 33.f}) arrow(-31.9f, z, 180, exitPaint);
     for (float x : {-25.f, -16.f, -6.6f}) arrow(x, gateDepth - 12.4f, -90, exitPaint);
     for (float x : {-28.f, -24.f, -20.f, -16.f, -12.f, -8.f})
@@ -784,28 +809,90 @@ public:
         scenery_ = glGenLists(1);
         glNewList(scenery_, GL_COMPILE);
         terrain(ctx);
+        route_.drawQueueMarking();
         canopy(ctx);
+        wash_.build(ctx);
+        gateBase(ctx, washGate);
+        gateBase(ctx, deliveryGate);
         buildStaffFacilities(ctx, -6.f, fuelDepth + 3.6f);
         buildTankerBay(ctx);
         drawWaterTank(ctx, -27.65f, -31.4f);
         chargingShelter();
-        buildParkedEv(ctx, chargeCarX, chargeCarZ);
-        connectedChargingCable();
         buildWaitingTerrace(ctx);
         buildServiceBuilding(ctx);
-        barrier(11, 0, 61);
-        barrier(21, 180, 51);
         sign();
         drawServiceGlazing();
         glEndList();
+        reset();
+    }
+
+    void update(const citylab::Frame& frame) override {
+        // Animation state is advanced here; draw uses the resulting pose.
+        const float dt = std::isfinite(frame.dt) ? std::max(0.f, frame.dt) : 0.f;
+        seconds_ += dt;
+        route_.update(seconds_);
+        chargePhase_ = float(std::fmod(seconds_, 1.8) / 1.8);
+        wash_.update(dt, seconds_, route_.pose().washSeconds);
+        ev_ = EvCycle::at(seconds_);
+        tanker_ = TankerCycle::at(seconds_);
+        refuel_ = RefuelPose::at(seconds_);
+        shop_ = ShopCycle::at(seconds_);
+        if (toggleRoute_) {
+            showRoute_ = !showRoute_;
+            toggleRoute_ = false;
+        }
+        if (toggleBarrier_) {
+            barrierMotion_.toggle();
+            toggleBarrier_ = false;
+        }
+        barrierMotion_.update(dt);
+    }
+
+    void reset() override {
+        seconds_ = 0;
+        barrierMotion_.reset();
+        showRoute_ = toggleBarrier_ = toggleRoute_ = false;
+        chargePhase_ = 0;
+        ev_ = EvCycle::at(0);
+        tanker_ = TankerCycle::at(0);
+        refuel_ = RefuelPose::at(0);
+        shop_ = ShopCycle::at(0);
+        wash_.reset();
+        route_.reset();
+    }
+
+    void onKey(int key) override {
+        if (key == 'b') toggleBarrier_ = !toggleBarrier_;
+        if (key == 'p') toggleRoute_ = !toggleRoute_;
     }
 
     void draw(const citylab::Context&) const override {
         glCallList(scenery_);
+        route_.drawVehicle();
+        drawEvService(ev_);
+        drawChargingFlow(ev_,chargePhase_);
+        drawTankerService(tanker_);
+        if (showRoute_) route_.drawGuide();
+        wash_.draw();
+        barrier(washGate, std::max(barrierMotion_.angle(),route_.pose().gateAngle));
+        barrier(deliveryGate, tanker_.gate);
+        drawRefueling(-6.f, fuelDepth + 3.6f, refuel_);
+        drawFuelMeter(-6.f, fuelDepth + 3.6f, refuel_);
+        drawShopCycle(shop_);
     }
 
 private:
     GLuint scenery_ = 0;
+    ServiceRoute route_;
+    WashStation wash_;
+    double seconds_ = 0;
+    BarrierMotion barrierMotion_;
+    float chargePhase_ = 0;
+    EvCycle ev_=EvCycle::at(0);
+    TankerCycle tanker_=TankerCycle::at(0);
+    RefuelPose refuel_ = RefuelPose::at(0);
+    ShopCycle shop_ = ShopCycle::at(0);
+    bool toggleBarrier_ = false, showRoute_ = false, toggleRoute_ = false;
 };
 }  // namespace team22
 

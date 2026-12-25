@@ -15,11 +15,28 @@ glm::mat4 poseMatrix(const Pose& pose) {
 }
 
 void scaledBox(float cx, float cy, float cz, float w, float h, float d) {
-    glPushMatrix();
-    glTranslatef(cx, cy, cz);  // T: where the middle of the box goes
-    glScalef(w, h, d);         // S: stretch the unit cube (three different factors)
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    // Same T * S * unit-cube box as before, emitted directly in one batch so
+    // every box avoids a push/translate/scale/pop round trip through the
+    // matrix stack while keeping identical vertices, order, normals and UVs.
+    const float x = cx - 0.5f * w, X = cx + 0.5f * w;
+    const float y = cy - 0.5f * h, Y = cy + 0.5f * h;
+    const float z = cz - 0.5f * d, Z = cz + 0.5f * d;
+    auto face = [](float nx, float ny, float nz, float ax, float ay, float az, float bx, float by, float bz,
+                   float cx2, float cy2, float cz2, float dx, float dy, float dz) {
+        glNormal3f(nx, ny, nz);
+        glTexCoord2f(0.0f, 0.0f); glVertex3f(ax, ay, az);
+        glTexCoord2f(1.0f, 0.0f); glVertex3f(bx, by, bz);
+        glTexCoord2f(1.0f, 1.0f); glVertex3f(cx2, cy2, cz2);
+        glTexCoord2f(0.0f, 1.0f); glVertex3f(dx, dy, dz);
+    };
+    glBegin(GL_QUADS);
+    face(0.0f, 0.0f, 1.0f, x, y, Z, X, y, Z, X, Y, Z, x, Y, Z);    // +z
+    face(0.0f, 0.0f, -1.0f, X, y, z, x, y, z, x, Y, z, X, Y, z);   // -z
+    face(1.0f, 0.0f, 0.0f, X, y, Z, X, y, z, X, Y, z, X, Y, Z);    // +x
+    face(-1.0f, 0.0f, 0.0f, x, y, z, x, y, Z, x, Y, Z, x, Y, z);   // -x
+    face(0.0f, 1.0f, 0.0f, x, Y, Z, X, Y, Z, X, Y, z, x, Y, z);    // +y
+    face(0.0f, -1.0f, 0.0f, x, y, z, X, y, z, X, y, Z, x, y, Z);   // -y
+    glEnd();
 }
 
 void scaledBoxOnBase(float cx, float baseY, float cz, float w, float h, float d) {

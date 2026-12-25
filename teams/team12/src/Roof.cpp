@@ -1,6 +1,8 @@
 #include "Roof.h"
 
+#include <algorithm>
 #include <cmath>
+#include <string>
 #include <string_view>
 #include <glm/gtc/constants.hpp>
 
@@ -33,8 +35,12 @@ constexpr BannerGlyph glyphs[] = {
     {'H', {17,17,17,31,17,17,17}}, {'K', {17,18,20,24,20,18,17}},
     {'P', {30,17,17,30,16,16,16}}, {'T', {31,4,4,4,4,4,4}},
     {'U', {17,17,17,17,17,17,14}}, {'V', {17,17,17,17,17,10,4}},
-    {'W', {17,17,17,21,21,27,17}}, {'Z', {31,1,2,4,8,16,31}},
-    {'1', {4,12,4,4,4,4,14}}, {'@', {10,0,17,17,17,17,14}},
+    {'W', {17,17,17,21,21,27,17}}, {'X', {17,17,10,4,10,17,17}}, {'Z', {31,1,2,4,8,16,31}},
+    {'1', {4,12,4,4,4,4,14}}, {'3', {30,1,1,14,1,1,30}},
+    {'4', {2,6,10,18,31,2,2}}, {'5', {31,16,16,30,1,1,30}},
+    {'6', {14,16,16,30,17,17,14}}, {'7', {31,1,2,4,8,8,8}},
+    {'!', {4,4,4,4,4,0,4}},
+     {'@', {10,0,17,17,17,17,14}},
 };
 
 void addWallStrip(Mesh& mesh, glm::vec2 radii, float a, float b, float low, float high) {
@@ -91,6 +97,78 @@ void addBanner(StadiumRoof& roof, glm::vec2 outer, float center, std::string_vie
     addWallText(roof.lettering, print, center, words, 12.96f, 0.012f, 0.55f);
 }
 
+constexpr std::string_view homeName = "FC BAYERN";
+constexpr std::string_view awayName = "BARCELONA";
+
+constexpr int cellSize = 8;
+constexpr int atlasSize = 64;
+constexpr int firstGlyph = 32;
+constexpr int atlasColumns = atlasSize / cellSize;
+
+glm::ivec2 atlasCell(char letter) {
+    const int index = letter-firstGlyph;
+    return {index % atlasColumns,index / atlasColumns};
+}
+
+GLuint makeScoreFont(citylab::Context& ctx) {
+    std::array<unsigned char,atlasSize*atlasSize*4> pixels{};
+    for (int letter = firstGlyph; letter < firstGlyph+atlasColumns*atlasColumns; ++letter) {
+        const auto cell = atlasCell(static_cast<char>(letter))*cellSize;
+        const auto rows = stadiumGlyph(static_cast<char>(letter));
+        for (int y = 0; y < 7; ++y) {
+            for (int x = 0; x < 5; ++x) {
+                if ((rows[y] & (16u >> x)) == 0) continue;
+                const int offset = 4*((cell.y+7-y)*atlasSize+cell.x+1+x);
+                std::fill_n(pixels.begin()+offset,4,255);
+            }
+        }
+    }
+    return ctx.createTexture(atlasSize,atlasSize,pixels.data(),{false,false,true});
+}
+
+void addScoreboardText(ScoreText& mesh, glm::vec2 radii, std::string_view text,
+                       float center, float width, float bottom, float top) {
+    const auto columns = 6 * text.size() - 1;
+    const float naturalAngle = (top-bottom)*.82f / (7*radii.y);
+    const float pixelAngle = std::min(naturalAngle,width / columns);
+    const float height = (top-bottom)*pixelAngle/naturalAngle;
+    const float baseline = (top+bottom-height)*.5f;
+    float cursor = center-columns*pixelAngle*.5f;
+    for (const char letter : text) {
+        if (letter != ' ') {
+            const auto left = ovalPoint(radii,cursor);
+            const auto right = ovalPoint(radii,cursor+5*pixelAngle);
+            const auto cell = glm::vec2(atlasCell(letter))*static_cast<float>(cellSize);
+            mesh.push_back({{{{left.x,baseline,left.y},{right.x,baseline,right.y},
+                              {right.x,baseline+height,right.y},{left.x,baseline+height,left.y}}},cell});
+        }
+        cursor += 6*pixelAngle;
+    }
+}
+
+void drawScoreText(GLuint font, const ScoreText& mesh, glm::vec3 color) {
+    if (!font || mesh.empty()) return;
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    glEnable(GL_TEXTURE_2D);
+    glEnable(GL_ALPHA_TEST);
+    glAlphaFunc(GL_GREATER,.5f);
+    glBindTexture(GL_TEXTURE_2D,font);
+    glColor3f(color.r,color.g,color.b);
+    glBegin(GL_QUADS);
+    for (const auto& glyph : mesh) {
+        constexpr glm::vec2 texels[]{{1.0f,1.0f},{6.0f,1.0f},{6.0f,8.0f},{1.0f,8.0f}};
+        for (int i = 0; i < 4; ++i) {
+            const auto uv = (glyph.atlasCell+texels[i])/static_cast<float>(atlasSize);
+            const auto v = glyph.corners[i];
+            glTexCoord2f(uv.x,uv.y);
+            glVertex3f(v.x,v.y,v.z);
+        }
+    }
+    glEnd();
+    glPopAttrib();
+}
+
 void addScoreboard(StadiumRoof& roof, glm::vec2 outer) {
     const auto panel = outer - glm::vec2{1.95f};
     const auto screen = panel - glm::vec2{0.16f};
@@ -102,9 +180,12 @@ void addScoreboard(StadiumRoof& roof, glm::vec2 outer) {
         addWallStrip(roof.scoreboard, panel, a, b, 8.0f, 17.0f);
         addWallStrip(roof.clockText, screen, a, b, 8.45f, 8.59f);
         addWallStrip(roof.clockText, screen, a, b, 16.41f, 16.55f);
+        addWallStrip(roof.goalStrip, panel - glm::vec2{.055f}, a, b, 8.67f, 10.37f);
     }
-    addWallText(roof.scoreText, screen, 0.0f, "BAYERN 8-2 BARCELONA", 15.8f, 0.0068f, 0.51f);
-    addWallText(roof.clockText, screen, 0.0f, "90:00", 11.5f, 0.0105f, 0.35f);
+    roof.scoreboardPrint = screen;
+    addScoreboardText(roof.teamNames,screen,homeName,-.273f,.31f,12.95f,15.95f);
+    addScoreboardText(roof.teamNames,screen,awayName,.273f,.31f,12.95f,15.95f);
+    addScoreboardText(roof.timer,screen,"90:00",0,.32f,10.75f,12.47f);
 }
 
 void addSteelMember(Mesh& mesh, glm::vec3 a, glm::vec3 b, float width) {
@@ -189,13 +270,11 @@ constexpr glm::vec3 letteringPaint{0.97f, 0.95f, 0.92f};
 
 void drawScoreboard(const StadiumRoof& roof) {
     drawMesh(roof.scoreboard, {0.025f, 0.035f, 0.052f});
-    glPushAttrib(GL_LIGHTING_BIT);
-    const GLfloat display[]{0.72f, 0.76f, 0.81f, 1.0f};
-    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, display);
-    drawMesh(roof.scoreText, {0.22f, 0.25f, 0.28f});
-    const GLfloat clock[]{0.87f, 0.58f, 0.12f, 1.0f};
-    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, clock);
-    drawMesh(roof.clockText, {0.22f, 0.15f, 0.03f});
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    drawMesh(roof.clockText,{.80f,.48f,.12f});
+    drawScoreText(roof.scoreFont,roof.teamNames,{.86f,.89f,.94f});
+    drawScoreText(roof.scoreFont,roof.timer,{1.0f,.69f,.24f});
     glPopAttrib();
 }
 
@@ -208,8 +287,35 @@ std::array<unsigned, 7> stadiumGlyph(char letter) {
     return {};
 }
 
-StadiumRoof makeStadiumRoof(const StadiumLayout& layout) {
+void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebration,
+                      ScoreText& score, ScoreText& announcement) {
+    score.clear();
+    announcement.clear();
+    const auto text = std::to_string(celebration.bayern()) + "-" +
+                      std::to_string(celebration.barcelona());
+    addScoreboardText(score,roof.scoreboardPrint,text,0,.19f,12.95f,15.95f);
+    if (celebration.scorer() != Scorer::None) {
+        const auto scorer = celebration.scorer() == Scorer::Bayern ? homeName : awayName;
+        const auto message = "GOAL! " + std::string(scorer);
+        addScoreboardText(announcement,roof.scoreboardPrint- glm::vec2{.10f},
+                          message,0,.80f,8.86f,10.14f);
+    }
+}
+
+void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    drawScoreText(roof.scoreFont,score,{.94f,.97f,1.0f});
+    if (active) {
+        drawMesh(roof.goalStrip,{.52f,.028f,.105f});
+        drawScoreText(roof.scoreFont,announcement,{1.0f,.97f,.92f});
+    }
+    glPopAttrib();
+}
+
+StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx) {
     StadiumRoof roof;
+    roof.scoreFont = makeScoreFont(ctx);
     constexpr int roofSlices = 48;
     constexpr float fullTurn = glm::two_pi<float>();
     const auto outer = layout.outerSize * 0.5f;
@@ -298,10 +404,6 @@ void drawStadiumRoof(const StadiumRoof& roof) {
     drawMesh(roof.trusses, {0.50f, 0.54f, 0.59f});
     drawMesh(roof.roofRing, palette::steel);
     drawMesh(roof.lampHousings, {0.16f, 0.18f, 0.22f});
-    glPushAttrib(GL_ENABLE_BIT);
-    glDisable(GL_LIGHTING);
-    drawMesh(roof.lampFaces, {1.0f, 0.95f, 0.80f});
-    glPopAttrib();
     for (const auto& support : roof.supports) {
         const auto top = support.columnTop;
         drawBox({top.x, top.y * 0.5f, top.z}, {0.22f, top.y, 0.22f}, palette::concrete);
@@ -333,17 +435,28 @@ void RoofSignLists::compile(const StadiumRoof& roof) {
     scoreboard_.compile([&] { drawScoreboard(roof); });
 }
 
-void RoofSignLists::draw(const StadiumRoof& roof, float nightLight) const {
+void RoofSignLists::draw(const StadiumRoof& roof, float nightLight,
+                        const StadiumCelebration& celebration) const {
+    const float strength = celebration.strength();
+    const float pulse = celebration.pulse();
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    const auto lampColor = glm::mix(glm::vec3{1.0f,.95f,.80f},
+                                   glm::mix(glm::vec3{1,.11f,.19f},glm::vec3{1},pulse),strength);
+    drawMesh(roof.lampFaces,lampColor);
+    glPopAttrib();
     fixtures_.draw([&] { drawBannerFixtures(roof); });
     glPushAttrib(GL_LIGHTING_BIT);
-    const GLfloat lamp[]{0.84f * nightLight, 0.68f * nightLight, 0.48f * nightLight, 1.0f};
+    const GLfloat lamp[]{.84f*nightLight+strength*.66f, .68f*nightLight+strength*pulse*.46f,
+                         .48f*nightLight+strength*pulse*.48f, 1};
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, lamp);
     lampFaces_.draw([&] { drawBannerLampFaces(roof); });
     if (nightLight > 0.0f) {
         enableBannerLight(GL_LIGHT2, roof.bannerFixtures[1], nightLight * 0.93f);
         enableBannerLight(GL_LIGHT3, roof.bannerFixtures[4], nightLight * 0.93f);
     }
-    const GLfloat bannerGlow[]{0.18f * nightLight, 0.018f * nightLight, 0.036f * nightLight, 1.0f};
+    const GLfloat bannerGlow[]{.18f*nightLight + .46f*strength, .018f*nightLight + .20f*strength*pulse,
+                               .036f*nightLight + .21f*strength*pulse, 1};
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, bannerGlow);
     banners_.draw([&] { drawMesh(roof.banners, bannerPaint); });
     const GLfloat whiteGlow[]{0.39f * nightLight, 0.37f * nightLight, 0.33f * nightLight, 1.0f};

@@ -1,4 +1,5 @@
 #include <citylab/CityLab.h>
+#include "Animation.h"
 
 #include <array>
 
@@ -87,14 +88,22 @@ void carBody(Color paint) {
     box(Dark, {0.0f, 1.02f, -0.03f}, {2.1f, 0.08f, 1.25f});
 }
 
-void carWheels() {
+void carWheels(float spin = 0.0f) {
     for (float x : {-1.65f, 1.65f}) {
         for (float z : {-1.02f, 1.02f}) {
             glPushMatrix();
-            glTranslatef(x, 0.0f, z - 0.14f);
+            glTranslatef(x, 0.0f, z);
+            glRotatef(spin, 0.0f, 0.0f, 1.0f);
+            glTranslatef(0.0f, 0.0f, -0.14f);
             glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
             setColor(Dark);
             shapes::cylinder(0.36f, 0.28f, 12);
+            glPopMatrix();
+            glPushMatrix();
+            glTranslatef(x, 0.0f, z + (z > 0.0f ? 0.15f : -0.15f));
+            glRotatef(spin, 0.0f, 0.0f, 1.0f);
+            box(Concrete, {}, {0.09f, 0.48f, 0.035f});
+            box(Concrete, {}, {0.48f, 0.09f, 0.035f});
             glPopMatrix();
         }
     }
@@ -142,10 +151,8 @@ void assemblyHall() {
     move(Hall.origin);
     box(White, {0.0f, Hall.size.y * 0.5f, 0.0f}, Hall.size);
     box(Steel, {0.0f, 16.4f, 0.0f}, {31.0f, 0.8f, 29.0f});
-    box(Steel, {0.0f, 2.4f, 14.08f}, {7.5f, 4.8f, 0.2f});
+    box(Dark, {0.0f, 2.4f, 14.035f}, {7.5f, 4.8f, 0.07f});
     box(Orange, {0.0f, 4.95f, 14.25f}, {8.2f, 0.35f, 0.5f});
-    for (float y = 0.6f; y < 4.5f; y += 0.6f)
-        box(Concrete, {0.0f, y, 14.2f}, {7.2f, 0.09f, 0.06f});
     // Building root -> bay -> window parts and machine frames.
     for (int bay = -1; bay <= 1; ++bay) {
         glPushMatrix();
@@ -197,14 +204,17 @@ void robotLandmark() {
     box(Yellow, {1.0f, 9.3f, 2.15f}, {0.35f, 0.35f, 0.12f});
 }
 
-void hingedDoor(float side) {
-    const glm::vec3 hinge{0.85f, 0.45f, side * 0.87f};
+void hingedDoor(float side, float angle) {
+    const glm::vec3 hinge{DoorHingeX, DoorHingeY, side * DoorHingeZ};
     glPushMatrix();
     move(hinge); // T(p)
-    glRotatef(side * 28.0f, 0.0f, 1.0f, 0.0f); // R
+    glRotatef(side * angle, 0.0f, 1.0f, 0.0f); // R
     move(-hinge); // T(-p)
-    box(Orange, {0.0f, 0.45f, side * 0.87f}, {1.7f, 0.58f, 0.10f});
+    box(Orange, {DoorHingeX-DoorHalfLength, DoorHingeY, side*DoorHingeZ},
+        {2*DoorHalfLength, 2*DoorHalfHeight, 2*DoorHalfThickness});
     glPopMatrix();
+    // The short bracket attaches the outside hinge to the tapered shell.
+    box(Steel, {DoorHingeX, DoorHingeY, side*0.95f}, {0.12f,0.12f,0.18f});
 }
 
 void visitorDisplay() {
@@ -214,7 +224,6 @@ void visitorDisplay() {
     glRotatef(DisplayYaw, 0.0f, 1.0f, 0.0f);
     carBody(Orange);
     carWheels();
-    for (float side : {-1.0f, 1.0f}) hingedDoor(side);
     glPopMatrix();
 
     glPushMatrix();
@@ -282,6 +291,8 @@ void logisticsYards(float halfWidth, float halfDepth) {
             for (float z = -halfDepth + 7.0f; z < -8.0f; z += 10.0f) {
                 const float cx = side * x;
                 surface(Concrete, cx - 3.0f, cx + 3.0f, z - 3.0f, z + 3.0f, 0.035f);
+                // Four powered cargo platforms replace the static crates on the inner row.
+                if (side > 0 && x == 22.0f) continue;
                 for (float offset : {-1.0f, 1.0f}) {
                     glPushMatrix();
                     glTranslatef(cx + offset, 0.635f, z);
@@ -321,15 +332,17 @@ void parking(float halfWidth) {
 }
 
 void landscape(float halfWidth, float halfDepth) {
-    for (float x = 22.0f; x + 3.0f < halfWidth; x += 9.0f) {
-        plantedIsland(x, 31.0f, 0.8f, x * 3.0f);
-        plantedIsland(x, halfDepth - 5.0f, 1.0f, x * 4.0f);
-    }
+    // Keep tree canopies clear of the inspection-car loop.
+    plantedIsland(25.0f, 32.0f, 0.8f, 70.0f);
+    plantedIsland(30.0f, 38.0f, 0.85f, 120.0f);
     for (float x = 18.0f; x + 3.0f < halfWidth; x += 9.0f)
         plantedIsland(-x, halfDepth - 5.0f, 0.9f, x * 3.0f);
 
     for (float x : {-11.0f, 11.0f}) {
-        for (float z : {-3.0f, 9.0f, 18.0f}) plantedIsland(x, z, 0.68f, z * 4.0f);
+        for (float z : {-3.0f, 9.0f, 18.0f}) {
+            if (x < 0.0f && z == -3.0f) continue; // demonstration workcell
+            plantedIsland(x, z, 0.68f, z * 4.0f);
+        }
     }
     for (float x : {-4.7f, 4.7f}) {
         for (float z : {-4.0f, 9.0f, 18.0f, 40.0f}) {
@@ -342,13 +355,199 @@ void landscape(float halfWidth, float halfDepth) {
     }
 }
 
+void drawTrack(const InspectionTrack& track) {
+    constexpr int Steps = InspectionTrack::Count * 32;
+    setColor(Road);
+    glBegin(GL_QUAD_STRIP);
+    glNormal3f(0, 1, 0);
+    for (int i = 0; i <= Steps; ++i) {
+        const float u = static_cast<float>(i) / 32.0f;
+        const auto p = track.pointAt(u);
+        const auto t = glm::normalize(track.tangentAt(u));
+        const glm::vec3 across{-t.z, 0, t.x};
+        const auto a = p - 1.65f * across;
+        const auto b = p + 1.65f * across;
+        glVertex3f(a.x, TrackSurface, a.z);
+        glVertex3f(b.x, TrackSurface, b.z);
+    }
+    glEnd();
+    // A small paved spur joins the track area to the existing cross-path.
+    surface(Concrete, 22.0f, 26.0f, JunctionFront, 25.0f, 0.035f);
+}
+
+void trackOverlay(const InspectionTrack& track) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glLineWidth(3.0f);
+    setColor(Cyan);
+    glBegin(GL_LINE_STRIP);
+    for (int i = 0; i <= InspectionTrack::Count * 48; ++i) {
+        const auto p = track.pointAt(static_cast<float>(i)/48.0f);
+        glVertex3f(p.x, p.y, p.z);
+    }
+    glEnd();
+    for (const auto& curve : track.segments) {
+        setColor(Yellow);
+        glBegin(GL_LINE_STRIP);
+        for (auto p : {curve.p0, curve.p1, curve.p2, curve.p3}) glVertex3f(p.x, p.y+0.25f, p.z);
+        glEnd();
+        for (auto p : {curve.p0, curve.p1, curve.p2}) {
+            box(p == curve.p0 ? Cyan : Yellow, p + glm::vec3{0,0.25f,0}, {0.32f,0.32f,0.32f});
+        }
+    }
+    glPushMatrix();
+    // Independently calculated de Casteljau midpoint of segment zero.
+    glTranslatef(26.9375f, 0.15f, 25.375f);
+    setColor(White);
+    shapes::sphere(0.32f, 12, 8);
+    glPopMatrix();
+    glPopAttrib();
+}
+
+void inspectionCar(const InspectionTrack& track, float distance, float spin) {
+    const float u = track.parameterAt(distance);
+    const auto p = track.pointAt(u);
+    const auto tangent = track.tangentAt(u);
+    glPushMatrix();
+    move({p.x,TrackSurface + WheelRadius*VehicleScale,p.z});
+    // Car local +X is its forward direction.
+    glRotatef(std::atan2(-tangent.z, tangent.x) * 180.0f/Pi, 0,1,0);
+    glScalef(VehicleScale, VehicleScale, VehicleScale);
+    carBody(Cyan);
+    carWheels(spin);
+    for (float z : {-0.65f,0.65f}) box(White, {2.28f,0.12f,z}, {0.12f,0.16f,0.25f});
+    glPopMatrix();
+}
+
+void inspectionBarrier(const InspectionTrack& track, float angle) {
+    const auto p = track.segments[0].p3;
+    const auto t = track.segments[0].tangent(1.0f);
+    glPushMatrix();
+    move({p.x,TrackSurface,p.z});
+    glRotatef(std::atan2(-t.z,t.x)*180.0f/Pi,0,1,0);
+    box(Steel, {0,0.65f,2.0f}, {0.45f,1.3f,0.45f});
+    const glm::vec3 hinge{0,1.3f,2.0f};
+    glPushMatrix();
+    move(hinge); // T(p)
+    glRotatef(angle,1,0,0); // R
+    move(-hinge); // T(-p)
+    for (int i=0; i<10; ++i)
+        box(i%2 ? White : Orange, {0,1.3f,1.81f-i*0.38f}, {0.15f,0.18f,0.38f});
+    glPopMatrix();
+    glPopMatrix();
+}
+
+void animatedDoors(float angle) {
+    glPushMatrix();
+    move(DisplayOrigin + CarOffset);
+    glRotatef(DisplayYaw,0,1,0);
+    for (float side : {-1.0f,1.0f}) hingedDoor(side,angle);
+    glPopMatrix();
+}
+
+void rollupShutter(float opening) {
+    glPushMatrix();
+    move(Hall.origin);
+    // Slats disappear into the overhead housing rather than crossing the roof.
+    for (int i=0; i<12; ++i) {
+        const float bottom = i*0.4f + 4.8f*opening;
+        const float height = std::clamp(4.8f-bottom,0.0f,0.4f);
+        if (height > 0.0f) box(Concrete, {0,bottom+height*0.5f,14.19f}, {7.3f,height-std::min(0.025f,height*0.25f),0.12f});
+    }
+    glPopMatrix();
+}
+
+void cargoLifts(float time, float halfDepth) {
+    for (int i=0; i<4; ++i) {
+        glPushMatrix();
+        glTranslatef(22.0f,0.035f,-halfDepth+7.0f+i*10.0f);
+        const float h = liftHeight(time,i);
+        box(Steel, {0,0.13f,0}, {4.8f,0.26f,3.8f});
+        for (float x : {-1.4f,1.4f}) {
+            box(Steel,{x,h*0.5f,0},{0.26f,h,0.26f});
+            box(Concrete,{x,h*0.75f,0},{0.15f,h*0.5f+0.1f,0.15f});
+        }
+        box(Orange,{0,h+0.18f,0},{4.4f,0.24f,3.4f});
+        for (float x : {-1.0f,1.0f}) {
+            glPushMatrix();
+            glTranslatef(x,h+0.9f,0);
+            crate();
+            glPopMatrix();
+        }
+        glPopMatrix();
+    }
+}
+
+void weldingCell() {
+    surface(Concrete,-14.5f,-7.0f,-6.0f,0.5f,0.035f);
+    box(Steel,{WeldOrigin.x,0.7f,WeldOrigin.z},{2.1f,1.4f,1.4f});
+    box(Concrete,{WeldOrigin.x,1.52f,WeldOrigin.z},{1.6f,0.24f,0.9f});
+    box(Orange,{WeldOrigin.x,2.25f,WeldOrigin.z-1.0f},{0.28f,1.5f,0.28f});
+    box(Steel,{WeldOrigin.x,2.8f,WeldOrigin.z-0.65f},{0.22f,0.22f,0.9f});
+    box(Blue,{WeldOrigin.x,2.25f,WeldOrigin.z-0.3f},{0.24f,1.0f,0.24f});
+    box(Steel,{WeldOrigin.x,1.75f,WeldOrigin.z-0.15f},{0.16f,0.20f,0.30f});
+}
+
+void industrialArm(float shoulder, float elbow) {
+    // A separate loading demonstration beside the assembly hall. All links
+    // are relative to their parent's joint, never to precomputed world points.
+    glPushMatrix();
+    glTranslatef(-12.5f,0.0f,4.0f);
+    box(Steel,{0,0.25f,0},{2.1f,0.5f,2.1f});
+    box(Orange,{0,1.05f,0},{1.1f,1.6f,1.1f});
+    glPushMatrix();
+    glTranslatef(0,1.9f,0);
+    glRotatef(shoulder,0,0,1);
+    box(Steel,{}, {0.85f,0.85f,0.95f});
+    box(Orange,{0,1.25f,0},{0.65f,2.5f,0.65f});
+    glPushMatrix();
+    glTranslatef(0,2.5f,0);
+    glRotatef(elbow,0,0,1);
+    box(Steel,{}, {0.7f,0.7f,0.8f});
+    box(Yellow,{0,1.0f,0},{0.45f,2.0f,0.45f});
+    glTranslatef(0,2.0f,0);
+    box(Steel,{}, {0.8f,0.35f,0.8f});
+    for (float side : {-1.0f,1.0f}) box(Steel,{side*0.28f,0.35f,0},{0.18f,0.7f,0.5f});
+    // The gripper carries a small stamped panel through the inspection stroke.
+    box(Cyan, {0,0.58f,0}, {0.38f,0.30f,0.55f});
+    glPopMatrix();
+    glPopMatrix();
+    glPopMatrix();
+}
+
+void drawSparks(const WeldingSparks& sparks) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glLineWidth(2.0f);
+    glBegin(GL_LINES);
+    for (const auto& spark : sparks.particles) {
+        const float young = 1.0f - spark.age / spark.life;
+        const auto p = spark.position;
+        const auto tail = p - spark.velocity*(0.012f+0.022f*young);
+        glColor3f(1,0.25f+0.75f*young,0.45f*young);
+        glVertex3f(p.x,p.y,p.z);
+        glColor3f(0.8f,0.12f,0.02f);
+        glVertex3f(tail.x,tail.y,tail.z);
+    }
+    glEnd();
+    glPopAttrib();
+}
+
 class CarFactoryZone final : public Zone {
 public:
     void init(Context& ctx) override {
         const auto& plot = ctx.plot();
+        halfDepth_ = plot.depth * 0.5f;
+        track_.build();
+        if (!arm_.load(ctx.assetPath("assets/arm-keyframes.txt"))) ctx.log("Using built-in arm keyframes");
+        reset();
         scenery_ = glGenLists(1);
         glNewList(scenery_, GL_COMPILE);
         drawScene(plot);
+        drawTrack(track_);
+        weldingCell();
         glEndList();
         for (const auto& building : {Hall, Paint, Office}) addBuildingCollider(ctx, building);
         ctx.addCollider(DisplayOrigin + glm::vec3{-5.0f, 0.0f, -4.5f},
@@ -356,7 +555,37 @@ public:
         ctx.log("Car factory assembly campus on " + plot.id);
     }
 
-    void draw(const Context&) const override { glCallList(scenery_); }
+    void reset() override {
+        time_ = distance_ = spin_ = 0.0f;
+        doors_ = DoorMotion{};
+        showTrack_ = false;
+        sparks_.reset();
+    }
+
+    void onKey(int key) override {
+        if (key == 'o') doors_.toggle();
+        if (key == 'p') showTrack_ = !showTrack_;
+    }
+
+    void update(const citylab::Frame& frame) override {
+        time_ = static_cast<float>(frame.time);
+        distance_ = std::fmod(distance_ + TrackSpeed*frame.dt,track_.length());
+        spin_ = std::fmod(spin_ - TrackSpeed*frame.dt/(WheelRadius*VehicleScale)*180.0f/Pi,360.0f);
+        doors_.update(frame.dt);
+        sparks_.update(frame.dt);
+    }
+
+    void draw(const Context&) const override {
+        glCallList(scenery_);
+        inspectionCar(track_,distance_,spin_);
+        inspectionBarrier(track_,barrierAngle(track_,distance_));
+        animatedDoors(doors_.angle);
+        rollupShutter(shutterOpening(time_));
+        cargoLifts(time_,halfDepth_);
+        industrialArm(arm_.shoulderAt(time_),ElbowCenter+ElbowAmplitude*std::sin(2.0f*Pi*time_/ArmPeriod));
+        drawSparks(sparks_);
+        if (showTrack_) trackOverlay(track_);
+    }
 
 private:
     static void drawScene(const PlotInfo& plot) {
@@ -383,6 +612,12 @@ private:
     }
 
     GLuint scenery_ = 0;
+    InspectionTrack track_;
+    ArmCycle arm_;
+    DoorMotion doors_;
+    WeldingSparks sparks_;
+    float time_ = 0.0f, distance_ = 0.0f, spin_ = 0.0f, halfDepth_ = 50.0f;
+    bool showTrack_ = false;
 };
 
 }  // namespace

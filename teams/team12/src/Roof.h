@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Geometry.h"
+#include "Celebration.h"
 
 namespace team12 {
 
@@ -14,6 +15,13 @@ struct RoofSupport {
     float pitch;
 };
 
+struct ScoreGlyph {
+    std::array<glm::vec3,4> corners;
+    glm::vec2 atlasCell;
+};
+
+using ScoreText = std::vector<ScoreGlyph>;
+
 struct StadiumRoof {
     Mesh membrane;
     Mesh fascia;
@@ -21,8 +29,12 @@ struct StadiumRoof {
     Mesh banners;
     Mesh lettering;
     Mesh scoreboard;
-    Mesh scoreText;
+    glm::vec2 scoreboardPrint;
     Mesh clockText;
+    ScoreText teamNames;
+    ScoreText timer;
+    GLuint scoreFont = 0;
+    Mesh goalStrip;
     Mesh trusses;
     Mesh roofRing;
     Mesh lampHousings;
@@ -32,13 +44,16 @@ struct StadiumRoof {
     glm::vec3 canopyHinge;
 };
 
-StadiumRoof makeStadiumRoof(const StadiumLayout& layout);
+StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx);
 void drawStadiumRoof(const StadiumRoof& roof);
+void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebration,
+                      ScoreText& score, ScoreText& announcement);
+void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active);
 
 class RoofSignLists {
 public:
     void compile(const StadiumRoof& roof);
-    void draw(const StadiumRoof& roof, float nightLight) const;
+    void draw(const StadiumRoof& roof, float nightLight, const StadiumCelebration& celebration) const;
 
 private:
     DisplayList fixtures_;

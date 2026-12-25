@@ -97,7 +97,8 @@ void addPitchBoards(StadiumInterior& interior, const StadiumLayout& layout) {
         const auto point = [&](float u, float y, float d) {
             return center + right * (u * scale) + glm::vec3{0,y,0} + inward * (d - 0.12f*y);
         };
-        Mesh frame, screen, text;
+        Mesh frame, text, goal;
+        std::array<Mesh,2> screens;
         const float segment = run.length / run.modules;
         // A shared closed chassis carries the individual LED tiles.
         const float a = -run.length * .5f;
@@ -111,7 +112,7 @@ void addPitchBoards(StadiumInterior& interior, const StadiumLayout& layout) {
         addQuad(frame, point(a,.02f,-.16f), point(b,.02f,-.16f), point(b,.02f,0), point(a,.02f,0));
         for (int i = 0; i < run.modules; ++i) {
             const float start = a + i * segment;
-            patch(screen, point, start+.06f, start+segment-.06f, .09f, .78f, .01f);
+            patch(screens[i%2], point, start+.06f, start+segment-.06f, .09f, .78f, .01f);
         }
         if (run.advert.text.empty()) {
             patch(text, point, a+.35f, b-.35f, .21f, .27f, .022f);
@@ -119,9 +120,9 @@ void addPitchBoards(StadiumInterior& interior, const StadiumLayout& layout) {
         } else {
             lettering(text, point, run.advert.text, .58f * run.advert.text.size(), .50f, .44f, .022f);
         }
-        interior.pitchBoards.push_back({std::move(frame), graphite});
-        interior.pitchBoards.push_back({std::move(screen), run.advert.background, true});
-        interior.pitchBoards.push_back({std::move(text), white, true});
+        lettering(goal, point, "TOR!", 2.5f, .52f, .44f, .023f);
+        interior.boards.push_back({std::move(frame), std::move(screens), std::move(text),
+                                   std::move(goal), run.advert.background});
     }
 }
 
@@ -136,21 +137,22 @@ void addRibbons(StadiumInterior& interior, glm::vec2 outer) {
             const auto p = ovalPoint(outer - glm::vec2{1.56f+d}, ribbon.angle + u);
             return glm::vec3{p.x, y, p.y};
         };
-        Mesh frame, screen, text;
+        Mesh frame, text, goal;
+        std::array<Mesh,2> screens;
         constexpr int modules = 8;
         for (int i=0; i<modules; ++i) {
             const float a = -.24f + .06f*i;
             patch(frame, point, a, a+.0594f, 7.10f, 7.87f, 0.0f);
-            patch(screen, point, a+.001f, a+.0584f, 7.17f, 7.79f, .022f);
+            patch(screens[i%2], point, a+.001f, a+.0584f, 7.17f, 7.79f, .022f);
             if (i % 2 == 0) {
                 addQuad(frame, point(a,7.75f,0), point(a+.008f,7.75f,0),
                         point(a+.008f,7.75f,-1.25f), point(a,7.75f,-1.25f));
             }
         }
         lettering(text, point, ribbon.advert.text, .017f*ribbon.advert.text.size(), .45f, 7.48f, .068f);
-        interior.ribbons.push_back({std::move(frame), graphite});
-        interior.ribbons.push_back({std::move(screen), ribbon.advert.background, true});
-        interior.ribbons.push_back({std::move(text), white, true});
+        lettering(goal, point, "GOAL!", .108f, .48f, 7.48f, .077f);
+        interior.boards.push_back({std::move(frame), std::move(screens), std::move(text),
+                                   std::move(goal), ribbon.advert.background});
     }
 }
 
@@ -278,13 +280,24 @@ StadiumInterior makeStadiumInterior(const StadiumLayout& layout) {
 }
 
 void drawStadiumInterior(const StadiumInterior& interior) {
-    glPushAttrib(GL_ENABLE_BIT);
-    for (const auto* group : {&interior.pitchBoards, &interior.ribbons, &interior.banners, &interior.flags}) {
-        for (const auto& surface : *group) {
-            if (surface.display) glDisable(GL_LIGHTING);
-            drawMesh(surface.mesh, surface.color);
-            if (surface.display) glEnable(GL_LIGHTING);
-        }
+    for (const auto& board : interior.boards) drawMesh(board.frame, graphite);
+    for (const auto* group : {&interior.banners,&interior.flags}) {
+        for (const auto& surface : *group) drawMesh(surface.mesh,surface.color);
+    }
+}
+
+void drawInteriorLeds(const StadiumInterior& interior, const StadiumCelebration& celebration) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    std::size_t index = 0;
+    for (const auto& board : interior.boards) {
+        const float pulse = celebration.pulse(static_cast<float>(index)/2);
+        const auto color = glm::mix(deepRed, red, pulse);
+        drawMesh(board.screens[0],glm::mix(board.color,color,celebration.strength()));
+        const auto stripe = glm::mix(color,white,.28f+.24f*pulse);
+        drawMesh(board.screens[1],glm::mix(board.color,stripe,celebration.strength()));
+        drawMesh(celebration.active() ? board.goalText : board.normalText,white);
+        ++index;
     }
     glPopAttrib();
 }
