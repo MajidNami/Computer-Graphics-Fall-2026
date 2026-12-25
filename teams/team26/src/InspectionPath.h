@@ -109,6 +109,7 @@ inline void initInspectionPath(InspectionPath& path, float halfWidth, float half
     }
 
     int index = 0;
+    path.lengths[0] = 0.0f;
     glm::vec3 previous = stops.front();
     for (const auto& curve : path.curves) {
         for (int j = 1; j <= path.samples; ++j) {
@@ -125,8 +126,10 @@ inline void updateInspectionPath(InspectionPath& path, const citylab::Frame& fra
     const auto& lengths = path.lengths;
     path.distance = std::fmod(path.distance + frame.dt * path.speed, lengths.back());
     const auto upper = std::upper_bound(lengths.begin(), lengths.end(), path.distance);
-    const int i = static_cast<int>(upper - lengths.begin()) - 1;
-    const float fraction = (path.distance - lengths[i]) / (lengths[i+1] - lengths[i]);
+    int i = static_cast<int>(upper - lengths.begin()) - 1;
+    i = std::clamp(i, 0, static_cast<int>(lengths.size()) - 2);
+    const float span = lengths[i + 1] - lengths[i];
+    const float fraction = span > 1.0e-5f ? (path.distance - lengths[i]) / span : 0.0f;
     const auto& curve = path.curves[i / path.samples];
     const float t = (i % path.samples + fraction) / path.samples;
     path.position = curve.point(t);

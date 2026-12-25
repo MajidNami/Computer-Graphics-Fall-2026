@@ -310,7 +310,7 @@ Hossein Goodarzi animated the turbines and the yard. Mobin Kabiri adds the inspe
 | Rotor | The turbine is generating | 36 degrees/second, about 6 rpm | Always | `TurbineMotion.h` |
 | Nacelle | The head turns into the wind | Smoothstep sweep, -15 to 60 degrees, 5 seconds | Always | `TurbineMotion.h` |
 | Hatch | A technician opens the nacelle cover | Smoothstep, 35 to 110 degrees about the hinge, 1.6 seconds. Pressing H again starts from the current angle | Key H | `SiteMotion.h`, `Turbine.h` `drawNacelleHatch` |
-| Barrier | The side road opens and closes | 80 degree swing about the post, with a short opposite dip before it moves | Repeating timer | `SiteMotion.h` `drawBarrier` |
+| Barrier | The entrance boom opens for a vehicle | Smoothstep from 0 to -86 degrees about the hinge, 1.4 seconds. Pressing B again starts from the current angle | Key B near the booth | `GateWorks.h` `drawBoom` |
 | Anemometer | It measures the wind | 140 degrees/second | Always | `SiteMotion.h` |
 | Windsocks | They show the gusts | 28 degree swing, period 2.6 seconds, four poles at different phases | Always | `SiteMotion.h` `drawWindsocks` |
 
@@ -342,10 +342,10 @@ The gate entry below supersedes the earlier timer description. B selects the nea
 | Service hatch | H, 35° to 110° in 1.6 s | Reversible hinge, SiteMotion.h |
 | Vehicle access | B near booth, 0° to −86° in 1.4 s | Eased hinge, GateWorks.h |
 | Wind measurement | Continuous 140°/s | Repetition, SiteMotion.h |
-| Four wind indicators | Continuous 28° swing, 2.6 s period | Phase offsets, SiteMotion.h |
-| Inspection drone | Continuous 5 m/s at 11 m | Arc length and tangent alignment, InspectionPath.h |
+| Four wind indicators | Continuous 28° swing, 2.6 s period | Arc motion, SiteMotion.h |
+| Inspection drone | Continuous 5 m/s at 11 m | Follows the curved path, InspectionPath.h |
 | Underbody camera | Five pitch keys from −32° to +42° in 5 s, then back in 5 s | Eased scan toward the tower, InspectionPath.h |
-| Dust over the service yard | Continuous, 1.2–2.2 s lifetime | Secondary motion and fading colour, WindParticles.h |
+| Dust over the service yard | Continuous, 1.2–2.2 s lifetime | Secondary action: wind follows the nacelle yaw, WindParticles.h |
 | Cabinet and building access | B, cabinet −110° in 1.1 s, building doors 92° in 1.2 s | Eased hinges, GateWorks.h and BuildingDoors.h |
 | Nest visitor | Daylight-dependent flight at 3.6 m/s, final approach at 80% speed | Staged motion, Bird.h |
 | Office ventilation | Continuous 32°/s | Looping rotation, MyZone.cpp |
@@ -425,6 +425,15 @@ For θ = 0 and dt = 0.1 s, a = (0,−3,4). Each step adds (0,−0.3,0.4) to velo
 | Dust beside the cross road | Gate at 1.7 m eye height |
 |---|---|
 | ![Dust dispersing under the wind](report/phase2-dust.png) | ![Visitor view toward the landmark](report/phase2-gate.png) |
+
+The windsocks use arc motion: each sock swings on a circular arc about its pole. The dust is secondary action: its wind acceleration follows the nacelle heading, so the plume turns when the turbines yaw. The rotor is drawn inside the nacelle frame, and the inspection camera rides on the drone, so those pairs stay coordinated.
+
+## Contributions, sources and AI use
+
+- Hossein Goodarzi: turbine and yard motion, gate and building doors, Phase 1 plot corrections, branch merge, and the wall-to-roof seals.
+- Mobin Kabiri: Bézier inspection path, constant-speed travel, file-driven camera, wind particles, and the Phase 2 maths, tables and screenshots.
+- No downloaded models or external textures are used. SDK shapes come from CityLab.
+- Cursor with Grok was used to compare the merged branches with the Phase 2 brief, close the wall-to-roof gaps, and draft report wording. Both members remain responsible for the code and the scene.
 
 [Updated Phase 2 progress report](PHASE_2_PROGRESS_REPORT_MOBIN.md)
 

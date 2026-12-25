@@ -97,34 +97,42 @@ inline void drawBooth(const glm::vec3& booth) {
     constexpr float kHalfX = 1.15f;
     constexpr float kHalfZ = 1.05f;
     constexpr float kWallT = 0.10f;
+    // Walls run into the roof slab so the cabin has no open strip under the eaves.
+    constexpr float kWallTop = 2.30f;
+    constexpr float kHeadBottom = 1.96f;
+    constexpr float kHeadHeight = kWallTop - kHeadBottom;
+    constexpr float kHeadCentre = (kHeadBottom + kWallTop) * 0.5f;
     structureBox({booth.x, 0.08f, booth.z}, {2.3f, 0.16f, 2.1f}, {0.55f, 0.56f, 0.52f});
-    structureBox({booth.x, 2.25f, booth.z}, {2.4f, 0.10f, 2.2f}, {0.22f, 0.32f, 0.36f});
+    structureBox({booth.x, 2.26f, booth.z}, {2.52f, 0.12f, 2.32f}, {0.22f, 0.32f, 0.36f});
 
     // Front wall faces the gate. Sill, head, and piers leave a wide window.
     structureBox({booth.x, 0.48f, booth.z + kHalfZ}, {2.3f, 0.64f, kWallT}, wall);
-    structureBox({booth.x, 2.08f, booth.z + kHalfZ}, {2.3f, 0.24f, kWallT}, wall);
+    structureBox({booth.x, kHeadCentre, booth.z + kHalfZ}, {2.3f, kHeadHeight, kWallT}, wall);
     structureBox({booth.x - 1.02f, 1.28f, booth.z + kHalfZ}, {0.26f, 0.96f, kWallT}, wall);
     structureBox({booth.x + 1.02f, 1.28f, booth.z + kHalfZ}, {0.26f, 0.96f, kWallT}, wall);
     drawBoothWindow(booth.x, 1.28f, booth.z + kHalfZ + 0.02f, 0.0f, 1.72f, 0.92f);
 
     // Left wall faces the entrance road.
     structureBox({booth.x - kHalfX, 0.48f, booth.z}, {kWallT, 0.64f, 2.1f}, wall);
-    structureBox({booth.x - kHalfX, 2.08f, booth.z}, {kWallT, 0.24f, 2.1f}, wall);
+    structureBox({booth.x - kHalfX, kHeadCentre, booth.z}, {kWallT, kHeadHeight, 2.1f}, wall);
     structureBox({booth.x - kHalfX, 1.28f, booth.z - 0.88f}, {kWallT, 0.96f, 0.34f}, wall);
     structureBox({booth.x - kHalfX, 1.28f, booth.z + 0.88f}, {kWallT, 0.96f, 0.34f}, wall);
     drawBoothWindow(booth.x - kHalfX - 0.02f, 1.28f, booth.z, -90.0f, 1.36f, 0.92f);
 
     // Right wall, with a smaller side window.
     structureBox({booth.x + kHalfX, 0.48f, booth.z}, {kWallT, 0.64f, 2.1f}, wall);
-    structureBox({booth.x + kHalfX, 2.08f, booth.z}, {kWallT, 0.24f, 2.1f}, wall);
+    structureBox({booth.x + kHalfX, kHeadCentre, booth.z}, {kWallT, kHeadHeight, 2.1f}, wall);
     structureBox({booth.x + kHalfX, 1.28f, booth.z - 0.82f}, {kWallT, 0.96f, 0.46f}, wall);
     structureBox({booth.x + kHalfX, 1.28f, booth.z + 0.82f}, {kWallT, 0.96f, 0.46f}, wall);
     drawBoothWindow(booth.x + kHalfX + 0.02f, 1.28f, booth.z, 90.0f, 1.12f, 0.92f);
 
-    // Back wall has an open doorway and no door leaf.
-    structureBox({booth.x - 0.82f, 1.15f, booth.z - kHalfZ}, {0.66f, 2.00f, kWallT}, wall);
-    structureBox({booth.x + 0.82f, 1.15f, booth.z - kHalfZ}, {0.66f, 2.00f, kWallT}, wall);
-    structureBox({booth.x, 2.08f, booth.z - kHalfZ}, {0.98f, 0.24f, kWallT}, wall);
+    // Back wall has an open doorway and no door leaf. Both piers reach the roof.
+    constexpr float kBackBottom = 0.16f;
+    constexpr float kBackHeight = kWallTop - kBackBottom;
+    constexpr float kBackCentre = (kBackBottom + kWallTop) * 0.5f;
+    structureBox({booth.x - 0.82f, kBackCentre, booth.z - kHalfZ}, {0.66f, kBackHeight, kWallT}, wall);
+    structureBox({booth.x + 0.82f, kBackCentre, booth.z - kHalfZ}, {0.66f, kBackHeight, kWallT}, wall);
+    structureBox({booth.x, kHeadCentre, booth.z - kHalfZ}, {0.98f, kHeadHeight, kWallT}, wall);
 
     structureBox({booth.x - 0.15f, 0.78f, booth.z + 0.15f}, {0.7f, 0.08f, 0.45f}, {0.46f, 0.32f, 0.18f});
     structureBox({booth.x - 0.15f, 0.48f, booth.z - 0.05f}, {0.4f, 0.55f, 0.4f}, {0.2f, 0.22f, 0.26f});
