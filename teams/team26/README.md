@@ -301,6 +301,142 @@ python tools/citylab.py pack team26 --phase 1
 
 Host keys: `F9` camera mode, `F11` collision, `F12` screenshot, `F3` statistics. The marker and order experiments are compile-time switches in `src/Mechanisms.h`; both must be `false` in the delivered version.
 
+## Phase 2
+
+Hossein Goodarzi animated the turbines and the yard. Mobin Kabiri adds the inspection path and the dust below the marker at the end of this section.
+
+| Motion | Meaning | How it moves | Starts | Where |
+|---|---|---|---|---|
+| Rotor | The turbine is generating | 36 degrees/second, about 6 rpm | Always | `TurbineMotion.h` |
+| Nacelle | The head turns into the wind | Smoothstep sweep, -15 to 60 degrees, 5 seconds | Always | `TurbineMotion.h` |
+| Hatch | A technician opens the nacelle cover | Smoothstep, 35 to 110 degrees about the hinge, 1.6 seconds. Pressing H again starts from the current angle | Key H | `SiteMotion.h`, `Turbine.h` `drawNacelleHatch` |
+| Barrier | The entrance boom opens for a vehicle | Smoothstep from 0 to -86 degrees about the hinge, 1.4 seconds. Pressing B again starts from the current angle | Key B near the booth | `GateWorks.h` `drawBoom` |
+| Anemometer | It measures the wind | 140 degrees/second | Always | `SiteMotion.h` |
+| Windsocks | They show the gusts | 28 degree swing, period 2.6 seconds, four poles at different phases | Always | `SiteMotion.h` `drawWindsocks` |
+
+The rotor and the nacelle move together: the rotor is drawn inside the nacelle's yaw, so changing `farmRoot_` still carries every joint. F8 returns the rotors, the nacelle, the hatch, the barrier and the anemometer to the start. Press H inside the plot.
+
+Smoothstep is `s(u) = 3u^2 - 2u^3`. Its derivative is `s'(u) = 6u(1-u)`, so `s'(0) = 0` and `s'(1) = 0`. A sweep therefore leaves slowly and arrives slowly. The nacelle uses it on a timer. The hatch uses it when H is pressed.
+
+### Mobin Kabiri
+
+#### Phase 2 requirements and controls
+
+For the Phase 2 archive, run `python3 tools/citylab.py pack team26 --phase 2` from the repository root.
+
+| Requirement | Wind farm result | Implementation |
+|---|---|---|
+| Motion across the plot | At least eight distinct motions, including the boom at visitor height and the rotor visible from the gate | `MyZone.cpp` update, draw and onKey |
+| Three levels, two joints | Tower → nacelle (75° sweep) → rotor (360° every 10 s) | `Turbine.h` drawTurbine, `TurbineMotion.h` advance |
+| Two eased movements | H opens the hatch 75° in 1.6 s. The automatic yaw takes 5 s per leg | `SiteMotion.h` toggleHatch, `Motion.h` Sweep |
+| Cubic path | Six C¹ joins, 91.67 m, tangent-facing drone. P toggles guides | `InspectionPath.h` initInspectionPath, updateInspectionPath, drawInspectionGuides |
+| Particles | 160 airborne slots, random launch, gravity and yaw-driven wind, shrinking flakes | `WindParticles.h` emitDust, updateWindParticles, drawWindParticles |
+| Integration | Phase 1 layout, five turbines, four buildings, corrected entrances and parking. F8 resets all motion | `MyZone.cpp` init and reset, resetInspectionPath, resetWindParticles |
+
+The gate entry below supersedes the earlier timer description. B selects the nearest of the boom, cabinet, staff door and office door.
+
+| Element and purpose | Trigger and parameters | Animation principle and source |
+|---|---|---|
+| Generating rotor | Continuous 36°/s | Local rotation under yaw, TurbineMotion.h |
+| Wind tracking | Automatic 5 s sweeps | Ease in/out, TurbineMotion.h |
+| Service hatch | H, 35° to 110° in 1.6 s | Reversible hinge, SiteMotion.h |
+| Vehicle access | B near booth, 0° to −86° in 1.4 s | Eased hinge, GateWorks.h |
+| Wind measurement | Continuous 140°/s | Repetition, SiteMotion.h |
+| Four wind indicators | Continuous 28° swing, 2.6 s period | Arc motion, SiteMotion.h |
+| Inspection drone | Continuous 5 m/s at 11 m | Follows the curved path, InspectionPath.h |
+| Underbody camera | Five pitch keys from −32° to +42° in 5 s, then back in 5 s | Eased scan toward the tower, InspectionPath.h |
+| Dust over the service yard | Continuous, 1.2–2.2 s lifetime | Secondary action: wind follows the nacelle yaw, WindParticles.h |
+| Cabinet and building access | B, cabinet −110° in 1.1 s, building doors 92° in 1.2 s | Eased hinges, GateWorks.h and BuildingDoors.h |
+| Nest visitor | Daylight-dependent flight at 3.6 m/s, final approach at 80% speed | Staged motion, Bird.h |
+| Office ventilation | Continuous 32°/s | Looping rotation, MyZone.cpp |
+| Office smoke | Five puffs rising 1.3 m in 2.8 s | Staggered cycles, Structures.h |
+
+#### Landmark coordinate frames
+
+For the first turbine, time s starts at F8. The farm placement is the identity. The tower frame translates by (0,0,−12) with zero base yaw. In tower coordinates the nacelle pivot is (0,24,0).
+
+```text
+farm
+  tower       T(0,0,-12)
+    nacelle   T(0,24,0) Ry(yaw) T(0,-24,0)
+      rotor   T(0,24,2.7) Rz(12° + 36°s)
+        blade Rz(120°i) T(0,0.55,0), i = 0,1,2
+```
+
+Each yaw leg uses a + (b−a) smoothstep(u), where u is elapsed time in that leg divided by 5 s. The first leg runs from 0° to 60°, then the endpoints alternate between 60° and −15°. The offset hub follows the nacelle around the tower. The four windsocks in `drawWindsocks` use 28° sin(2πs/2.6 + φ) with φ = 0, 1.57, 3.14 and 4.71 radians.
+
+| Early in the sweep | Later from the same camera |
+|---|---|
+| ![Rotor and nacelle after reset](report/phase2-rotor-a.png) | ![Changed blade angle and nacelle heading](report/phase2-rotor-b.png) |
+
+#### Inspection loop and Math in Code
+
+The drone surveys the central tower below the blade tips. All coordinates below are (x,z) in metres with y = 11. The six survey stops A–F are the first column of points. Uniform Catmull–Rom gives the handle offset hᵢ = (Sᵢ₊₁ − Sᵢ₋₁)/6, with indices wrapping at F. For AB, hA = (B−F)/6 = (5,0) and hB = (C−A)/6 = (2.5,−3). Adding hA to A and subtracting hB from B gives the two inner controls.
+
+| Leg | P0 | P1 | P2 | P3 | Incoming P3−P2 = next P1−P0 | Common derivative |
+|---|---|---|---|---|---|---|
+| AB | (0,−5) | (5,−5) | (12.5,−8) | (15,−11) | (2.5,−3) | (7.5,−9) |
+| BC | (15,−11) | (17.5,−14) | (17.5,−20) | (15,−23) | (−2.5,−3) | (−7.5,−9) |
+| CD | (15,−23) | (12.5,−26) | (5,−29) | (0,−29) | (−5,0) | (−15,0) |
+| DE | (0,−29) | (−5,−29) | (−12.5,−26) | (−15,−23) | (−2.5,3) | (−7.5,9) |
+| EF | (−15,−23) | (−17.5,−20) | (−17.5,−14) | (−15,−11) | (2.5,3) | (7.5,9) |
+| FA | (−15,−11) | (−12.5,−8) | (−5,−5) | (0,−5) | (5,0) | (15,0) |
+
+Both derivatives equal three times the shared offset at every join, including FA → AB. For AB at t = 0.5, de Casteljau reduces to averaging neighbours.
+
+1. (2.5,−5), (8.75,−6.5), (13.75,−9.5)
+2. (5.625,−5.75), (11.25,−8)
+3. **(8.4375, 11, −6.875)** in 3D, the pink sphere in the F12 view.
+
+![P shows the cyan curve, orange handles, white stops and pink midpoint](report/phase2-inspection.png)
+
+`InspectionCurve::point` evaluates the Bernstein polynomial. The drone's nose points along local +z, so yaw is atan2(B′x,B′z). Equal parameter steps would cover AB and BC in the same time despite different distances. Even on AB the derivative magnitude changes from 15 to 11.72 m per unit t. Instead, initialization accumulates 64 chords per leg. Each update advances distance by 5 dt, wraps at 91.669 m and interpolates between the two enclosing samples to recover t. One lap takes about 18.33 s. A 120 s test at 60 Hz measured 4.965–5.035 m/s.
+
+#### File-driven inspection camera
+
+The camera hangs 0.6 m below the drone. Its lens faces local +x, toward the inside of the loop. Rotating the mount about local z lets it scan from the ground up toward the blades while the drone keeps following the tangent.
+
+`WindFarmZone::init` calls `loadCameraKeyframes` in `InspectionPath.h`. It reads [camera_keyframes.txt](assets/camera_keyframes.txt) through `ctx.assetPath`. Each row gives seconds and pitch in degrees. Use at least four rows with strictly increasing times starting at zero. Edit the values and restart CityLab with `python3 tools/citylab.py run team26 --no-build`. F8 replays the loaded keys.
+
+| Time (s) | 0 | 1 | 2.5 | 4 | 5 |
+|---|---|---|---|---|---|
+| Pitch (°) | −32 | −12 | 8 | 28 | 42 |
+
+`inspectionCameraPitch` mirrors the second half of the 10 s cycle and interpolates each pair with `easeInOut` from `Motion.h`. At 1.375 s the interval from 1 to 2.5 s gives u = 0.25, so pitch = −12 + 20 × 0.15625 = −8.875°. The return passes the same angle at 8.625 s. The last timestamp sets the half-cycle duration.
+
+| Looking down at 0.1 s (−31.44°) | Looking up at 5 s (+42°) |
+|---|---|
+| ![Camera tilted below the drone](report/phase2-camera-down.png) | ![Lens tilted toward the blades](report/phase2-camera-up.png) |
+
+#### Wind-driven dust
+
+The emitter spans x = −13 to −11, y = 0.15 and z = −20.5 to −19.5 m. We draw independent uniform samples for azimuth [0,2π), tilt from vertical [0,0.6) radians, speed [2,4) m/s and lifetime [1.2,2.2) s. Every slot respawns at expiry, below y = 0.1 or within 1.95 m of the central tower axis. F8 restores seed 2602 and runs 50 initial steps of 0.05 s at zero yaw to stagger births.
+
+With nacelle yaw θ in radians, wind contributes (4 sin θ,0,4 cos θ) and effective gravity contributes (0,−3,0) m/s². Semi-implicit Euler updates velocity before position. For normalized age f, flake half-size is 0.085 − 0.06f m and RGB is (0.94, 0.65 + 0.23f, 0.28 + 0.4f).
+
+For θ = 0 and dt = 0.1 s, a = (0,−3,4). Each step adds (0,−0.3,0.4) to velocity, then adds 0.1 times the new velocity to position.
+
+| Step | v ← v + a dt (m/s) | p ← p + v dt (m) |
+|---|---|---|
+| Launch | (0,3,0) | (−12,0.15,−20) |
+| 1 | (0,2.7,0.4) | (−12,0.42,−19.96) |
+| 2 | (0,2.4,0.8) | (−12,0.66,−19.88) |
+
+| Dust beside the cross road | Gate at 1.7 m eye height |
+|---|---|
+| ![Dust dispersing under the wind](report/phase2-dust.png) | ![Visitor view toward the landmark](report/phase2-gate.png) |
+
+The windsocks use arc motion: each sock swings on a circular arc about its pole. The dust is secondary action: its wind acceleration follows the nacelle heading, so the plume turns when the turbines yaw. The rotor is drawn inside the nacelle frame, and the inspection camera rides on the drone, so those pairs stay coordinated.
+
+## Contributions, sources and AI use
+
+- Hossein Goodarzi: turbine and yard motion, gate and building doors, Phase 1 plot corrections, branch merge, and the wall-to-roof seals.
+- Mobin Kabiri: Bézier inspection path, constant-speed travel, file-driven camera, wind particles, and the Phase 2 maths, tables and screenshots.
+- No downloaded models or external textures are used. SDK shapes come from CityLab.
+- Cursor with Grok was used to compare the merged branches with the Phase 2 brief, close the wall-to-roof gaps, and draft report wording. Both members remain responsible for the code and the scene.
+
+[Updated Phase 2 progress report](PHASE_2_PROGRESS_REPORT_MOBIN.md)
+
 ## Sources
 
 - [CityLab Phase 1 assignment](../../docs/phases/phase1-build-the-plot.pdf).

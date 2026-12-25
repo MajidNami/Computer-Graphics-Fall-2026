@@ -24,6 +24,8 @@ struct TurbineData {
     float tubeBottom = 0.0f;
     float tubeHeight = 0.0f;
     bool showHatch = false;
+    float nacelleYaw = 0.0f;   // degrees, joint between the tower and the nacelle
+    float hatchAngle = 35.0f;  // degrees about the hatch hinge
     float antennaHeight = 0.0f;  // set by prepareTurbine(): beacon ends above the highest blade tip
 };
 
@@ -79,7 +81,7 @@ inline void drawTower(const TurbineData& data) {
 }
 
 // Three parts: dark recess, hinge pin and an open cover.
-inline void drawNacelleHatch() {
+inline void drawNacelleHatch(float angleDegrees) {
     glPushMatrix();
     glTranslatef(0.0f, kNacelleHalfHeight, -0.8f);
     furnitureBox({0.0f, 0.006f, 0.0f}, {1.28f, 0.012f, 1.48f}, kMetal);
@@ -94,7 +96,7 @@ inline void drawNacelleHatch() {
     // p = (-0.6, 0, 0), the cover's left edge in its own local frame.
     glPushMatrix();
     glTranslatef(kHatchPivotX, 0.0f, 0.0f);   // T(p)
-    glRotatef(kHatchAngle, 0.0f, 0.0f, 1.0f); // R
+    glRotatef(angleDegrees, 0.0f, 0.0f, 1.0f); // R
     glTranslatef(-kHatchPivotX, 0.0f, 0.0f);  // T(-p)
     furnitureBox({0.0f, 0.0f, 0.0f}, {1.2f, 0.08f, 1.4f}, kAccentColor);
     glPopMatrix();
@@ -128,7 +130,7 @@ inline void drawNacelle(const TurbineData& data) {
     glColor3f(kMetal.r, kMetal.g, kMetal.b);
     citylab::shapes::cylinder(0.42f, 0.7f, kTowerSlices);
     glPopMatrix();
-    if (data.showHatch) drawNacelleHatch();
+    if (data.showHatch) drawNacelleHatch(data.hatchAngle);
     drawAviationAntenna(data);
     glPopMatrix();
 }
@@ -195,12 +197,19 @@ inline void drawTurbine(const TurbineData& data) {
     glRotatef(data.yaw, 0.0f, 1.0f, 0.0f);
 
     turbine_detail::drawTower(data);
-    turbine_detail::drawNacelle(data);
 
+    // Nacelle yaw is the joint. The rotor spins in that same frame, so the
+    // blades turn with the nacelle.
+    glPushMatrix();
+    glTranslatef(0.0f, data.towerHeight, 0.0f);
+    glRotatef(data.nacelleYaw, 0.0f, 1.0f, 0.0f);
+    glTranslatef(0.0f, -data.towerHeight, 0.0f);
+    turbine_detail::drawNacelle(data);
     glPushMatrix();
     glTranslatef(0.0f, data.towerHeight, turbine_detail::kRotorZ);
     glRotatef(data.rotorAngle, 0.0f, 0.0f, 1.0f);
     turbine_detail::drawRotor(data.segments);
+    glPopMatrix();
     glPopMatrix();
 
     glPopMatrix();
