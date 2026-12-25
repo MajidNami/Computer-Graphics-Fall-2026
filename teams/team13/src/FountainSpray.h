@@ -10,6 +10,7 @@ class FountainSpray {
 public:
     static constexpr int kDropletCount = 144;
     static constexpr float kNozzleHeightM = 3.42f;
+    static constexpr float kPoolSurfaceM = 0.48f;
 
     void reset();
     void update(float dt);
