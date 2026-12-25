@@ -74,6 +74,7 @@ public:
         const auto& layout = *layout_;
         if (staticCampus_ != 0) glCallList(staticCampus_);
         else drawCampus(layout,flight_);
+        drawOrbitingPlanets(layout, solarSeconds_);
 
         glPushMatrix();
         glTranslatef(layout.planetariumX, 0.0f, layout.planetariumZ);
@@ -93,7 +94,11 @@ public:
         drawFlight(flight_);
     }
 
-    void update(const citylab::Frame& frame) override { flight_.update(frame.dt); }
+    void update(const citylab::Frame& frame) override {
+        flight_.update(frame.dt);
+        // The planet cycles continue across the theater's 24-second restart.
+        solarSeconds_ += frame.dt;
+    }
 
     void onKey(int key) override {
         if (key == 'v') flight_.toggle();
@@ -102,13 +107,18 @@ public:
         if (key == 'o') transformDemo_.swappedOrder = !transformDemo_.swappedOrder;
     }
 
-    void reset() override { transformDemo_ = {}; flight_.reset(); }
+    void reset() override {
+        transformDemo_ = {};
+        flight_.reset();
+        solarSeconds_ = 0.0;
+    }
 
 private:
     GLuint trackingLists_=0;
     GLuint interior_ = 0;
     GLuint head_=0;
     Flight flight_;
+    double solarSeconds_ = 0.0;
     GLuint staticCampus_ = 0;
     TransformDemo transformDemo_;
     std::optional<PlotLayout> layout_;

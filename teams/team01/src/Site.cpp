@@ -111,37 +111,50 @@ void drawPathLight(float x, float z, float yaw) {
     glPopMatrix();
 }
 
-void drawSolarSystemSculpture(float x, float z) {
-    struct Planet {
-        float orbit;
-        float angle;
-        float radius;
-        std::array<float, 3> color;
-    };
-    constexpr std::array<Planet, 8> planets{{
-        {0.76f, 160.0f, 0.10f, {0.65f, 0.61f, 0.54f}},  // Mercury
-        {1.01f,  35.0f, 0.15f, {0.91f, 0.68f, 0.36f}},  // Venus
-        {1.27f, 225.0f, 0.16f, {0.23f, 0.55f, 0.88f}},  // Earth
-        {1.54f, 105.0f, 0.12f, {0.82f, 0.33f, 0.21f}},  // Mars
-        {1.85f, 325.0f, 0.25f, {0.83f, 0.57f, 0.41f}},  // Jupiter
-        {2.19f, 195.0f, 0.20f, {0.87f, 0.75f, 0.51f}},  // Saturn
-        {2.53f,  70.0f, 0.16f, {0.44f, 0.78f, 0.78f}},  // Uranus
-        {2.86f, 275.0f, 0.16f, {0.28f, 0.42f, 0.80f}},  // Neptune
-    }};
+struct Planet {
+    float orbit;
+    float initialAngle;
+    float radius;
+    float periodSeconds;
+    std::array<float, 3> color;
+};
+constexpr std::array<Planet, 8> planets{{
+    {0.76f, 160.0f, 0.10f, 18.0f, {0.65f, 0.61f, 0.54f}},  // Mercury
+    {1.01f,  35.0f, 0.15f, 28.0f, {0.91f, 0.68f, 0.36f}},  // Venus
+    {1.27f, 225.0f, 0.16f, 40.0f, {0.23f, 0.55f, 0.88f}},  // Earth
+    {1.54f, 105.0f, 0.12f, 52.0f, {0.82f, 0.33f, 0.21f}},  // Mars
+    {1.85f, 325.0f, 0.25f, 70.0f, {0.83f, 0.57f, 0.41f}},  // Jupiter
+    {2.19f, 195.0f, 0.20f, 90.0f, {0.87f, 0.75f, 0.51f}},  // Saturn
+    {2.53f,  70.0f, 0.16f, 112.0f, {0.44f, 0.78f, 0.78f}},  // Uranus
+    {2.86f, 275.0f, 0.16f, 135.0f, {0.28f, 0.42f, 0.80f}},  // Neptune
+}};
 
-    glPushMatrix();
-    glTranslatef(x, pavingY, z);
+constexpr std::size_t saturnIndex = 5;
+
+void placeSolarSystem(float z) {
+    glTranslatef(sculptureX, pavingY, z);
     glScalef(sculptureScale, sculptureScale, sculptureScale);
+}
+
+void placeOrbitPlane() {
+    glTranslatef(0.0f, sculptureCenterY, 0.0f);
+    glRotatef(32.0f, 1.0f, 0.0f, 0.0f);
+}
+
+void drawSolarSystemSculpture(float z) {
+    glPushMatrix();
+    placeSolarSystem(z);
     glColor3f(0.28f, 0.34f, 0.41f);
     shapes::cylinder(sculptureBaseRadius, sculptureBaseHeight);
+    glPushMatrix();
     glTranslatef(0.0f, sculptureBaseHeight, 0.0f);
     glColor3f(0.62f, 0.66f, 0.69f);
     shapes::cylinder(1.12f, sculpturePlinthHeight);
     glColor3f(0.29f, 0.35f, 0.42f);
     shapes::cylinder(0.14f, sculptureCenterY - sculptureBaseHeight, 12);
 
-    glTranslatef(0.0f, sculptureCenterY - sculptureBaseHeight, 0.0f);
-    glRotatef(32.0f, 1.0f, 0.0f, 0.0f);
+    glPopMatrix();
+    placeOrbitPlane();
     glColor3f(0.52f, 0.43f, 0.28f);
     for (const float angle : {0.0f, 120.0f, 240.0f}) {
         glPushMatrix();
@@ -156,20 +169,7 @@ void drawSolarSystemSculpture(float x, float z) {
     for (const auto& planet : planets) {
         glColor3f(0.73f, 0.62f, 0.43f);
         shapes::torus(planet.orbit, 0.035f, 24, 4);
-        glPushMatrix();
-        glRotatef(planet.angle, 0.0f, 1.0f, 0.0f);
-        glTranslatef(planet.orbit, 0.0f, 0.0f);
-        glColor3fv(planet.color.data());
-        shapes::sphere(planet.radius, 8, 5);
-        glPopMatrix();
     }
-
-    const auto& saturn = planets[5];
-    glRotatef(saturn.angle, 0.0f, 1.0f, 0.0f);
-    glTranslatef(saturn.orbit, 0.0f, 0.0f);
-    glRotatef(25.0f, 0.0f, 0.0f, 1.0f);
-    glColor3f(0.78f, 0.68f, 0.49f);
-    shapes::torus(0.28f, 0.032f, 20, 4);
     glPopMatrix();
 }
 
@@ -302,7 +302,7 @@ void drawEntranceGarden(const PlotLayout& layout, float entryHalfWidth) {
            gardenZ - gardenHalfDepth, gardenZ + gardenHalfDepth);
     paving(gardenX + gardenHalfWidth, -entryHalfWidth,
            gardenZ - gardenPathHalfWidth, gardenZ + gardenPathHalfWidth);
-    drawSolarSystemSculpture(sculptureX, gardenZ);
+    drawSolarSystemSculpture(gardenZ);
     drawFountain(gateZ - fountainSetback);
     constexpr float bedOffsetZ = gardenHalfDepth - 1.05f;
     drawFlowerBed(gardenX - 5.0f, gardenZ - bedOffsetZ, 9.6f, 24);
@@ -345,6 +345,30 @@ void drawCampusPaths(const PlotLayout& layout, float entryHalfWidth,
 }
 
 }  // namespace
+
+void drawOrbitingPlanets(const PlotLayout& layout, double seconds) {
+    glPushMatrix();
+    placeSolarSystem(layout.halfDepth - gardenSetback);
+    placeOrbitPlane();
+    for (std::size_t i = 0; i < planets.size(); ++i) {
+        const auto& planet = planets[i];
+        const double phase = std::fmod(seconds, planet.periodSeconds) / planet.periodSeconds;
+        const float angle = planet.initialAngle + static_cast<float>(360.0 * phase);
+        glPushMatrix();
+        glRotatef(angle, 0.0f, 1.0f, 0.0f);
+        glTranslatef(planet.orbit, 0.0f, 0.0f);
+        glColor3fv(planet.color.data());
+        shapes::sphere(planet.radius, 8, 5);
+        // Saturn's ring shares its planet's frame at every point in the orbit.
+        if (i == saturnIndex) {
+            glRotatef(25.0f, 0.0f, 0.0f, 1.0f);
+            glColor3f(0.78f, 0.68f, 0.49f);
+            shapes::torus(0.28f, 0.032f, 20, 4);
+        }
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
 
 void addSiteColliders(citylab::Context& ctx, const PlotLayout& layout) {
     for (const auto& section : boundarySections(layout)) {
