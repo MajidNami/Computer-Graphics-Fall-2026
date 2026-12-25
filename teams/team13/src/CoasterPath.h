@@ -12,6 +12,7 @@ constexpr float kCarSpacingM = 2.2f;
 constexpr float kCoasterDwellSeconds = 6.0f;
 constexpr float kCoasterCruiseMps = 6.0f;
 constexpr float kCoasterRampSeconds = 2.5f;
+constexpr float kCoasterRampDistanceM = kCoasterCruiseMps * kCoasterRampSeconds / 2;
 
 struct RailPose {
     glm::vec3 position{};

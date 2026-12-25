@@ -276,7 +276,7 @@ void drawFountain() {
         float radius, y;
         glm::vec3 tint;
     };
-    
+
     const Ring profile[] = {
         // Pool: raised rim, recessed water and flared pedestal.
         {2.20f, 0.06f, kTeal},
@@ -348,7 +348,6 @@ void drawFountain() {
         glEnd();
     }
 }
-
 
 // A geometric alphabet keeps signage independent of fonts and textures.
 std::array<unsigned, 7> glyph(char letter) {
@@ -547,17 +546,15 @@ void drawFerrisBase() {
 }
 
 void drawFerrisRims() {
-    for (float depth : {
-        -kWheelHalfDepth,
-        kWheelHalfDepth
-    }) {
+    constexpr int kRimSegments = 40;
+    for (float depth : {-kWheelHalfDepth, kWheelHalfDepth}) {
         glPushMatrix();
         glTranslatef(0, 0, depth);
         glRotatef(90, 1, 0, 0);
         color(kCream);
-        shapes::torus(kWheelRadius, 0.16f, 48, 5);
+        shapes::torus(kWheelRadius, 0.16f, kRimSegments, 5);
         color(kCoral);
-        shapes::torus(kWheelRadius - 0.55f, 0.09f, 48, 4);
+        shapes::torus(kWheelRadius - 0.55f, 0.09f, kRimSegments, 4);
         glPopMatrix();
     }
     color(kGold);
@@ -565,11 +562,8 @@ void drawFerrisRims() {
 }
 
 void drawFerrisSpoke() {
-for (float depth : {
-    -kWheelHalfDepth,
-     kWheelHalfDepth
-})
-    beam({0, 0, depth}, {0, kWheelRadius, depth}, 0.13f, kSteel);
+    for (float depth : {-kWheelHalfDepth, kWheelHalfDepth})
+        beam({0, 0, depth}, {0, kWheelRadius, depth}, 0.13f, kSteel);
     beam({0, kWheelRadius, -kWheelHalfDepth}, {0, kWheelRadius, kWheelHalfDepth}, 0.18f, kGold);
 }
 
@@ -963,7 +957,7 @@ public:
         if (key == 'l') useLists_ = !useLists_;
         if (key == 'g') gateToggle_ = !gateToggle_;
         if (key == 'b') showCoasterPath_ = !showCoasterPath_;
-        if (key == 'v') constantSpeedMode_ = !constantSpeedMode_;
+        if (key == 'v') constantSpeedRequested_ = !constantSpeedRequested_;
     }
 
     void reset() override {
@@ -976,7 +970,7 @@ public:
         carouselDegrees_ = 0;
         for (int horse = 0; horse < kHorseCount; ++horse)
             horseOffsets_[horse] = horseHeight(0, horse);
-        constantSpeedMode_ = wasConstantSpeed_ = false;
+        constantSpeedRequested_ = constantSpeedMode_ = false;
         coasterCycle_ = coasterMeters_ = 0;
         updateCoaster(0);
         fountainSpray_.reset();
@@ -1018,34 +1012,28 @@ private:
         glPopMatrix();
     }
 
-    // Invert the normal ride's increasing distance curve only when leaving V mode.
-    float normalCycleAt(float meters) const {
-        if (meters <= 0) return 0;
-        float lo = kCoasterDwellSeconds;
-        float hi = coaster_.rideCycleSeconds();
-        constexpr int kSearchSteps = 24;
-        for (int i = 0; i < kSearchSteps; ++i) {
-            const float mid = (lo + hi) * 0.5f;
-            if (coaster_.travelDistance(mid) < meters) lo = mid;
-            else hi = mid;
-        }
-        return hi;
-    }
-
     void updateCoaster(double dt) {
+        // Change modes where the normal ride already matches the demo's speed and boom angle.
+        if (constantSpeedRequested_ != constantSpeedMode_ &&
+            coasterMeters_ >= kCoasterRampDistanceM &&
+            coasterMeters_ <= coaster_.length() - kCoasterRampDistanceM) {
+            constantSpeedMode_ = constantSpeedRequested_;
+            if (!constantSpeedMode_) {
+                coasterCycle_ = kCoasterDwellSeconds + kCoasterRampSeconds / 2 +
+                                coasterMeters_ / kCoasterCruiseMps;
+            }
+        }
+
         if (constantSpeedMode_) {
             coasterMeters_ = std::fmod(coasterMeters_ + kCoasterCruiseMps * dt, coaster_.length());
-            // Use the closed keyframe at departure, even when passing the station.
+            // Keep the boom at the departure angle for a train that passes through the station.
             boomDegrees_ = boom_.angle(kCoasterDwellSeconds);
         } else {
-            if (wasConstantSpeed_)
-                coasterCycle_ = normalCycleAt(static_cast<float>(coasterMeters_));
             coasterCycle_ = std::fmod(coasterCycle_ + dt, coaster_.rideCycleSeconds());
             const float cycle = static_cast<float>(coasterCycle_);
             coasterMeters_ = coaster_.travelDistance(cycle);
             boomDegrees_ = boom_.angle(cycle);
         }
-        wasConstantSpeed_ = constantSpeedMode_;
         const float center = coaster_.boardingDistance() + static_cast<float>(coasterMeters_);
         for (int car = 0; car < kCoasterCars; ++car) {
             const float offset = (car - (kCoasterCars - 1) / 2.0f) * kCarSpacingM;
@@ -1280,8 +1268,8 @@ private:
     bool swapOrder_ = false;
     bool shiftParent_ = false;
     bool useLists_ = true;
+    bool constantSpeedRequested_ = false;
     bool constantSpeedMode_ = false;
-    bool wasConstantSpeed_ = false;
     double coasterCycle_ = 0;
     double coasterMeters_ = 0;  // Distance along the track from the boarding point.
 };

@@ -228,7 +228,7 @@ platform and a level stopping segment.
 | Feature | How to inspect it | Implementation |
 |---|---|---|
 | Periodic motion | Compare the heights of horses 0, 3, 6 and 9. | `horseHeight`, `MyZone.cpp::drawAnimatedCarousel` |
-| Constant speed | Press **V** for a continuous 6 m/s lap; press again for the station cycle. | `MyZone.cpp`: `updateCoaster`, `normalCycleAt`; `CoasterPath.cpp`: `atDistance` |
+| Constant speed | Press **V** to request a continuous 6 m/s lap. Press again to request the station cycle. Both changes take effect in the cruise section. | `MyZone.cpp` / `updateCoaster`, `CoasterPath.cpp` / `atDistance` |
 | Catmull–Rom | Press **B** to see the converted cubic pieces. | `CoasterPath.cpp`: `CoasterPath::build` |
 | External keyframes | Change a valid intermediate angle and relaunch without recompiling. | `MyZone::init`, `RideMotion.cpp`: `BoardingBoom::load`, `BoardingBoom::angle` |
 
@@ -277,7 +277,7 @@ The loader checks the whole table before replacing its defaults.
 
 For a complete gate opening, `angle = 36° + 46°·s(u)` and `d(angle)/dt = (46°/2 s)·s′(u)`. Zero endpoint slopes mean zero angular velocity at both ends. At one second the angle is 59°. The Hermite correction is needed only if a new command interrupts the motion.
 
-The boom uses `u = (t − t₀)/(t₁ − t₀)` within each keyframe pair. It rises during 0–1.5 s, stays up until 4.5 s and lowers by 6 s. The train then departs. In **V** mode the boom uses the departure angle immediately, including when the mode is selected during boarding.
+The boom uses `u = (t − t₀)/(t₁ − t₀)` within each keyframe pair. It rises during 0–1.5 s, stays up until 4.5 s and lowers by 6 s. The train then departs. In **V** mode the train passes through the station with the boom at the departure angle.
 
 ### Coral Run: math in code
 
@@ -362,7 +362,7 @@ Equal increments of the curve parameter cover unequal distances. `build` divides
 The small residual variation comes from finite chord sampling and interpolation. The uniform-parameter baseline is a numerical comparison, **not** the default ride. Both interactive modes use the same distance lookup with `L ≈ 99.9075 m`.
 
 - **Normal:** 6 s dwell, a 2.5 s acceleration covering 7.5 m, cruise for `L−15` metres and a 2.5 s braking ramp covering the last 7.5 m. Total: `6 + 2·2.5 + (L−15)/6 ≈ 25.15 s`.
-- **V:** `s ← (s + 6·frame.dt) mod L`, measured from the boarding point. A lap takes `L/6 ≈ 16.65 s` without stops. Switching back uses 24 bisection steps in `normalCycleAt` to recover the normal cycle time for the current distance. This preserves position, not necessarily speed during a ramp.
+- **V** advances by `s ← (s + 6·frame.dt) mod L`, measured from the boarding point. A lap takes `L/6 ≈ 16.65 s`. Both directions of the switch wait until `7.5 ≤ s ≤ L − 7.5`, where normal and continuous travel share the same position, speed and boom angle. On return, `updateCoaster` recovers the normal cycle time using `6 + 2.5/2 + s/6`. A second press before the switch cancels the request.
 
 ### Fountain: geometry and particles
 
@@ -405,7 +405,7 @@ x₂ = (0.11764, 3.6105, 0) + 0.1 v₂               = (0.23300968, 3.695661, 0)
 |---|---|
 | G | Toggle the entrance leaves between the open and narrower angles |
 | B | Show or hide the Coral Run curve, control polygon and proof sphere |
-| V | Toggle continuous 6 m/s travel and the normal boarding cycle |
+| V | Request a change between continuous 6 m/s travel and the boarding cycle. The change takes effect on the cruise section. |
 | F8 | Return to normal mode and restore initial angles, train at the platform, initial spray and default diagnostic visibility |
 | M / T / H / L | Phase 1 transform proofs, wheel-parent shift and display-list comparison |
 
@@ -418,7 +418,7 @@ x₂ = (0.11764, 3.6105, 0) + 0.1 v₂               = (0.23300968, 3.695661, 0)
 ![Fountain spray](report/phase2/fountain.png)
 ![Park entrance at 1.7 m eye height](report/phase2/entrance.png)
 
-The [capture guide](report/README.md#phase-2-captures) lists camera coordinates, frame counts, fixed steps and diagnostic keys for all six views. Both wheel captures use `249,14,-210,-45,3`, so the camera stays fixed while the cabin moves. Phase 2 checker and lint records belong in `report/phase2/validation.txt`; the Phase 1 figures above do not describe this revision.
+The six Phase 2 images were captured with **F12**. Both wheel captures use `249,14,-210,-45,3`, so the camera stays fixed while the cabin moves. The [capture guide](report/README.md#phase-2-captures) records the camera positions and scene controls. Checker, lint and motion test results are in [Phase 2 validation](report/phase2/validation.txt).
 
 ### Phase 2 contributions, sources and tools
 

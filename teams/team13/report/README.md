@@ -36,39 +36,33 @@ The saved Phase 1 images used `--screenshot teams/team13/report/NAME.png --frame
 
 ## Phase 2 captures
 
-The recorded settings for `phase2/` use fly mode and a frozen city clock at 11:00. Frame counts and fixed steps below describe the capture settings, not measured timestamps.
+The `phase2/` images were captured with **F12** in fly mode at 1280×720. The city clock was held at 11:00 while ride animation advanced normally. Delays are approximate wall-clock seconds after **F8**.
 
-| Image | `--camera` | Frames | `--fixed-dt` (s) | Animation / diagnostic |
-|---|---|---:|---:|---|
-| [wheel-start.png](phase2/wheel-start.png) | `249,14,-210,-45,3` | 4 | 0.016667 | Near reset; identify a cabin and its floor |
-| [wheel-later.png](phase2/wheel-later.png) | `249,14,-210,-45,3` | 80 | 0.1 | Same camera; compare cabin position and floor orientation |
-| [bezier-controls.png](phase2/bezier-controls.png) | `154,23,-201,57,-29` | 30 | 0.1 | **B** after launch; closed curve and control polygon |
-| [bezier-detail.png](phase2/bezier-detail.png) | `166,12,-217,31,-26` | 30 | 0.1 | **B**; gold sphere on piece 6 at local parameter 0.5 |
-| [fountain.png](phase2/fountain.png) | `234,3.8,-194,-30,-8` | 22 | 0.016667 | Default; check the tiers, nozzle and spray |
-| [entrance.png](phase2/entrance.png) | `230,1.7,-170,0,8` | 4 | 0.016667 | Default; landmark from visitor eye height |
+| Image | `--camera` | Delay (s) | Animation / diagnostic |
+|---|---|---:|---|
+| [wheel-start.png](phase2/wheel-start.png) | `249,14,-210,-45,3` | 0.25 | Near reset |
+| [wheel-later.png](phase2/wheel-later.png) | `249,14,-210,-45,3` | 8 | Same camera for comparison |
+| [bezier-controls.png](phase2/bezier-controls.png) | `154,23,-201,57,-29` | 3 | **B** shows the closed curve and control polygon |
+| [bezier-detail.png](phase2/bezier-detail.png) | `166,12,-217,31,-26` | 3 | **B** shows the gold sphere on piece 6 at parameter 0.5 |
+| [fountain.png](phase2/fountain.png) | `234,3.8,-194,-30,-8` | 0.4 | Tiers, nozzle and spray |
+| [entrance.png](phase2/entrance.png) | `230,1.7,-170,0,8` | 0.25 | Landmark from visitor eye height |
 
 ### Reproduce a Phase 2 view
 
-For the fountain, save a preview outside the report before replacing the old image:
-
-```powershell
-python tools/citylab.py run team13 -- --fly --camera 234,3.8,-194,-30,-8 --time 11 --time-scale 0 --frames 22 --fixed-dt 0.016667 --screenshot fountain-preview.png
-```
-
-For an interactive close-up, run:
+To open the close-up camera, use this command.
 
 ```powershell
 python tools/citylab.py run team13 -- --fly --camera 166,12,-217,31,-26 --time 11 --time-scale 0
 ```
 
-Press **B**, look for the gold sphere on the west slope, then press **F12**. The command-line screenshot option alone does not enable **B**. The coaster origin is `(230 + 2·(-24), 0, -220 + 0.5) = (182, 0, -219.5)`. Adding the local midpoint `(-9.290625, 5.459375, -8.775)` gives the city position **`(172.709375, 5.459375, -228.275)`**.
+Press **F8**, then **B**, and look for the gold sphere on the west slope. Use **F10** to hide the HUD and **F12** to capture the view. The coaster origin is `(230 + 2·(-24), 0, -220 + 0.5) = (182, 0, -219.5)`. Adding the local midpoint `(-9.290625, 5.459375, -8.775)` gives the city position **`(172.709375, 5.459375, -228.275)`**.
 
 ## Motion and validation notes
 
 For live tests, run `python tools/citylab.py run team13` with normal time. The wheel uses `frame.time`, while the train and particles advance with `frame.dt`. Check that animation advances before comparing captures. If the frozen-clock settings also stop animation in your build, repeat with normal time and record the changed settings.
 
 - **G:** Test the entrance leaves separately from the timed station barrier.
-- **V:** Time a lap between successive crossings of the same landmark (about 16.65 s at 6 m/s). Toggle back mid-lap and check for a position jump. A still frame cannot establish constant speed.
+- **V** requests continuous travel. The change takes effect as the train enters or reaches the cruise section. Time a full continuous lap between successive crossings of the same landmark (about 16.65 s).
 - **F8:** Check that the normal boarding cycle and initial diagnostic states return.
 
 ```powershell
