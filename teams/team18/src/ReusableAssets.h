@@ -51,7 +51,7 @@ BusDisplayLists buildBusDisplayLists();
 // Multi-part coach bus standing on y = 0, facing +z (length 11 m, width 2.8 m).
 // Includes 4-level hierarchical passenger door & telescopic boarding ramp on the -x curbside.
 void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim = {},
-                  const BusDisplayLists* lists = nullptr);
+                  const BusDisplayLists* lists = nullptr, float daylight = 1.0f);
 
 // Convenience placement loops driven by data arrays in TerminalTypes.h.
 void drawAllReusableAssets(bool includeBuses = true);

@@ -170,6 +170,16 @@ public:
         drawText(centerX - totalW / 2, y, text, scale, col);
     }
 
+    void setPixel(int x, int y, PixelColor col) {
+        if (x < 0 || x >= w_ || y < 0 || y >= h_) return;
+        const int glY = h_ - 1 - y;
+        const size_t idx = (static_cast<size_t>(glY) * w_ + x) * 4;
+        pixels_[idx + 0] = col.r;
+        pixels_[idx + 1] = col.g;
+        pixels_[idx + 2] = col.b;
+        pixels_[idx + 3] = 255;
+    }
+
     GLuint upload(Context& ctx, bool repeat = false) const {
         TextureOptions opts;
         opts.repeat = repeat;
@@ -184,16 +194,68 @@ private:
     std::vector<unsigned char> pixels_;
 };
 
+// Subdivided horizontal plane with outward +Y normal and real-world UV coordinates.
+void drawSubdividedPlaneY(float cx, float y, float cz, float width, float depth,
+                          int segX, int segZ, float uvPerMeter) {
+    const float x0 = cx - width * 0.5f;
+    const float z0 = cz - depth * 0.5f;
+    const float dx = width / static_cast<float>(segX);
+    const float dz = depth / static_cast<float>(segZ);
+    const float uScale = uvPerMeter > 0.0f ? uvPerMeter : (1.0f / width);
+    const float vScale = uvPerMeter > 0.0f ? uvPerMeter : (1.0f / depth);
+
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int ix = 0; ix < segX; ++ix) {
+        const float px0 = x0 + dx * static_cast<float>(ix);
+        const float px1 = px0 + dx;
+        const float u0 = (px0 - x0) * uScale;
+        const float u1 = (px1 - x0) * uScale;
+        for (int iz = 0; iz < segZ; ++iz) {
+            const float pz0 = z0 + dz * static_cast<float>(iz);
+            const float pz1 = pz0 + dz;
+            const float v0 = (pz0 - z0) * vScale;
+            const float v1 = (pz1 - z0) * vScale;
+            glTexCoord2f(u0, v1); glVertex3f(px0, y, pz1);
+            glTexCoord2f(u1, v1); glVertex3f(px1, y, pz1);
+            glTexCoord2f(u1, v0); glVertex3f(px1, y, pz0);
+            glTexCoord2f(u0, v0); glVertex3f(px0, y, pz0);
+        }
+    }
+    glEnd();
+}
+
+// Fast deterministic integer hash in [0, 1) for seamless procedural noise.
+float hashNoise(int x, int y, int period, std::uint32_t seed) {
+    const int wx = ((x % period) + period) % period;
+    const int wy = ((y % period) + period) % period;
+    std::uint32_t h = static_cast<std::uint32_t>(wx) * 374761393u +
+                      static_cast<std::uint32_t>(wy) * 668265263u + seed * 1442695041u;
+    h = (h ^ (h >> 13u)) * 1274126177u;
+    h = h ^ (h >> 16u);
+    return static_cast<float>(h & 0xFFFFu) / 65535.0f;
+}
+
+std::uint8_t clampByte(float v) {
+    return static_cast<std::uint8_t>(std::clamp(static_cast<int>(v + 0.5f), 0, 255));
+}
+
 // ---------------------------------------------------------------------------
 // Reusable interior sub-assemblies
 // ---------------------------------------------------------------------------
 
-// Ceiling LED fixture with glowing diffuser panel.
-void drawCeilingLightFixture() {
+// Ceiling LED fixture frame (emissive diffuser panel is drawn dynamically by daylight).
+void drawCeilingLightFixture(float emissionScale) {
+    glPushAttrib(GL_LIGHTING_BIT);
     setColor(kLampGlow);
-    setEmission(0.75f, 0.72f, 0.62f);
+    if (emissionScale > 0.01f) {
+        setEmission(kEmitLampWarm.r * emissionScale, kEmitLampWarm.g * emissionScale,
+                    kEmitLampWarm.b * emissionScale);
+    } else {
+        clearEmission();
+    }
     drawBoxAt(0.0f, -0.06f, 0.0f, 1.80f, 0.05f, 0.54f);
-    clearEmission();
+    glPopAttrib();
 }
 
 // Desktop POS computer monitor + keyboard standing on y = 0, screen facing +z.
@@ -314,42 +376,25 @@ void drawStylizedPerson(bool seated, const Rgb& vestColor, float rightShoulderDe
 // ---------------------------------------------------------------------------
 
 void drawInteriorShellDetails(GLuint floorTileTex) {
-    // 1. Light terrazzo tile concourse floor & central circulation runner
+    // 1. Subdivided semi-gloss terrazzo tile concourse floor (catches GL_LIGHT4 spot smoothly)
+    glPushAttrib(GL_LIGHTING_BIT);
+    applyMaterialSpec(kMatTile);
     if (floorTileTex) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, floorTileTex);
-        setColor(kInteriorFloor);
-        glPushMatrix();
-        glTranslatef(0.0f, kInteriorFloorY, 0.0f);
-        shapes::plane(31.0f, 15.0f, 0.5f);
-        glPopMatrix();
+        glColor3f(0.95f, 0.94f, 0.91f);
+        drawSubdividedPlaneY(0.0f, kInteriorFloorY, 0.0f, 31.0f, 15.0f, 16, 8, 0.5f);
+        setColor(kInteriorRunner);
+        drawSubdividedPlaneY(0.0f, kInteriorFloorY + 0.005f, 0.0f, 4.6f, 15.0f, 4, 8, 0.5f);
+        drawSubdividedPlaneY(-11.4f, kInteriorFloorY + 0.005f, -1.5f, 1.8f, 6.6f, 2, 4, 0.5f);
+        drawSubdividedPlaneY(8.2f, kInteriorFloorY + 0.004f, -0.2f, 6.8f, 8.6f, 4, 4, 0.5f);
         glBindTexture(GL_TEXTURE_2D, 0);
         glDisable(GL_TEXTURE_2D);
     } else {
         setColor(kInteriorFloor);
-        drawPlaneAt(0.0f, kInteriorFloorY, 0.0f, 31.0f, 15.0f);
-    }
-
-    if (floorTileTex) {
-        glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, floorTileTex);
-    }
-    setColor(kInteriorRunner);
-    glPushMatrix();
-    glTranslatef(0.0f, kInteriorFloorY + 0.005f, 0.0f);
-    shapes::plane(4.6f, 15.0f, 0.5f);
-    glPopMatrix();
-    glPushMatrix();
-    glTranslatef(-11.4f, kInteriorFloorY + 0.005f, -1.5f);
-    shapes::plane(1.8f, 6.6f, 0.5f);                                    // ticket queue strip
-    glPopMatrix();
-    glPushMatrix();
-    glTranslatef(8.2f, kInteriorFloorY + 0.004f, -0.2f);
-    shapes::plane(6.8f, 8.6f, 0.5f);                                    // waiting lounge mat
-    glPopMatrix();
-    if (floorTileTex) {
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glDisable(GL_TEXTURE_2D);
+        drawSubdividedPlaneY(0.0f, kInteriorFloorY, 0.0f, 31.0f, 15.0f, 16, 8, 0.5f);
+        setColor(kInteriorRunner);
+        drawPlaneAt(0.0f, kInteriorFloorY + 0.005f, 0.0f, 4.6f, 15.0f);
     }
 
     setColor(kTransitBlue);
@@ -357,17 +402,11 @@ void drawInteriorShellDetails(GLuint floorTileTex) {
         drawPlaneAt(sx, kInteriorFloorY + 0.008f, 0.0f, 0.14f, 15.0f);
     }
 
-    // 2. Interior ceiling slab & 4 LED ceiling light fixtures
+    // 2. Matte interior ceiling slab (the 4 emissive LED panels draw dynamically by daylight)
+    applyMaterialSpec(kMatConcrete);
     setColor(kInteriorCeiling);
     drawBoxAt(0.0f, kInteriorCeilingY, 0.0f, 31.0f, 0.06f, 15.0f);
-    for (const float lx : {-7.5f, 7.5f}) {
-        for (const float lz : {-3.5f, 3.5f}) {
-            glPushMatrix();
-            glTranslatef(lx, kInteriorCeilingY, lz);
-            drawCeilingLightFixture();
-            glPopMatrix();
-        }
-    }
+    glPopAttrib();
 
     // 3. Interior baseboards & transit blue wall accent bands on solid walls/piers
     setColor(kSteelDark);
@@ -913,6 +952,160 @@ InteriorTextures createInteriorTextures(Context& ctx) {
         out.busExitSign = c.upload(ctx);
     }
 
+    // 9. Seamless Aggregate Asphalt texture (256x256, repeat, mipmap)
+    {
+        TextureCanvas c(256, 256, {54, 58, 66});
+        for (int y = 0; y < 256; ++y) {
+            for (int x = 0; x < 256; ++x) {
+                const float nFine = hashNoise(x, y, 256, 101u);
+                const float nCoarse = hashNoise(x / 4, y / 4, 64, 202u);
+                const float tireBand = 0.08f * std::sin(static_cast<float>(x) * 6.2831853f / 128.0f);
+                const float delta = (nFine - 0.5f) * 24.0f + (nCoarse - 0.5f) * 14.0f + tireBand * 16.0f;
+                const float speckle = (nFine > 0.965f) ? 26.0f : ((nFine < 0.03f) ? -14.0f : 0.0f);
+                c.setPixel(x, y, {
+                    clampByte(52.0f + delta + speckle),
+                    clampByte(56.0f + delta + speckle),
+                    clampByte(63.0f + delta + speckle),
+                });
+            }
+        }
+        out.asphaltTex = c.upload(ctx, true);
+    }
+
+    // 10. Seamless Running-Bond Stone Plaza Pavers (256x256, repeat, mipmap)
+    {
+        TextureCanvas c(256, 256, {194, 190, 181});
+        constexpr int kRows = 8;
+        constexpr int kCols = 4;
+        constexpr int kCellH = 256 / kRows;  // 32 px
+        constexpr int kCellW = 256 / kCols;  // 64 px
+        for (int y = 0; y < 256; ++y) {
+            const int row = y / kCellH;
+            const int ry = y % kCellH;
+            const int offsetX = (row % 2) * (kCellW / 2);
+            for (int x = 0; x < 256; ++x) {
+                const int sx = (x + offsetX) % 256;
+                const int col = sx / kCellW;
+                const int rx = sx % kCellW;
+                const bool isJoint = (ry < 2 || rx < 2);
+                if (isJoint) {
+                    const float jn = (hashNoise(x, y, 256, 303u) - 0.5f) * 14.0f;
+                    c.setPixel(x, y, {clampByte(132.0f + jn), clampByte(129.0f + jn), clampByte(122.0f + jn)});
+                } else {
+                    const float blockVar = (hashNoise(col, row, 16, 404u) - 0.5f) * 24.0f;
+                    const float grain = (hashNoise(x, y, 256, 505u) - 0.5f) * 14.0f;
+                    const float bevel = (ry == 2 || rx == 2) ? 10.0f : ((ry == kCellH - 1 || rx == kCellW - 1) ? -10.0f : 0.0f);
+                    c.setPixel(x, y, {
+                        clampByte(198.0f + blockVar + grain + bevel),
+                        clampByte(194.0f + blockVar + grain + bevel),
+                        clampByte(184.0f + blockVar + grain + bevel),
+                    });
+                }
+            }
+        }
+        out.plazaPaverTex = c.upload(ctx, true);
+    }
+
+    // 11. Seamless Precast Architectural Concrete Panels (256x256, repeat, mipmap)
+    {
+        TextureCanvas c(256, 256, {218, 219, 215});
+        for (int y = 0; y < 256; ++y) {
+            const int py = y % 128;
+            const int row = y / 128;
+            for (int x = 0; x < 256; ++x) {
+                const int px = x % 128;
+                const int col = x / 128;
+                const bool seam = (px < 3 || py < 3);
+                const float panelTint = (hashNoise(col, row, 8, 606u) - 0.5f) * 14.0f;
+                const float grain = (hashNoise(x, y, 256, 707u) - 0.5f) * 10.0f;
+                const float weather = (1.0f - static_cast<float>(py) / 128.0f) * -8.0f;
+                // Formwork tie-rod holes
+                const bool tieHole = ((px == 18 || px == 110) && (py == 18 || py == 110)) ||
+                                     ((px == 19 || px == 109) && (py == 18 || py == 110));
+                if (seam) {
+                    c.setPixel(x, y, {158, 160, 158});
+                } else if (tieHole) {
+                    c.setPixel(x, y, {138, 140, 142});
+                } else {
+                    c.setPixel(x, y, {
+                        clampByte(218.0f + panelTint + grain + weather),
+                        clampByte(219.0f + panelTint + grain + weather),
+                        clampByte(214.0f + panelTint + grain + weather),
+                    });
+                }
+            }
+        }
+        out.concreteFacadeTex = c.upload(ctx, true);
+    }
+
+    // 12. Seamless Natural Lawn Grass (256x256, repeat, mipmap)
+    {
+        TextureCanvas c(256, 256, {86, 128, 61});
+        for (int y = 0; y < 256; ++y) {
+            for (int x = 0; x < 256; ++x) {
+                const float patch = hashNoise(x / 8, y / 8, 32, 808u);
+                const float blade = hashNoise(x, y, 256, 909u);
+                const float vShift = (patch - 0.5f) * 28.0f + (blade - 0.5f) * 26.0f;
+                c.setPixel(x, y, {
+                    clampByte(82.0f + vShift * 0.8f),
+                    clampByte(128.0f + vShift),
+                    clampByte(58.0f + vShift * 0.5f),
+                });
+            }
+        }
+        out.grassTex = c.upload(ctx, true);
+    }
+
+    // 13. Seamless Standing-Seam Architectural Canopy Membrane (256x256, repeat, mipmap)
+    {
+        TextureCanvas c(256, 256, {38, 118, 186});
+        for (int y = 0; y < 256; ++y) {
+            const int vStripe = y % 64;
+            for (int x = 0; x < 256; ++x) {
+                const int uRib = x % 32;
+                const float sheen = std::sin(static_cast<float>(uRib) * 3.14159265f / 32.0f) * 14.0f;
+                const float grain = (hashNoise(x, y, 256, 1111u) - 0.5f) * 6.0f;
+                if (uRib < 2) {
+                    // Raised crisp silver-white standing seam rib
+                    c.setPixel(x, y, {205, 224, 240});
+                } else if (uRib == 2) {
+                    // Subtle rib shadow line
+                    c.setPixel(x, y, {22, 74, 124});
+                } else if (vStripe < 2) {
+                    // Cross purlin tension seam
+                    c.setPixel(x, y, {28, 92, 150});
+                } else {
+                    c.setPixel(x, y, {
+                        clampByte(42.0f + sheen * 0.7f + grain),
+                        clampByte(122.0f + sheen + grain),
+                        clampByte(192.0f + sheen + grain),
+                    });
+                }
+            }
+        }
+        out.canopyRibTex = c.upload(ctx, true);
+    }
+
+    // 14. Seamless Fluted Travertine Stone / Brushed Ribbing for Surfaces of Revolution (256x256)
+    {
+        TextureCanvas c(256, 256, {212, 208, 198});
+        for (int y = 0; y < 256; ++y) {
+            const float band = std::sin(static_cast<float>(y) * 6.2831853f / 64.0f) * 12.0f;
+            const bool ringGroove = (y % 64) < 3;
+            for (int x = 0; x < 256; ++x) {
+                const float flute = std::sin(static_cast<float>(x) * 6.2831853f / 16.0f) * 10.0f;
+                const float pore = (hashNoise(x, y, 256, 1313u) - 0.5f) * 14.0f;
+                const float total = band + flute + pore + (ringGroove ? -24.0f : 0.0f);
+                c.setPixel(x, y, {
+                    clampByte(214.0f + total),
+                    clampByte(210.0f + total),
+                    clampByte(200.0f + total),
+                });
+            }
+        }
+        out.stoneReliefTex = c.upload(ctx, true);
+    }
+
     return out;
 }
 
@@ -928,33 +1121,18 @@ GLuint buildInteriorDisplayList(const InteriorTextures& textures) {
     return list;
 }
 
-void enableInteriorLighting(float daylight) {
-    const float nightFactor = 1.0f - std::clamp(daylight, 0.0f, 1.0f);
-    const float boost = 0.30f + 0.48f * nightFactor;
-    const GLfloat diffuse[4] = {boost, boost * 0.96f, boost * 0.88f, 1.0f};
-    const GLfloat ambient[4] = {0.20f, 0.20f, 0.19f, 1.0f};
-    const GLfloat specular[4] = {0.06f, 0.06f, 0.06f, 1.0f};
-
-    const GLfloat posWest[4] = {-7.5f, 3.20f, 0.0f, 1.0f};
-    const GLfloat posEast[4] = {7.5f, 3.20f, 0.0f, 1.0f};
-
-    auto configure = [&](GLenum lightId, const GLfloat pos[4]) {
-        glLightfv(lightId, GL_POSITION, pos);
-        glLightfv(lightId, GL_DIFFUSE, diffuse);
-        glLightfv(lightId, GL_AMBIENT, ambient);
-        glLightfv(lightId, GL_SPECULAR, specular);
-        glLightf(lightId, GL_CONSTANT_ATTENUATION, 1.0f);
-        glLightf(lightId, GL_LINEAR_ATTENUATION, 0.055f);
-        glLightf(lightId, GL_QUADRATIC_ATTENUATION, 0.010f);
-        glEnable(lightId);
-    };
-    configure(GL_LIGHT1, posWest);
-    configure(GL_LIGHT2, posEast);
-}
-
-void disableInteriorLighting() {
-    glDisable(GL_LIGHT1);
-    glDisable(GL_LIGHT2);
+void drawInteriorCeilingEmissives(float daylight) {
+    const float nightFactor = computeNightFactor(daylight);
+    // Dim off in bright daylight; glowing warmly at dusk/night.
+    const float emitScale = 0.04f + 0.90f * nightFactor;
+    for (const float lx : {-7.5f, 7.5f}) {
+        for (const float lz : {-3.5f, 3.5f}) {
+            glPushMatrix();
+            glTranslatef(lx, kInteriorCeilingY, lz);
+            drawCeilingLightFixture(emitScale);
+            glPopMatrix();
+        }
+    }
 }
 
 void drawTerminalInterior(const InteriorTextures& textures) {
@@ -966,6 +1144,7 @@ void drawTerminalInterior(const InteriorTextures& textures) {
     drawWaitingLounge();
     drawDepartureBoard(textures.departBoard);
     drawBaggageConveyorFrame();
+    resetMaterialDefaults();
 }
 
 InteriorDynamicLists buildInteriorDynamicLists() {

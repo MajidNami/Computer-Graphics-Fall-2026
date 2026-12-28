@@ -294,6 +294,7 @@ void resetAnimations(TerminalAnimState& state) {
     state.busWheelSpinDeg = 0.0f;
     state.busFrontSteerDeg = 0.0f;
     state.showBezierPath = false;
+    state.showNormals = false;
 
     state.barrier = EasedTransition{};
     state.barrier.duration = kBarrierMoveDurationSec;
@@ -334,6 +335,10 @@ void requestBusDoorToggle(TerminalAnimState& state, int busIndex) {
 
 void toggleBezierVisualization(TerminalAnimState& state) {
     state.showBezierPath = !state.showBezierPath;
+}
+
+void toggleNormalVisualization(TerminalAnimState& state) {
+    state.showNormals = !state.showNormals;
 }
 
 void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame) {
@@ -476,9 +481,17 @@ void drawBezierRouteOverlay() {
             glPopMatrix();
         }
     }
+
+    // TEMPORARY: De Casteljau verification sphere at Segment 1 midpoint t = 0.5: (20.692, 0.25, 40.636).
+    // Remove this block after capturing report/bezier_verification.png.
+    setColor({0.96f, 0.14f, 0.48f});
+    glPushMatrix();
+    glTranslatef(20.692f, 0.25f, 40.636f);
+    citylab::shapes::sphere(0.28f, 12, 8);
+    glPopMatrix();
 }
 
-void drawFountainParticles(const TerminalAnimState& state) {
+void drawFountainParticles(const TerminalAnimState& state, float daylight) {
     // Render all active droplets in a single batched GL_TRIANGLES call using a low-poly
     // 12-face smooth gyroelongated unit sphere (8 unit vertices, 12 faces = 36 verts/droplet
     // => 104 * 36 = 3,744 verts total) with exact unit spherical normals for smooth shading.
@@ -510,10 +523,15 @@ void drawFountainParticles(const TerminalAnimState& state) {
         {{7, 5, 4}}, {{7, 6, 5}}, {{7, 4, 6}},
     }};
 
-    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    const float nightFactor = computeNightFactor(daylight);
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
+    applyMaterialSpec(kMatTile);
+    if (nightFactor > 0.01f) {
+        setEmissionRgb(0.10f * nightFactor, 0.24f * nightFactor, 0.34f * nightFactor);
+    }
 
     glBegin(GL_TRIANGLES);
     for (const auto& p : state.particles) {

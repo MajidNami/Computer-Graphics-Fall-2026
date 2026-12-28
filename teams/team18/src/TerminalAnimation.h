@@ -159,6 +159,7 @@ struct TerminalAnimState {
     float busWheelSpinDeg = 0.0f;
     float busFrontSteerDeg = 0.0f;
     bool showBezierPath = false;
+    bool showNormals = false;
 
     // Bus-position-triggered boom barrier state.
     EasedTransition barrier{};
@@ -182,6 +183,9 @@ void requestBusDoorToggle(TerminalAnimState& state, int busIndex);
 // Toggles display of the cubic Bezier path, control points, and control polygon (key 'b').
 void toggleBezierVisualization(TerminalAnimState& state);
 
+// Toggles display of vertex/face normal vectors on custom shapes and curved surfaces (key 'n').
+void toggleNormalVisualization(TerminalAnimState& state);
+
 // Advances all Stage 1, Stage 2, and Stage 3 animations strictly using frame.dt and frame.time.
 void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame);
 
@@ -189,6 +193,6 @@ void updateAnimations(TerminalAnimState& state, const citylab::Frame& frame);
 void drawBezierRouteOverlay();
 
 // Renders active fountain spray droplets from read-only animation state in plot coordinates.
-void drawFountainParticles(const TerminalAnimState& state);
+void drawFountainParticles(const TerminalAnimState& state, float daylight = 1.0f);
 
 }  // namespace team18

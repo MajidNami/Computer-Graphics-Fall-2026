@@ -20,14 +20,17 @@ void drawBoxAt(float x, float yBase, float z, float w, float h, float d) {
 }
 
 void drawBusWheelGeometry() {
-    // Tire (torus in XZ plane rotated into YZ plane)
+    glPushAttrib(GL_LIGHTING_BIT);
+    // Tire (matte rubber torus in XZ plane rotated into YZ plane)
+    applyMaterialSpec(kMatMatte);
     glPushMatrix();
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     setColor(kSteelDark);
     shapes::torus(0.36f, 0.14f, 14, 8);
     glPopMatrix();
 
-    // Inner wheel rim, hub cap, and cross-spoke ribs (so rolling rotation is visually clear)
+    // Inner wheel rim, hub cap, and cross-spoke ribs (polished steel/alloy so rolling shines)
+    applyMaterialSpec(kMatSteel);
     glPushMatrix();
     glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
     glTranslatef(0.0f, -0.12f, 0.0f);
@@ -40,6 +43,7 @@ void drawBusWheelGeometry() {
     drawBoxAt(0.0f, 0.012f, 0.0f, 0.42f, 0.025f, 0.045f);
     drawBoxAt(0.0f, 0.012f, 0.0f, 0.045f, 0.025f, 0.42f);
     glPopMatrix();
+    glPopAttrib();
 }
 
 void drawBusWheelAssembly(float x, float y, float z, bool leftSide, float steerDeg, float wheelSpinDeg,
@@ -95,12 +99,15 @@ void drawBusDoorGlassGeometry() {
 }
 
 void drawBusPassengerDoorLeaf(const Rgb& stripeColor, const BusDisplayLists* lists) {
+    glPushAttrib(GL_LIGHTING_BIT);
+    applyMaterialSpec(kMatSteel);
     if (lists && lists->doorFrame != 0) {
         glCallList(lists->doorFrame);
     } else {
         drawBusDoorFrameGeometry();
     }
 
+    applyMaterialSpec(kMatBusBody);
     setColor(stripeColor);
     if (lists && lists->doorSkirt != 0) {
         glCallList(lists->doorSkirt);
@@ -108,11 +115,13 @@ void drawBusPassengerDoorLeaf(const Rgb& stripeColor, const BusDisplayLists* lis
         drawBusDoorSkirtGeometry();
     }
 
+    applyMaterialSpec(kMatSteel);
     if (lists && lists->doorGlass != 0) {
         glCallList(lists->doorGlass);
     } else {
         drawBusDoorGlassGeometry();
     }
+    glPopAttrib();
 }
 
 void drawBoardingRampThreshold() {
@@ -222,22 +231,28 @@ void drawBusBodyPanelsGeometry() {
 }
 
 void drawBusStaticNeutralGeometry() {
+    glPushAttrib(GL_LIGHTING_BIT);
+
+    applyMaterialSpec(kMatSteel);
     setColor(kSteelDark);
     for (const float sx : {-1.32f, 1.32f}) {
         drawBoxAt(sx, 1.46f, 5.405f, 0.14f, 1.29f, 0.14f);   // front A-pillars
     }
+    applyMaterialSpec(kMatMatte);
     drawBoxAt(0.0f, 1.30f, 3.66f, 2.58f, 1.58f, 0.06f);      // interior bulkhead behind driver
 
-    // 3. Roof crown cap
+    // 3. Roof crown cap (semi-gloss painted fiberglass)
+    applyMaterialSpec(kMatPlastic);
     setColor(kConcreteLight);
     drawBoxAt(0.0f, 3.05f, 0.0f, 2.55f, 0.14f, 10.4f);
 
-    // 4 & 5. Two roof HVAC pods
+    // 4 & 5. Two roof HVAC pods (semi-gloss molded plastic)
     setColor(kConcreteMid);
     drawBoxAt(0.0f, 3.19f, -1.8f, 1.40f, 0.24f, 2.1f);
     drawBoxAt(0.0f, 3.19f, 2.0f, 1.40f, 0.24f, 2.1f);
 
-    // 6 & 7. Front and rear bumpers
+    // 6 & 7. Front and rear bumpers (polished dark steel trim)
+    applyMaterialSpec(kMatSteel);
     setColor(kSteelDark);
     drawBoxAt(0.0f, 0.32f, 5.52f, 2.76f, 0.32f, 0.22f);
     drawBoxAt(0.0f, 0.32f, -5.52f, 2.76f, 0.32f, 0.22f);
@@ -256,10 +271,31 @@ void drawBusStaticNeutralGeometry() {
     drawBoxAt(-1.395f, 0.46f, 5.18f, 0.07f, 2.08f, 0.06f);  // doorway front jamb
 
     // Static driver cockpit assembly (dash, farebox, seat, column shaft)
+    applyMaterialSpec(kMatPlastic);
     drawBusDriverCockpitStatic();
 
-    // 19 & 20. Front headlights (smooth low-poly icosahedron)
-    setColor(kLampGlow);
+    // Front axle tie beam connecting steering knuckles (headlights/taillights drawn dynamically in drawCoachBus)
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(-1.14f, 0.50f, 3.4f);
+    glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
+    shapes::cylinder(0.045f, 2.28f, 6, false);
+    glPopMatrix();
+
+    glPopAttrib();
+}
+
+void drawBusDynamicLights(float daylight) {
+    const float nf = computeNightFactor(daylight);
+    glPushAttrib(GL_LIGHTING_BIT);
+    applyMaterialSpec(kMatPlastic);
+
+    // Front headlights (smooth low-poly icosahedron, dim glass by day -> bright warm beam at night)
+    setColor(nf > 0.05f ? kEmitHeadlight : Rgb{0.82f, 0.84f, 0.86f});
+    setEmissionRgb(kEmitHeadlight.r * nf * 0.95f,
+                   kEmitHeadlight.g * nf * 0.92f,
+                   kEmitHeadlight.b * nf * 0.78f);
     for (const float hx : {-0.98f, 0.98f}) {
         glPushMatrix();
         glTranslatef(hx, 0.80f, 5.49f);
@@ -268,23 +304,22 @@ void drawBusStaticNeutralGeometry() {
         glPopMatrix();
     }
 
-    // 21 & 22. Rear taillights
-    setColor({0.88f, 0.18f, 0.16f});
+    // Rear taillights (dim ruby by day -> glowing red at night)
+    setColor(nf > 0.05f ? kEmitTaillight : Rgb{0.58f, 0.14f, 0.12f});
+    setEmissionRgb(kEmitTaillight.r * nf * 0.88f,
+                   kEmitTaillight.g * nf * 0.25f,
+                   kEmitTaillight.b * nf * 0.20f);
     for (const float tx : {-0.98f, 0.98f}) {
         drawBoxAt(tx, 0.72f, -5.50f, 0.36f, 0.22f, 0.06f);
     }
 
-    // 23. Front axle tie beam connecting steering knuckles
-    setColor(kSteelDark);
-    glPushMatrix();
-    glTranslatef(-1.14f, 0.50f, 3.4f);
-    glRotatef(-90.0f, 0.0f, 0.0f, 1.0f);
-    shapes::cylinder(0.045f, 2.28f, 6, false);
-    glPopMatrix();
+    glPopAttrib();
 }
 
 void drawBusStaticGlassGeometry() {
     // Translucent front panoramic windshield & driver-side cab glass (drawn after opaque cockpit)
+    glPushAttrib(GL_LIGHTING_BIT);
+    applyMaterialSpec(kMatSteel);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
@@ -293,6 +328,7 @@ void drawBusStaticGlassGeometry() {
     drawBoxAt(1.36f, 1.55f, 4.56f, 0.04f, 1.05f, 1.56f);   // driver-side (+x) cab window
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
+    glPopAttrib();
 }
 
 template <typename Fn>
@@ -307,14 +343,17 @@ GLuint compileList(Fn&& fn) {
 }  // namespace
 
 void drawPlatformColumn(float radialScale) {
-    // 1. Concrete footing plinth (non-uniformly scaled at leaf)
+    glPushAttrib(GL_LIGHTING_BIT);
+    // 1. Concrete footing plinth (matte concrete)
+    applyMaterialSpec(kMatConcrete);
     setColor(kConcreteMid);
     glPushMatrix();
     glScalef(radialScale, 1.0f, radialScale);
     drawBoxAt(0.0f, 0.0f, 0.0f, 0.90f, 0.45f, 0.90f);
     glPopMatrix();
 
-    // 2. Main vertical steel column shaft
+    // 2. Main vertical steel column shaft (polished structural steel)
+    applyMaterialSpec(kMatSteel);
     setColor(kSteelDark);
     glPushMatrix();
     glTranslatef(0.0f, 0.45f, 0.0f);
@@ -322,7 +361,8 @@ void drawPlatformColumn(float radialScale) {
     shapes::cylinder(0.22f, 2.75f, 6, false);
     glPopMatrix();
 
-    // 3. Decorative collar ring
+    // 3. Decorative collar ring (semi-gloss enamel)
+    applyMaterialSpec(kMatPlastic);
     setColor(kTransitOrange);
     glPushMatrix();
     glTranslatef(0.0f, 3.15f, 0.0f);
@@ -330,7 +370,8 @@ void drawPlatformColumn(float radialScale) {
     shapes::cylinder(0.28f, 0.20f, 6, false);
     glPopMatrix();
 
-    // 4 & 5. Two angled Y-struts reaching front (-z / +z) to support the canopy
+    // 4 & 5. Two angled Y-struts reaching front (-z / +z) to support the canopy (polished steel)
+    applyMaterialSpec(kMatSteel);
     setColor(kSteelDark);
     for (const float dir : {-1.0f, 1.0f}) {
         glPushMatrix();
@@ -340,17 +381,22 @@ void drawPlatformColumn(float radialScale) {
         glPopMatrix();
     }
 
-    // 6. Top spreader beam linking the two strut tips
+    // 6. Top spreader beam linking the two strut tips (matte precast concrete)
+    applyMaterialSpec(kMatConcrete);
     setColor(kConcreteLight);
     drawBoxAt(0.0f, 4.48f, 0.0f, 0.45f * radialScale, 0.14f, 2.8f);
+    glPopAttrib();
 }
 
 void drawTransitLamp() {
-    // 1. Hexagonal concrete base plinth
+    glPushAttrib(GL_LIGHTING_BIT);
+    // 1. Hexagonal concrete base plinth (matte)
+    applyMaterialSpec(kMatConcrete);
     setColor(kConcreteMid);
     shapes::cylinder(0.26f, 0.45f, 6, true);
 
-    // 2. Main steel mast
+    // 2. Main steel mast (polished)
+    applyMaterialSpec(kMatSteel);
     setColor(kSteelDark);
     glPushMatrix();
     glTranslatef(0.0f, 0.45f, 0.0f);
@@ -364,17 +410,22 @@ void drawTransitLamp() {
     shapes::cylinder(0.06f, 1.35f, 6, false);
     glPopMatrix();
 
-    // 4. Luminaire housing hood
+    // 4. Luminaire housing hood (semi-gloss enamel)
+    applyMaterialSpec(kMatPlastic);
     setColor(kTransitBlue);
     drawBoxAt(0.0f, 5.26f, 1.35f, 0.46f, 0.14f, 0.85f);
 
-    // 5. Light diffuser lens
-    setColor(kLampGlow);
+    // 5. Light diffuser lens (unlit base; dynamic night glow drawn in drawNightEmissiveOverlays)
+    applyMaterialSpec(kMatMatte);
+    setColor({0.86f, 0.85f, 0.80f});
     drawBoxAt(0.0f, 5.19f, 1.35f, 0.36f, 0.07f, 0.70f);
+    glPopAttrib();
 }
 
 void drawStylizedTree() {
-    // 1. Square raised planter curb & planar soil bed
+    glPushAttrib(GL_LIGHTING_BIT);
+    // 1. Square raised planter curb (matte concrete) & planar soil bed (matte)
+    applyMaterialSpec(kMatConcrete);
     setColor(kConcreteLight);
     drawBoxAt(0.0f, 0.0f, 0.0f, 2.2f, 0.30f, 2.2f);
 
@@ -390,7 +441,8 @@ void drawStylizedTree() {
     shapes::cylinder(0.20f, 2.20f, 6, false);
     glPopMatrix();
 
-    // 4, 5, 6. Three layered foliage clusters (smooth 12-face spheres with non-uniform scales)
+    // 4, 5, 6. Three layered foliage clusters (matte foliage)
+    applyMaterialSpec(kMatGrass);
     setColor(kLeafGreenA);
     glPushMatrix();
     glTranslatef(0.0f, 3.05f, 0.0f);
@@ -411,15 +463,19 @@ void drawStylizedTree() {
     glScalef(0.95f, 1.10f, 0.90f);
     shapes::sphere(0.85f, 10, 6);
     glPopMatrix();
+    glPopAttrib();
 }
 
 void drawWaitingBenchUnit() {
-    // 1 & 2. Two concrete leg pedestals
+    glPushAttrib(GL_LIGHTING_BIT);
+    // 1 & 2. Two concrete leg pedestals (matte)
+    applyMaterialSpec(kMatConcrete);
     setColor(kConcreteMid);
     drawBoxAt(-0.85f, 0.0f, 0.0f, 0.18f, 0.42f, 0.56f);
     drawBoxAt(0.85f, 0.0f, 0.0f, 0.18f, 0.42f, 0.56f);
 
-    // 3. Wooden contoured seat deck
+    // 3. Wooden contoured seat deck (semi-gloss varnished wood)
+    applyMaterialSpec(kMatWood);
     setColor(kWoodWarm);
     drawBoxAt(0.0f, 0.42f, 0.0f, 2.10f, 0.06f, 0.46f);
 
@@ -430,9 +486,11 @@ void drawWaitingBenchUnit() {
     shapes::box(2.10f, 0.38f, 0.06f);
     glPopMatrix();
 
-    // 5. Central metal armrest divider
+    // 5. Central metal armrest divider (polished steel)
+    applyMaterialSpec(kMatSteel);
     setColor(kSteelDark);
     drawBoxAt(0.0f, 0.48f, -0.02f, 0.06f, 0.22f, 0.48f);
+    glPopAttrib();
 }
 
 BusDisplayLists buildBusDisplayLists() {
@@ -451,14 +509,17 @@ BusDisplayLists buildBusDisplayLists() {
     return lists;
 }
 
-void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim, const BusDisplayLists* lists) {
+void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim, const BusDisplayLists* lists,
+                  float daylight) {
     // Level 1 (Root): Bus Root Transform = T(spec.x, spec.y, spec.z) * Ry(spec.yawDeg).
     // Local +Z is forward (windshield/headlights), +Y is up, -X is curbside (passenger side).
+    glPushAttrib(GL_LIGHTING_BIT);
     glPushMatrix();
     glTranslatef(spec.x, spec.y, spec.z);
     glRotatef(spec.yawDeg, 0.0f, 1.0f, 0.0f);
 
-    // 1 & 2. Livery-colored skirt and body shell + shared static neutral chassis/cockpit/lights/axle
+    // 1 & 2. Polished livery-colored skirt and body shell + shared static neutral chassis/cockpit/axle
+    applyMaterialSpec(kMatBusBody);
     setColor(spec.stripeColor);
     if (lists && lists->staticSkirt != 0) {
         glCallList(lists->staticSkirt);
@@ -479,9 +540,13 @@ void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim, const B
         drawBusStaticNeutralGeometry();
     }
 
+    // Dynamic day/night-aware emissive headlights & taillights
+    drawBusDynamicLights(daylight);
+
     // Dynamic Steering Wheel Pivot attached at top of tilted steering column:
     //   Level 2: T(0.72, 1.80, 4.94) * Rx(-38 deg)
     //   Level 3: T(0.0, 0.40, 0.0) * Ry(steeringWheelDeg)
+    applyMaterialSpec(kMatPlastic);
     glPushMatrix();
     glTranslatef(0.72f, 1.80f, 4.94f);
     glRotatef(-38.0f, 1.0f, 0.0f, 0.0f);
@@ -546,6 +611,7 @@ void drawCoachBus(const BusPlacement& spec, const BusDoorAnim& doorAnim, const B
     glPopMatrix();  // end Passenger Door Hinge
 
     glPopMatrix();  // end Bus Root
+    glPopAttrib();
 }
 
 void drawAllReusableAssets(bool includeBuses) {

@@ -13,9 +13,16 @@ struct InteriorTextures {
     GLuint floorTile = 0;
     GLuint busEntrySign = 0;
     GLuint busExitSign = 0;
+    // Phase 3 seamless repeating architectural textures (total 14 of 16 max).
+    GLuint asphaltTex = 0;         // 256x256 aggregate asphalt (1 tile = 4 x 4 m)
+    GLuint plazaPaverTex = 0;      // 256x256 running-bond stone pavers (1 tile = 3 x 3 m)
+    GLuint concreteFacadeTex = 0;  // 256x256 precast concrete facade panels (1 tile = 4 x 4 m)
+    GLuint grassTex = 0;           // 256x256 varied lawn grass (1 tile = 5 x 5 m)
+    GLuint canopyRibTex = 0;       // 256x256 ribbed membrane for C1 Bezier canopy (u, v)
+    GLuint stoneReliefTex = 0;     // 256x256 fluted travertine stone for SoR fountain & tank
 };
 
-// Creates crisp procedural RGBA textures for interior signs, screens, floor tiles, and road signs during Zone::init().
+// Creates crisp procedural RGBA textures for signs, screens, floors, roads, facades, and curved surfaces during Zone::init().
 InteriorTextures createInteriorTextures(citylab::Context& ctx);
 
 // Draws a textured XY quad facing +z centred on the origin, with optional self-illumination.
@@ -24,13 +31,10 @@ void drawTexturedSignQuad(GLuint texId, float width, float height, float emissio
 // Compiles static concourse interior geometry into an OpenGL display list during Zone::init().
 GLuint buildInteriorDisplayList(const InteriorTextures& textures);
 
-// Enables local interior ceiling point lights (GL_LIGHT1, GL_LIGHT2) in TerminalRoot space.
-void enableInteriorLighting(float daylight);
+// Draws the 4 day/night-aware emissive LED ceiling diffuser panels inside TerminalRoot space.
+void drawInteriorCeilingEmissives(float daylight);
 
-// Disables local interior ceiling point lights after ground-floor rendering.
-void disableInteriorLighting();
-
-// Draws interior floor, ceiling, ceiling light fixtures, trim, furniture, signage, and clerks.
+// Draws interior floor, ceiling, trim, furniture, signage, and clerks with Phase 3 materials.
 void drawTerminalInterior(const InteriorTextures& textures);
 
 // Reusable compiled OpenGL display lists for animated concourse conveyor components.
