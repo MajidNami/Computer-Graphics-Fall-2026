@@ -69,20 +69,23 @@ void drawBuildingWall(const SolidBox& wall, float scale, GLuint texture, float f
     const float spacing = 100.0f;
     const float repeats = scale / 3.0f;
     const glm::vec2 wallUV = glm::vec2{wall.size.x, wall.size.y} * repeats;
-    Mesh mesh;
+    StripMesh mesh{StripTopology::Quads};
     addGrid(mesh, {lo.x, lo.y, hi.z}, acrossX, vertical, frontSpacing, {}, wallUV);
     addGrid(mesh, {hi.x, lo.y, lo.z}, -acrossX, vertical, spacing, {}, wallUV);
     const glm::vec2 sideUV{wall.size.z * repeats, wall.size.y * repeats};
     addGrid(mesh, lo, acrossZ, vertical, spacing, {}, sideUV);
     addGrid(mesh, {hi.x, lo.y, hi.z}, -acrossZ, vertical, spacing, {}, sideUV);
-    addQuad(mesh, {lo.x, hi.y, hi.z}, hi, {hi.x, hi.y, lo.z}, {lo.x, hi.y, lo.z});
+    const glm::vec3 normal{0,1,0};
+    mesh.vertices.insert(mesh.vertices.end(),{{{lo.x,hi.y,hi.z},normal},{hi,normal},
+                          {{lo.x,hi.y,lo.z},normal},{{hi.x,hi.y,lo.z},normal}});
+    mesh.endStrip();
     drawTexturedMesh(mesh, wall.color, texture);
 }
 
 void drawSheetRoof(glm::vec3 center, glm::vec3 size, float scale, GLuint texture) {
     drawBox(center, size, palette::steel);
     const auto corner = center + size * glm::vec3{-0.5f, 0.5f, 0.5f} + glm::vec3{0, 0.003f, 0};
-    Mesh sheets;
+    StripMesh sheets{StripTopology::Quads};
     addGrid(sheets, corner, {size.x, 0, 0}, {0, 0, -size.z}, 2.0f / scale, {},
             glm::vec2{size.x, size.z} * (scale / 2.0f));
     drawTexturedMesh(sheets, palette::steel, texture);

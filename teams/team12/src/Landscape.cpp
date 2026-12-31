@@ -358,14 +358,15 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
 void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture, GLuint lawnTexture, GLuint concrete) {
     const float halfWidth = layout.plot.width*.5f, halfDepth = layout.plot.depth*.5f;
     const float splitX = -halfWidth*.38f, splitZ = halfDepth*.30f;
-    Mesh grass;
+    StripMesh grass{StripTopology::Quads};
     const auto groundPatch = [&](float left, float right, float back, float front, float step) {
         addGrid(grass, {left,.010f,front}, {right-left,0,0}, {0,0,back-front}, step);
     };
     groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 9.5f);
     groundPatch(-halfWidth, splitX, splitZ, halfDepth, 9.5f);
     groundPatch(splitX, halfWidth, splitZ, halfDepth, 5.75f);
-    mapGroundUv(grass, 4.0f);
+    for (auto& vertex : grass.vertices)
+        vertex.uv = {vertex.position.x/4.f,-vertex.position.z/4.f};
     drawTexturedMesh(grass, palette::ground, lawnTexture);
     for (const auto& garden : grounds.gardens) {
         drawPaving({garden.center,garden.size+glm::vec2{.34f}}, .092f, plazaPalette::metal);
