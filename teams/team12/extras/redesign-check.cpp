@@ -73,50 +73,48 @@ void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
     }
 }
 
-void checkNorthAccess(const TestContext& ctx, const team12::StadiumLayout& layout) {
-    glm::vec3 access = layout.stadiumCenter+glm::vec3{-.85f,0,-39.f};
-    const auto reach = [&](glm::vec2 p,float height) {
-        const auto dest = p+glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
-        const auto step = dest-glm::vec2{access.x,access.z};
-        const int steps = std::max(1,int(std::ceil(glm::length(step)/.04f)));
-        for (int i = 0; i < steps; ++i) access = ctx.world.move(access,step/float(steps));
-        if (glm::distance(glm::vec2{access.x,access.z},dest)>.12f ||
-           std::abs(access.y-height)>.10f) {
-            std::cerr << "Blocked access at " << access.x-layout.stadiumCenter.x << ','
-                      << access.y << ',' << access.z-layout.stadiumCenter.z << " toward "
-                      << p.x << ',' << height << ',' << p.y << std::endl;
-            throw std::runtime_error("upper tier accessibility");
+void checkPortalStairs(const TestContext& ctx,const team12::StadiumLayout& layout) {
+    const auto moveTo = [&](glm::vec3& feet,glm::vec2 local,float height) {
+        const glm::vec2 target = local+glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
+        const auto displacement = target-glm::vec2{feet.x,feet.z};
+        const int steps = std::max(1,int(std::ceil(glm::length(displacement)/.04f)));
+        for (int i = 0; i < steps; ++i) feet = ctx.world.move(feet,displacement/float(steps));
+        if (glm::distance(glm::vec2{feet.x,feet.z},target) > .12f || std::abs(feet.y-height) > .12f) {
+            std::cerr << "Stair walk toward " << local.x << ',' << height << ',' << local.y
+                      << " stopped at " << feet.x-layout.stadiumCenter.x << ',' << feet.y << ','
+                      << feet.z-layout.stadiumCenter.z << std::endl;
+            throw std::runtime_error("portal stairs");
         }
     };
-    reach({-.85f,-25.5f},0);
-    reach({-3.68f,-25.5f},0);
-    reach({-8.31f,-25.5f},6.48f*9.f/17.f+.02f);
-    reach({-8.31f,-27.1f},6.48f*9.f/17.f+.02f);
-    reach({-3.68f,-27.1f},6.5f);
-    reach({-3.68f,-31.18f},6.5f);
-    reach({-3.68f,-35.76f},10.79f);
-    reach({-4.45f,-35.76f},10.79f);
-    reach({-3.68f,-35.76f},10.79f);
-    reach({-3.68f,-27.1f},6.5f);
-    reach({-3.68f,-25.5f},6.5f);
-    reach({-8.31f,-25.5f},9.6f);
-    reach({-8.31f,-27.1f},9.6f);
-    reach({-3.68f,-27.1f},12.7f);
-    reach({-3.68f,-31.48f},12.7f);
-    reach({-3.68f,-35.82f},17.39f);
-    reach({-4.45f,-35.82f},17.39f);
-    reach({-3.68f,-35.82f},17.39f);
-    reach({-3.68f,-27.1f},12.7f);
-    reach({-8.31f,-27.1f},9.6f);
-    reach({-8.31f,-25.5f},9.6f);
-    reach({-3.68f,-25.5f},6.5f);
-    reach({-3.68f,-27.1f},6.5f);
-    reach({-8.31f,-27.1f},6.48f*9.f/17.f+.02f);
-    reach({-8.31f,-25.5f},6.48f*9.f/17.f+.02f);
-    reach({-3.68f,-25.5f},0);
-    reach({1.03f,-25.5f},0);
-    std::cout << "North entrance, switchback, both upper tiers, row seating and level viewing bay pass." << std::endl;
-
+    const auto inner = layout.innerSize*.5f;
+    for (glm::vec2 outward : {glm::vec2{1,0},glm::vec2{0,1},glm::vec2{-1,0},glm::vec2{0,-1}}) {
+        const glm::vec2 across{-outward.y,outward.x};
+        const glm::vec2 foot = outward*inner;
+        const bool north = outward.y < 0.f;
+        glm::vec3 feet = layout.stadiumCenter+glm::vec3{foot.x+8.5f*outward.x,0,foot.y+8.5f*outward.y};
+        moveTo(feet,foot-outward*(north ? 8.1f : 1.8f),0.f);
+        for (float side : {-1.58f,1.58f}) {
+            const float start = north ? -8.1f : -1.8f;
+            moveTo(feet,foot+start*outward+side*across,0.f);
+            if (north) {
+                moveTo(feet,foot-2.8f*outward+side*across,6.5f);
+                moveTo(feet,foot+1.4f*outward+side*across,6.5f);
+                moveTo(feet,foot+6.05f*outward+side*across,10.79f);
+                moveTo(feet,foot-2.8f*outward+side*across,6.5f);
+                moveTo(feet,foot-2.8f*outward,6.5f);
+                moveTo(feet,foot+1.58f*outward,12.7f);
+                moveTo(feet,foot+6.08f*outward,17.39f);
+                moveTo(feet,foot-2.8f*outward,6.5f);
+                moveTo(feet,foot-2.8f*outward+side*across,6.5f);
+            } else {
+                moveTo(feet,foot+6.1f*outward+side*across,4.46f);
+            }
+            moveTo(feet,foot+start*outward+side*across,0.f);
+            moveTo(feet,foot+start*outward,0.f);
+        }
+    }
+    std::cout << "Four clear portals, both flanking flights at each portal and the single north continuation pass."
+              << std::endl;
 }
 
 float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebration,
@@ -423,17 +421,7 @@ int main() try {
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
-    checkNorthAccess(ctx,layout);
-    // Climb the stair side of the street-facing aisle from the apron.
-    glm::vec3 feet = layout.stadiumCenter + glm::vec3{-1.10f,0.f,28.30f};
-    float landingHeight = 0.f;
-    for (int step = 0; step < 103; ++step) {
-        const auto next = ctx.world.move(feet,{0,.079f});
-        require(next.y-feet.y <= citylab::CollisionWorld::kStepHeight,"grandstand riser");
-        feet = next;
-        landingHeight = std::max(landingHeight,feet.y);
-    }
-    require(std::abs(landingHeight-4.46f) < .02f,"grandstand stair landing");
+    checkPortalStairs(ctx,layout);
     walk(ctx,{{-3,54},{-3,37.55f},{-18,37.55f},{-18,23}});
     walk(ctx,{{-3,42},{-3,36},{59,36},{59,28},{57.5f,28}});
     walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});

@@ -84,16 +84,14 @@ constexpr std::array<DeckProfile,3> deckProfiles{{
     {rearLimit-4.47f,rearLimit,12.70f,18.05f,7.62f-rearLimit},
 }};
 
-constexpr int highestWalkableTier = 2;
-constexpr int northWestSector = 2;
-constexpr float bridgeCenterX = -3.70f;
-constexpr float bridgeHalfWidth = .825f;
+constexpr int northPortal = 3;
 
-RowSpan upperAisle(const StadiumLayout& layout, int tier) {
-    const float frontRadius = layout.innerSize.x*.5f+deckProfiles[tier].front;
-    const float center = 3.f*glm::half_pi<float>()+std::asin(bridgeCenterX/frontRadius);
-    const float half = 1.07f/frontRadius;
-    return {center-half,center+half};
+constexpr float portalAisleHalfWidth(int tier) {
+    return tier == 1 ? 2.13f : 1.03f;
+}
+
+float northAisleAngle(const StadiumLayout& layout,int tier) {
+    return std::asin(portalAisleHalfWidth(tier)/(layout.innerSize.x*.5f+deckProfiles[tier].front));
 }
 
 constexpr int atlasWidth = 1024;
@@ -160,11 +158,9 @@ RowSpans grandstandSpans(const StadiumLayout& layout, int tier, int sector) {
     const auto& deck = deckProfiles[tier];
     const auto middle = layout.innerSize*.5f+glm::vec2{(deck.front+deck.back)*.5f};
     if (tier == 0) return seatingSpans(layout,sector,middle,deck.back-deck.front);
-    if (tier <= highestWalkableTier && sector == northWestSector) {
-        const auto aisle = upperAisle(layout,tier);
-        return {{{sector*quarter,aisle.start},{aisle.end,(sector+1)*quarter}}};
-    }
-    return {{{sector*quarter,(sector+1)*quarter},{}}};
+    const float clearance = northAisleAngle(layout,tier);
+    return {{{sector*quarter+(sector == northPortal ? clearance : 0.f),
+              (sector+1)*quarter-(sector+1 == northPortal ? clearance : 0.f)},{}}};
 }
 
 int stripSegments(RowSpan span, glm::vec2 inner, bool coarse) {
@@ -275,21 +271,15 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
         return glm::vec3{p.x,y,p.y}-origin;
     };
     constexpr float fasciaDepth = .86f;
-    const auto band = [&](float a,float b) {
-        if (b <= a) return;
+    const auto span = grandstandSpans(layout,tierIndex,sector)[0];
+    for (int i = 0; i < fasciaSegments; ++i) {
+        const float a = std::max(span.start,(sector+float(i)/fasciaSegments)*quarter);
+        const float b = std::min(span.end,(sector+float(i+1)/fasciaSegments)*quarter);
+        if (a >= b) continue;
         const float soffitBack = below.crest-tier.base;
         addQuad(stand.fascia,point(a,-fasciaDepth),point(b,-fasciaDepth),point(b,.08f),point(a,.08f));
         addQuad(stand.soffit,point(b,-fasciaDepth),point(a,-fasciaDepth),
                 point(a,soffitBack,profile.front-below.back),point(b,soffitBack,profile.front-below.back));
-    };
-    for (int i = 0; i < fasciaSegments; ++i) {
-        const float a = (sector+float(i)/fasciaSegments)*quarter;
-        const float b = (sector+float(i+1)/fasciaSegments)*quarter;
-        if (tierIndex <= highestWalkableTier && sector == northWestSector) {
-            const auto aisle = upperAisle(layout,tierIndex);
-            band(a,std::min(b,aisle.start));
-            band(std::max(a,aisle.end),b);
-        } else band(a,b);
     }
     for (float slot : {.25f,.75f}) {
         const float centerAngle = (sector+slot)*quarter;
@@ -401,222 +391,119 @@ void registerBowlRow(const StadiumLayout& layout, int tierIndex, int rowIndex, i
         }
     }
 }
-// The stair takes one side of the 4 m aisle, leaving a continuous ground-level lane.
 void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Context& ctx) {
-    constexpr float stairSide = 0.25f;
-    constexpr float firstDistance = -1.25f;
     const auto inner = layout.innerSize * 0.5f;
     for (int aisle = 0; aisle < seatingSectors; ++aisle) {
-        const auto corridor = layout.spectatorCorridors[aisle].size;
-        const float stairOuterEdge = std::min(corridor.x, corridor.y) * 0.5f + stairOverlap;
-        const float angle = aisle * glm::half_pi<float>();
-        const glm::vec2 outward{std::round(std::cos(angle)), std::round(std::sin(angle))};
-        const glm::vec2 across{-outward.y, outward.x};
-        const auto foot = ovalPoint(inner, angle);
-        const auto point = [&](float depth, float side) {
-            return foot + outward * depth + across * side;
-        };
-        const auto railPoint = [&](float depth, float y, float side) {
-            const auto p = point(depth, side);
-            return glm::vec3{p.x, y, p.y};
-        };
-        float start = firstDistance;
-        float base = 0.0f;
-        for (const auto& tier : layout.lowerTreadGroups) {
-            for (int row = 0; row < tier.rows; ++row) {
-                const float landing = tier.firstRowRadii.x - inner.x + (row + 0.5f) * tier.rowDepth;
-                const float height = tier.firstRowHeight + row * tier.risePerRow - seatHeight;
-                constexpr float maxRiser = 0.30f;
-                const int count = static_cast<int>(std::ceil((height - base) / maxRiser));
-                const float run = (landing - start) / count;
-                const float rise = (height - base) / count;
-                for (int step = 0; step < count; ++step) {
-                    const float a = start + run * step, b = a + run;
-                    const float top = base + rise * (step + 1);
-                    const std::array<glm::vec2, 4> outline{
-                        point(a, stairSide), point(a, stairOuterEdge),
-                        point(b, stairOuterEdge), point(b, stairSide)};
-                    const auto v = [&](int i, float y) { return glm::vec3{outline[i].x, y, outline[i].y}; };
-                    const float previous = top - rise;
-                    addQuad(bowl.stairs, v(0,top), v(1,top), v(2,top), v(3,top));
-                    addQuad(bowl.stairs, v(0,previous), v(1,previous), v(1,top), v(0,top));
-                    addQuad(bowl.stairs, v(3,0), v(0,0), v(0,top), v(3,top));
-                    addQuad(bowl.stairs, v(1,0), v(2,0), v(2,top), v(1,top));
-                    registerTread(ctx, layout, outline, top);
-                }
-                addQuad(bowl.rails, railPoint(start, base + 0.87f, stairSide),
-                        railPoint(landing, height + 0.87f, stairSide),
-                        railPoint(landing, height + 0.94f, stairSide),
-                        railPoint(start, base + 0.94f, stairSide));
-                addQuad(bowl.rails, railPoint(landing - 0.06f, height, stairSide),
-                        railPoint(landing, height, stairSide),
-                        railPoint(landing, height + 0.9f, stairSide),
-                        railPoint(landing - 0.06f, height + 0.9f, stairSide));
-                start = landing;
-                base = height;
-            }
-        }
-        addQuad(bowl.stairs,railPoint(start,0.f,stairOuterEdge),
-                railPoint(start,0.f,stairSide),railPoint(start,base,stairSide),
-                railPoint(start,base,stairOuterEdge));
-    }
-}
-
-struct NorthStairCore {
-    float east = bridgeCenterX+bridgeHalfWidth;
-    float start = bridgeCenterX-bridgeHalfWidth;
-    float turn = start-3.0f;
-    float west = turn-1.65f;
-    float north;
-    float divider;
-    float south;
-};
-
-void addNorthStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Context& ctx) {
-    const float northTouchline = -layout.innerSize.y*.5f;
-    const NorthStairCore core{bridgeCenterX+bridgeHalfWidth,bridgeCenterX-bridgeHalfWidth,
-                             bridgeCenterX-bridgeHalfWidth-3.f,bridgeCenterX-bridgeHalfWidth-4.65f,
-                             northTouchline+2.1f,northTouchline+3.7f,northTouchline+5.3f};
-    const auto origin = layout.stadiumCenter;
-    const auto collider = [&](float x0,float x1,float z0,float z1,float low,float high) {
-        ctx.addCollider(origin+glm::vec3{x0,low,z0},origin+glm::vec3{x1,high,z1});
-    };
-    const auto deck = [&](float x0,float x1,float z0,float z1,float y) {
-        addQuad(bowl.stairs,{x0,y,z1},{x1,y,z1},{x1,y,z0},{x0,y,z0});
-    };
-    const auto solidTop = [&](float x0,float x1,float z0,float z1,float y) {
-        deck(x0,x1,z0,z1,y);
-        collider(x0,x1,z0,z1,y-.13f,y);
-    };
-    const auto platform = [&](float x0,float x1,float z0,float z1,float y) {
-        solidTop(x0,x1,z0,z1,y);
-        addQuad(bowl.stairs,{x1,y-.13f,z1},{x0,y-.13f,z1},{x0,y-.13f,z0},{x1,y-.13f,z0});
-        addQuad(bowl.stairs,{x0,y-.13f,z1},{x1,y-.13f,z1},{x1,y,z1},{x0,y,z1});
-        addQuad(bowl.stairs,{x1,y-.13f,z0},{x0,y-.13f,z0},{x0,y,z0},{x1,y,z0});
-        addQuad(bowl.stairs,{x0,y-.13f,z0},{x0,y-.13f,z1},{x0,y,z1},{x0,y,z0});
-        addQuad(bowl.stairs,{x1,y-.13f,z1},{x1,y-.13f,z0},{x1,y,z0},{x1,y,z1});
-    };
-    const auto guard = [&](glm::vec3 a,glm::vec3 b) {
-        const glm::vec3 up{0,1,0};
-        addQuad(bowl.rails,a+up*.91f,b+up*.91f,b+up,a+up);
-        addQuad(bowl.rails,b+up*.91f,a+up*.91f,a+up,b+up);
-        const int posts = std::max(1,int(std::ceil(glm::length(b-a)/1.25f)));
-        const auto delta = glm::normalize(b-a);
-        const auto side = glm::normalize(glm::cross(up,delta))*.025f;
-        for (int i = 0; i <= posts; ++i) {
-            const auto p = glm::mix(a,b,float(i)/posts);
-            addQuad(bowl.rails,p-side,p+side,p+side+up,p-side+up);
-            addQuad(bowl.rails,p+side,p-side,p-side+up,p+side+up);
-        }
-    };
-    const auto flight = [&](float from,float to,float z0,float z1,float bottom,float top,int steps) {
-        const glm::vec3 a0{from,bottom-.14f,z0}, a1{from,bottom-.14f,z1};
-        const glm::vec3 b0{to,top-.14f,z0}, b1{to,top-.14f,z1};
-        if (to > from) addQuad(bowl.stairs,a0,b0,b1,a1);
-        else addQuad(bowl.stairs,a1,b1,b0,a0);
-        const float rise = (top-bottom)/steps;
-        for (int i = 0; i < steps; ++i) {
-            const float a = glm::mix(from,to,float(i)/steps);
-            const float b = glm::mix(from,to,float(i+1)/steps);
-            const float y = bottom+rise*(i+1);
-            const float x0 = std::min(a,b), x1 = std::max(a,b);
-            solidTop(x0,x1,z0,z1,y);
-            const float underside = y-rise-.14f;
-            addQuad(bowl.stairs,{x0,underside,z1},{x1,underside,z1},{x1,y,z1},{x0,y,z1});
-            addQuad(bowl.stairs,{x1,underside,z0},{x0,underside,z0},{x0,y,z0},{x1,y,z0});
-            const glm::vec3 left{a,y,z0},right{a,y,z1},drop{0,rise,0};
-            if (to > from) addQuad(bowl.stairs,left-drop,right-drop,right,left);
-            else addQuad(bowl.stairs,right-drop,left-drop,left,right);
-        }
-    };
-
-    constexpr float railWidth = .055f;
-    // Use the same rail runs for both levels. Their stacked bounds share SDK boxes.
-    const float top = deckProfiles[highestWalkableTier].base;
-    for (float z : {core.north,core.divider,core.south})
-        collider(core.turn+.07f,core.start-.07f,z-railWidth,z+railWidth,.02f,top+.99f);
-    collider(core.west-railWidth,core.west+railWidth,core.north,core.south,2.9f,top+.99f);
-
-    const auto furthest = [&](int tier,float offset) {
-        const auto radius = layout.innerSize*.5f+glm::vec2{offset};
-        const auto aisle = upperAisle(layout,tier);
-        return std::min(ovalPoint(radius,aisle.start).y,ovalPoint(radius,aisle.end).y);
-    };
-    const float bridgeEnd = furthest(1,deckProfiles[1].front)-.095f;
-    for (float x : {core.start,core.east})
-        collider(x-railWidth,x+railWidth,bridgeEnd+.36f,core.north-.15f,deckProfiles[1].base,top+.99f);
-    const float back = furthest(highestWalkableTier,rearLimit);
-    collider(core.start-.40f,core.east+.3f,back-.13f,back-.025f,deckProfiles[1].base,deckProfiles[highestWalkableTier].crest+.7f);
-
-    for (int tier = 1; tier <= highestWalkableTier; ++tier) {
-        const auto& profile = deckProfiles[tier];
-        const float base = tier == 1 ? .02f : deckProfiles[tier-1].base;
-        const int firstFlightSteps = tier == 1 ? 9 : 8;
-        constexpr int secondFlightSteps = 8;
-        const float turnHeight = glm::mix(base,profile.base,
-            float(firstFlightSteps)/(firstFlightSteps+secondFlightSteps));
-        flight(core.start,core.turn,core.divider,core.south,base,turnHeight,firstFlightSteps);
-        platform(core.west,core.turn,core.north,core.south,turnHeight);
-        flight(core.turn,core.start,core.north,core.divider,turnHeight,profile.base,secondFlightSteps);
-        platform(core.start,core.east,furthest(tier,profile.front)-.12f,core.south,profile.base);
-        guard({core.start,base,core.south},{core.turn,turnHeight,core.south});
-        guard({core.start,base,core.divider},{core.turn,turnHeight,core.divider});
-        guard({core.turn,turnHeight,core.north},{core.start,profile.base,core.north});
-        guard({core.turn,turnHeight,core.divider},{core.start,profile.base,core.divider});
-        guard({core.west,turnHeight,core.south},{core.west,turnHeight,core.north});
-        for (float x : {core.start,core.east}) {
-            const float begin = x == core.start ? core.north-.13f : core.south;
-            guard({x,profile.base,begin},{x,profile.base,furthest(tier,profile.front)+.26f});
-        }
-
-        const auto aisle = upperAisle(layout,tier);
-        const float depth = (profile.back-profile.front)/seatRows;
-        const float rise = (profile.crest-profile.base)/seatRows;
-        const auto point = [&](float offset,float angle,float y) {
-            const auto p = ovalPoint(layout.innerSize*.5f+glm::vec2{offset},angle);
+        const float angle = aisle*glm::half_pi<float>();
+        const glm::vec2 outward{std::round(std::cos(angle)),std::round(std::sin(angle))};
+        const glm::vec2 across{-outward.y,outward.x};
+        const auto foot = inner*outward;
+        const auto& corridor = layout.spectatorCorridors[aisle];
+        const float outer = std::min(corridor.size.x,corridor.size.y)*.5f+stairOverlap;
+        const float halfWidth = (outer-.25f)*.5f;
+        const float innerEdge = outer-halfWidth;
+        const auto point = [&](float depth,float side,float y) {
+            const auto p = foot+outward*depth+across*side;
             return glm::vec3{p.x,y,p.y};
         };
-        for (int row = 0; row < seatRows; ++row) {
-            // Two short risers fit the taller seat-row rise. The last pan opens
-            // into a flat landing beside the last row.
-            const int steps = row+1 == seatRows ? 1 : 2;
-            for (int i = 0; i < steps; ++i) {
-                const float a = profile.front+depth*(row+float(i)/steps);
-                const float b = profile.front+depth*(row+float(i+1)/steps);
-                const float y = profile.base+rise*(row+float(i)/steps)+.006f;
-                const auto p = point(a,aisle.start,y), q = point(a,aisle.end,y);
-                const auto r = point(b,aisle.end,y), t = point(b,aisle.start,y);
-                addQuad(bowl.stairs,p,q,r,t);
-                constexpr float nosingDepth = .035f;
-                const auto stripEnd = [&](float angle) {
-                    return point(a+nosingDepth,angle,y+.002f);
-                };
-                const glm::vec3 lift{0,.002f,0};
-                addQuad(bowl.rails,p+lift,q+lift,stripEnd(aisle.end),stripEnd(aisle.start));
-                // The first tread reaches into both neighboring row entries
-                // at pan height. The uphill half stays inside the stair bay.
-                const float entry = i == 0 ? .57f : 0.f;
-                collider(std::min(p.x,t.x)-entry,std::max(q.x,r.x)+entry,
-                         std::min(r.z,t.z),std::max(p.z,q.z),y-.13f,y);
-                if (row || i) {
-                    const glm::vec3 drop{0,rise*.5f,0};
-                    addQuad(bowl.stairs,p-drop,q-drop,q,p);
+        const auto slab = [&](float a,float b,float left,float right,float low,float y,
+                              float riserBase,float rowEntry = 0.f) {
+            const auto p = point(a,left,y), q = point(a,right,y);
+            const auto r = point(b,right,y), s = point(b,left,y);
+            const glm::vec3 drop{0,y-low,0};
+            const glm::vec3 riser{0,y-riserBase,0};
+            addQuad(bowl.stairs,p,q,r,s);
+            if (low > 0.f) addQuad(bowl.stairs,p-drop,s-drop,r-drop,q-drop);
+            addQuad(bowl.stairs,p-riser,q-riser,q,p);
+            addQuad(bowl.stairs,s-drop,p-drop,p,s);
+            addQuad(bowl.stairs,q-drop,r-drop,r,q);
+            const auto origin = layout.stadiumCenter;
+            const glm::vec3 extension{std::abs(across.x)*rowEntry,0,std::abs(across.y)*rowEntry};
+            ctx.addCollider(origin+glm::min(p-drop,r-drop)-extension,origin+glm::max(p,r)+extension);
+        };
+        const auto rail = [&](float a,float b,float side,float low,float high) {
+            const auto p = point(a,side,low), q = point(b,side,high);
+            const glm::vec3 top{0,.94f,0}, bar{0,.07f,0};
+            addQuad(bowl.rails,p+top-bar,q+top-bar,q+top,p+top);
+            addQuad(bowl.rails,q+top-bar,p+top-bar,p+top,q+top);
+            const int intervals = std::max(1,int(std::ceil((b-a)/1.15f)));
+            for (int i = 0; i <= intervals; ++i) {
+                const auto post = glm::mix(p,q,float(i)/intervals);
+                const glm::vec3 width{outward.x*.025f,0,outward.y*.025f};
+                addQuad(bowl.rails,post-width,post+width,post+width+top,post-width+top);
+            }
+        };
+        const auto flight = [&](float a,float b,float left,float right,float bottom,float top,
+                                float maxRise,bool raised) {
+            const int count = int(std::ceil((top-bottom)/maxRise));
+            for (int i = 0; i < count; ++i) {
+                const float lo = glm::mix(a,b,float(i)/count);
+                const float hi = glm::mix(a,b,float(i+1)/count);
+                const float previous = glm::mix(bottom,top,float(i)/count);
+                const float y = glm::mix(bottom,top,float(i+1)/count);
+                slab(lo,hi,left,right,raised ? previous-.12f : 0.f,y,previous);
+            }
+        };
+        if (aisle != northPortal) {
+            for (float side : {-1.f,1.f}) {
+                const float left = side < 0.f ? -outer : innerEdge;
+                const float right = left+halfWidth;
+                float start = -1.25f, base = 0.f;
+                for (const auto& tier : layout.lowerTreadGroups) {
+                    for (int row = 0; row < tier.rows; ++row) {
+                        const float landing = tier.firstRowRadii.x-inner.x+(row+.5f)*tier.rowDepth;
+                        const float height = tier.firstRowHeight+row*tier.risePerRow-seatHeight;
+                        flight(start,landing,left,right,base,height,.449f,false);
+                        rail(start,landing,side*innerEdge,base,height);
+                        start = landing;
+                        base = height;
+                    }
+                }
+                const auto p = point(start,left,base), q = point(start,right,base);
+                const glm::vec3 drop{0,base,0};
+                addQuad(bowl.stairs,q-drop,p-drop,p,q);
+            }
+            continue;
+        }
+
+        const auto& middle = deckProfiles[1];
+        const auto& upper = deckProfiles[2];
+        constexpr float northFoot = -7.7f, sharedLanding = -3.3f, upperFoot = -2.35f;
+        for (float side : {-1.f,1.f}) {
+            const float left = side < 0.f ? -outer : innerEdge;
+            const float right = left+halfWidth;
+            flight(northFoot,sharedLanding,left,right,0.f,middle.base,.44f,false);
+            rail(northFoot,sharedLanding,side*innerEdge,0.f,middle.base);
+            rail(northFoot,sharedLanding,side*outer,0.f,middle.base);
+            slab(sharedLanding,middle.front,left,right,middle.base-.16f,middle.base,middle.base-.16f);
+            rail(sharedLanding,middle.front,side*outer,middle.base,middle.base);
+        }
+        slab(sharedLanding,upperFoot,-innerEdge,innerEdge,middle.base-.16f,middle.base,middle.base-.16f);
+        constexpr float upperHalfWidth = .92f;
+        flight(upperFoot,upper.front-.45f,-upperHalfWidth,upperHalfWidth,middle.base,upper.base,.44f,true);
+        slab(upper.front-.45f,upper.front,-upperHalfWidth,upperHalfWidth,upper.base-.16f,upper.base,upper.base-.16f);
+        for (float side : {-1.f,1.f})
+            rail(upperFoot,upper.front-.45f,side*upperHalfWidth,middle.base,upper.base);
+
+        for (int tier : {1,2}) {
+            const auto& profile = deckProfiles[tier];
+            const float half = portalAisleHalfWidth(tier);
+            const float rowDepth = (profile.back-profile.front)/seatRows;
+            const float rowRise = (profile.crest-profile.base)/seatRows;
+            for (int row = 0; row < seatRows; ++row) {
+                const float a = profile.front+rowDepth*row;
+                const float b = a+rowDepth*.5f;
+                const float y = profile.base+rowRise*row+.006f;
+                const int steps = row+1 == seatRows ? 1 : 2;
+                const float span = half*(inner.x+a)/(inner.x+profile.front);
+                slab(a,a+rowDepth/steps,-span,span,y-.14f,y,y-.14f,.36f);
+                if (steps == 2) {
+                    const float rise = rowRise*.5f;
+                    const float span = half*(inner.x+b)/(inner.x+profile.front);
+                    slab(b,a+rowDepth,-span,span,y-.14f,y+rise,y);
                 }
             }
         }
-        const float endY = profile.base+rise*(seatRows-1);
-        guard(point(rearLimit,aisle.start,endY),point(rearLimit,aisle.end,endY));
-    }
-
-    // The ground-level bay connects directly to the unobstructed portal lane.
-    constexpr float floor = .022f;
-    const float near = northTouchline+4.3f, far = northTouchline+6.5f;
-    addQuad(bowl.viewingBay,{-.55f,floor,far},{1.60f,floor,far},
-            {1.60f,floor,near},{-.55f,floor,near});
-    for (float x : {-.39f,.47f,.64f,1.48f}) {
-        const float y = floor+.004f;
-        addQuad(bowl.viewingMarks,{x,y,far-.25f},{x+.035f,y,far-.25f},
-                 {x+.035f,y,near+.20f},{x,y,near+.20f});
     }
 }
 
@@ -641,10 +528,9 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
         }
     }
     buildStairs(bowl, layout, ctx);
-    addNorthStairs(bowl,layout,ctx);
     for (std::size_t level = 0; level < bowl.spectators.size(); ++level) {
         // CityLab counts rendered triangle corners rather than glVertex calls.
-        [[maybe_unused]] std::size_t vertices = 6*(bowl.stairs.size()+bowl.rails.size()+bowl.viewingBay.size()+bowl.viewingMarks.size());
+        [[maybe_unused]] std::size_t vertices = 6*(bowl.stairs.size()+bowl.rails.size());
         for (const auto& tier : bowl.grandstand) {
             for (const auto& sector : tier.sectors) {
                 vertices += sector.pans[level].triangleVertices()
@@ -660,8 +546,6 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
 
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
     drawMesh(bowl.stairs, palette::concrete);
-    drawMesh(bowl.viewingBay,{.15f,.23f,.30f});
-    drawMesh(bowl.viewingMarks,palette::facadeWhite);
     { const ScopedMaterial finish{polished}; drawMesh(bowl.rails, palette::steel); }
     drawGrandstand(bowl,coarseStrips);
 }
