@@ -75,6 +75,12 @@ GLuint makeScoreFont(citylab::Context& ctx) {
     return ctx.createTexture(atlasSize,atlasSize,pixels.data(),{false,false,true});
 }
 
+glm::vec2 scoreboardPoint(glm::vec2 radii, float angle) {
+    const auto point = ovalPoint(radii,angle);
+    // Halve the setback from the center plane while keeping the screen width.
+    return {glm::mix(radii.x,point.x,.5f),point.y};
+}
+
 void addScoreboardText(ScoreText& mesh, glm::vec2 radii, std::string_view text,
                        float center, float width, float bottom, float top) {
     const auto columns = 6 * text.size() - 1;
@@ -85,8 +91,8 @@ void addScoreboardText(ScoreText& mesh, glm::vec2 radii, std::string_view text,
     float cursor = center-columns*pixelAngle*.5f;
     for (const char letter : text) {
         if (letter != ' ') {
-            const auto left = ovalPoint(radii,cursor);
-            const auto right = ovalPoint(radii,cursor+5*pixelAngle);
+            const auto left = scoreboardPoint(radii,cursor);
+            const auto right = scoreboardPoint(radii,cursor+5*pixelAngle);
             const auto cell = glm::vec2(atlasCell(letter))*static_cast<float>(cellSize);
             mesh.push_back({{{{left.x,baseline,left.y},{right.x,baseline,right.y},
                               {right.x,baseline+height,right.y},{left.x,baseline+height,left.y}}},cell});
@@ -119,8 +125,8 @@ void drawScoreText(GLuint font, const ScoreText& mesh, glm::vec3 color) {
 }
 
 void addWallStrip(Mesh& mesh, glm::vec2 radii, float a, float b, float low, float high) {
-    const auto p = ovalPoint(radii, a);
-    const auto q = ovalPoint(radii, b);
+    const auto p = scoreboardPoint(radii,a);
+    const auto q = scoreboardPoint(radii,b);
     addQuad(mesh,{p.x,low,p.y},{q.x,low,q.y},{q.x,high,q.y},{p.x,high,p.y});
 }
 
@@ -139,7 +145,7 @@ void addScoreboard(StadiumRoof& roof, const StadiumLayout& layout, glm::vec2 ope
     const auto origin = glm::vec3{opening.x-.35f,layout.roofHeight-5.f,0};
     roof.scoreboardOffset = origin - scoreboardScale*glm::vec3{panel.x,scoreboardBottom,0};
     for (float angle : {-.36f,.36f}) {
-        const auto top = ovalPoint(panel,angle);
+        const auto top = scoreboardPoint(panel,angle);
         const auto mount = roof.scoreboardOffset + scoreboardScale*glm::vec3{top.x,scoreboardTop,top.y};
         const auto anchor = aperturePoint(opening+glm::vec2{.18f},std::atan2(mount.z,mount.x));
         roof.roofCables.push_back(mount);

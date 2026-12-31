@@ -73,6 +73,58 @@ void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
     }
 }
 
+void checkPortalStairs(const TestContext& ctx,const team12::StadiumLayout& layout) {
+    const auto moveTo = [&](glm::vec3& feet,glm::vec2 local,float height) {
+        const glm::vec2 target = local+glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
+        const auto displacement = target-glm::vec2{feet.x,feet.z};
+        const int steps = std::max(1,int(std::ceil(glm::length(displacement)/.04f)));
+        for (int i = 0; i < steps; ++i) feet = ctx.world.move(feet,displacement/float(steps));
+        if (glm::distance(glm::vec2{feet.x,feet.z},target) > .12f || std::abs(feet.y-height) > .12f) {
+            std::cerr << "Stair walk toward " << local.x << ',' << height << ',' << local.y
+                      << " stopped at " << feet.x-layout.stadiumCenter.x << ',' << feet.y << ','
+                      << feet.z-layout.stadiumCenter.z << std::endl;
+            throw std::runtime_error("portal stairs");
+        }
+    };
+    const auto inner = layout.innerSize*.5f;
+    for (glm::vec2 outward : {glm::vec2{1,0},glm::vec2{0,1},glm::vec2{-1,0},glm::vec2{0,-1}}) {
+        const glm::vec2 across{-outward.y,outward.x};
+        const glm::vec2 foot = outward*inner;
+        const bool north = outward.y < 0.f;
+        glm::vec3 feet = layout.stadiumCenter+glm::vec3{foot.x+8.5f*outward.x,0,foot.y+8.5f*outward.y};
+        moveTo(feet,foot-outward*(north ? 8.1f : 1.8f),0.f);
+        for (float side : {-1.58f,1.58f}) {
+            if (north) {
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot+5.9f*outward+side*across,6.5f);
+                moveTo(feet,foot+5.9f*outward,6.5f);
+                moveTo(feet,foot+1.86f*outward,6.5f);
+                moveTo(feet,foot+1.86f*outward+side*across,6.5f);
+                moveTo(feet,foot+5.9f*outward+side*across,12.7f);
+                moveTo(feet,foot+5.9f*outward,12.7f);
+                moveTo(feet,foot+1.86f*outward,12.7f);
+                moveTo(feet,foot+1.86f*outward+side*across,12.7f);
+                moveTo(feet,foot+1.86f*outward,12.7f);
+                moveTo(feet,foot+5.9f*outward,12.7f);
+                moveTo(feet,foot+5.9f*outward+side*across,12.7f);
+                moveTo(feet,foot+1.86f*outward+side*across,6.5f);
+                moveTo(feet,foot+1.86f*outward,6.5f);
+                moveTo(feet,foot+5.9f*outward,6.5f);
+                moveTo(feet,foot+5.9f*outward+side*across,6.5f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot-.7f*outward,0.f);
+            } else {
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot+6.1f*outward+side*across,4.46f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot-.7f*outward,0.f);
+            }
+        }
+    }
+    std::cout << "Four clear portals, both flanking flights at each portal and the walkable middle and upper floors pass."
+              << std::endl;
+}
+
 float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebration,
            team12::Shot attempt, team12::Scorer expected, float dt) {
     float first = -1;
@@ -377,16 +429,7 @@ int main() try {
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
-    // Climb the stair side of the street-facing aisle from the apron.
-    glm::vec3 feet = layout.stadiumCenter + glm::vec3{-1.10f,0.f,28.30f};
-    float landingHeight = 0.f;
-    for (int step = 0; step < 103; ++step) {
-        const auto next = ctx.world.move(feet,{0,.079f});
-        require(next.y-feet.y <= citylab::CollisionWorld::kStepHeight,"grandstand riser");
-        feet = next;
-        landingHeight = std::max(landingHeight,feet.y);
-    }
-    require(std::abs(landingHeight-4.46f) < .02f,"grandstand stair landing");
+    checkPortalStairs(ctx,layout);
     walk(ctx,{{-3,54},{-3,37.55f},{-18,37.55f},{-18,23}});
     walk(ctx,{{-3,42},{-3,36},{59,36},{59,28},{57.5f,28}});
     walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});
