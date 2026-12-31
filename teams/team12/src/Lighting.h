@@ -4,6 +4,7 @@
 
 namespace team12 {
 
+void applyBoothLight(float night);
 float stadiumNightStrength(float daylight);
 glm::vec3 pitchFloodlightPosition(const StadiumLayout& layout);
 glm::vec3 entranceLampPosition(const StadiumLayout& layout);

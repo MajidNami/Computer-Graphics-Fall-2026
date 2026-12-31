@@ -4,11 +4,13 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "Pitch.h"
+#include "MatchChoreography.h"
 
 namespace team12 {
 
 enum class Shot { None, Bayern, Barcelona, Post, Crossbar, Wide };
 enum class Scorer { None, Bayern, Barcelona };
+enum class MatchPhase { Initial, Preparation, FirstPass, SecondPass, Flight, Result, Recovery };
 
 struct GoalEvent {
     Scorer scorer = Scorer::None;
@@ -17,10 +19,14 @@ struct GoalEvent {
 
 class MatchAnimation {
 public:
-    void init(const StadiumLayout& layout, const PitchScene& pitch);
+    void init(const StadiumLayout& layout, const PitchScene& pitch, GLuint numberFont = 0);
     void reset();
     GoalEvent update(float dt, Shot request);
-    void draw(const StadiumLayout& layout, const PitchScene& pitch) const;
+    void draw(const StadiumLayout& layout, const PitchScene& pitch, bool contactShadows = true) const;
+    MatchPhase phase() const;
+    float sequenceSeconds() const { return shotSeconds_; }
+    const OutfieldPlayers::Poses& playerPoses() const { return outfield_.poses(); }
+    float netDeflection() const { return netDeflection_; }
     glm::vec3 ballPosition() const { return ballPosition_; }
 
 private:
@@ -30,8 +36,11 @@ private:
     glm::quat rollFrom(glm::quat orientation, glm::vec3 displacement) const;
     void sampleShot();
     void drawBall() const;
+    void drawContactShadows() const;
     void drawKeepers() const;
 
+    OutfieldPlayers outfield_;
+    MatchChoreography choreography_;
     DisplayList ballList_;
     std::array<DisplayList,2> keeperBodies_, keeperLimbs_;
     Mesh keeperLimb_;

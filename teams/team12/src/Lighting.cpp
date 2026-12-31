@@ -28,6 +28,13 @@ void setLight(GLenum light, glm::vec3 position, glm::vec3 color, float distance,
 
 }  // namespace
 
+void applyBoothLight(float night) {
+    // The caller scopes the entrance light to the cabin interior.
+    if (night > 0.f)
+        setLight(GL_LIGHT2, {0,2.28f,.32f}, glm::vec3{1.55f,1.12f,.76f} * night,
+                 1.85f, {0,-1,0}, 180.f, 0.f);
+}
+
 float stadiumNightStrength(float daylight) {
     return 1.0f - glm::smoothstep(0.04f, 0.26f, daylight);
 }

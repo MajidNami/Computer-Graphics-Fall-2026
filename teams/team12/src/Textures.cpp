@@ -90,6 +90,9 @@ constexpr int atlasWidth = 512;
 constexpr int atlasHeight = 512;
 constexpr int rowHeight = 32;
 constexpr int glyphScale = 4;
+constexpr int panelSize = 96;
+constexpr int panelInset = 7;
+constexpr int panelAtlasY = atlasHeight-panelSize;
 constexpr std::array<std::string_view, 13> messages{{
     "ALLIANZ", "ADIDAS", "AUDI", "TELEKOM", "FC BAYERN", "MIA SAN MIA", "TOR!", "GOAL!",
     "S@DKURVE M@NCHEN", "SEIT 1900", "ROT UND WEISS", "NUR DER FCB", "FCB",
@@ -112,10 +115,34 @@ GLuint makeAdvertAtlas(citylab::Context& ctx) {
             }
         }
     }
+    // The sign glyphs stop above this tile in atlas order. Padding protects both
+    // the signs and the dark cushion welds when the texture is mipmapped.
+    static_assert(messages.size()*rowHeight <= panelAtlasY);
+    const float span = panelSize-2*panelInset-1.f;
+    for (int y = 0; y < panelSize; ++y) {
+        for (int x = 0; x < panelSize; ++x) {
+            const auto uv = glm::clamp((glm::vec2{x,y}-float(panelInset))/span,0.f,1.f);
+            const float edge = std::min({uv.x,uv.y,1.f-uv.x,1.f-uv.y});
+            const float weld = glm::mix(.34f,1.f,glm::smoothstep(0.f,.102f,edge));
+            const auto fromCrown = (uv-glm::vec2{.49f,.55f})*2.f;
+            const float crown = std::exp(-1.22f*glm::dot(fromCrown,fromCrown));
+            const float luminance = weld*(.69f+.29f*crown);
+            const auto shade = static_cast<unsigned char>(255.f*luminance+.5f);
+            const auto offset = 4*((panelAtlasY+y)*atlasWidth+x);
+            pixels[offset] = pixels[offset+1] = pixels[offset+2] = shade;
+            pixels[offset+3] = 255;
+        }
+    }
     return ctx.createTexture(atlasWidth, atlasHeight, pixels.data(), {false, true, false});
 }
 
 }  // namespace
+
+glm::vec2 facadePanelUv(glm::vec2 uv) {
+    constexpr float span = panelSize-2*panelInset-1.f;
+    return (glm::vec2{panelInset+.5f,panelAtlasY+panelInset+.5f}+uv*span)
+        / glm::vec2{atlasWidth,atlasHeight};
+}
 
 StadiumTextures makeStadiumTextures(citylab::Context& ctx) {
     return {makeTexture(ctx, Pattern::Paving), makeTexture(ctx, Pattern::Turf),

@@ -10,7 +10,6 @@
 namespace team12 {
 namespace {
 
-constexpr float markingY = 0.035f;
 constexpr glm::vec3 white{0.97f, 0.97f, 0.94f};
 constexpr float dugoutHalfLength = 7.4f;
 constexpr float dugoutOffset = 9.6f;
@@ -21,11 +20,11 @@ void rectangle(Mesh& mesh, float xMin, float xMax, float zMin, float zMax, float
 }
 
 void crossField(Mesh& mesh, float x, float zMin, float zMax) {
-    rectangle(mesh, x - pitchLineWidth * 0.5f, x + pitchLineWidth * 0.5f, zMin, zMax, markingY);
+    rectangle(mesh, x - pitchLineWidth * 0.5f, x + pitchLineWidth * 0.5f, zMin, zMax, pitchMarkingY);
 }
 
 void alongField(Mesh& mesh, float z, float xMin, float xMax) {
-    rectangle(mesh, xMin, xMax, z - pitchLineWidth * 0.5f, z + pitchLineWidth * 0.5f, markingY);
+    rectangle(mesh, xMin, xMax, z - pitchLineWidth * 0.5f, z + pitchLineWidth * 0.5f, pitchMarkingY);
 }
 
 void markTechnicalAreas(Mesh& mesh, float touchline, float scale) {
@@ -110,7 +109,7 @@ void arc(Mesh& mesh, glm::vec2 center, float radius, float start, float end, int
         const float b = start + (end - start) * (i + 1) / segments;
         const auto vertex = [&](float r, float angle) {
             const auto p = center + ovalPoint(glm::vec2{r}, angle);
-            return glm::vec3{p.x, markingY, p.y};
+            return glm::vec3{p.x, pitchMarkingY, p.y};
         };
         addQuad(mesh, vertex(radius + pitchLineWidth * 0.5f, a), vertex(radius - pitchLineWidth * 0.5f, a),
                 vertex(radius - pitchLineWidth * 0.5f, b), vertex(radius + pitchLineWidth * 0.5f, b));
@@ -123,7 +122,7 @@ void spot(Mesh& mesh, glm::vec2 center) {
     for (int i = 0; i < segments; ++i) {
         const auto a = center + ovalPoint(glm::vec2{radius}, glm::two_pi<float>() * i / segments);
         const auto b = center + ovalPoint(glm::vec2{radius}, glm::two_pi<float>() * (i + 1) / segments);
-        addTriangle(mesh, {center.x, markingY, center.y}, {b.x, markingY, b.y}, {a.x, markingY, a.y});
+        addTriangle(mesh, {center.x, pitchMarkingY, center.y}, {b.x, pitchMarkingY, b.y}, {a.x, pitchMarkingY, a.y});
     }
 }
 

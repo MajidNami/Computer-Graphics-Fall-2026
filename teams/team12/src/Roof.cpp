@@ -247,6 +247,11 @@ void drawScoreboard(const StadiumRoof& roof) {
 
 }  // namespace
 
+glm::vec4 stadiumGlyphRegion(char letter) {
+    const auto cell = glm::vec2(atlasCell(letter)*cellSize);
+    return glm::vec4{cell+glm::vec2{1.f,1.f},cell+glm::vec2{6.f,8.f}}/float(atlasSize);
+}
+
 std::array<unsigned, 7> stadiumGlyph(char letter) {
     for (const auto& glyph : glyphs) {
         if (glyph.letter == letter) return glyph.rows;

@@ -12,6 +12,7 @@ public:
     void update(const citylab::Frame& frame, bool toggleShutter, bool admit, bool requestVehicle);
     void draw(const StadiumLayout& layout, float night) const;
     std::array<glm::vec3,2> entryArm(const StadiumLayout& layout) const;
+    bool entryGreen() const { return parking_.gate.green; }
     const ParkingCarPose& parkingCar() const { return parking_.car; }
 
 private:

@@ -6,6 +6,7 @@
 namespace team12 {
 
 std::array<unsigned, 7> stadiumGlyph(char letter);
+glm::vec4 stadiumGlyphRegion(char letter);
 
 struct RoofSupport {
     glm::vec3 columnTop;
