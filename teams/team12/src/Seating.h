@@ -20,7 +20,7 @@ struct GrandstandSector {
     glm::vec3 origin;
     std::array<StripMesh,2> pans;
     std::array<Mesh,2> risers;
-    std::array<QuadMesh,2> lowerWalls;
+    std::array<QuadMesh,2> concreteWalls;
     QuadMesh fascia;
     Mesh soffit;
     Mesh fasciaWords;

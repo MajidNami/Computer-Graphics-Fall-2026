@@ -98,16 +98,17 @@ void checkPortalStairs(const TestContext& ctx,const team12::StadiumLayout& layou
                 moveTo(feet,foot-.7f*outward+side*across,0.f);
                 moveTo(feet,foot+5.9f*outward+side*across,6.5f);
                 moveTo(feet,foot+5.9f*outward,6.5f);
-                moveTo(feet,foot+3.4f*outward,8.64f);
-                moveTo(feet,foot+3.4f*outward+2.15f*across,8.64f);
-                moveTo(feet,foot+3.4f*outward,8.64f);
-                moveTo(feet,foot+1.35f*outward,10.79f);
-                moveTo(feet,foot+1.35f*outward+side*across,10.79f);
-                moveTo(feet,foot+5.95f*outward+side*across,17.38f);
-                moveTo(feet,foot+5.95f*outward+2.2f*across,17.38f);
-                moveTo(feet,foot+5.95f*outward+side*across,17.38f);
-                moveTo(feet,foot+1.35f*outward+side*across,10.79f);
-                moveTo(feet,foot+1.35f*outward,10.79f);
+                moveTo(feet,foot+1.86f*outward,6.5f);
+                moveTo(feet,foot+1.86f*outward+side*across,6.5f);
+                moveTo(feet,foot+5.9f*outward+side*across,12.7f);
+                moveTo(feet,foot+5.9f*outward,12.7f);
+                moveTo(feet,foot+1.86f*outward,12.7f);
+                moveTo(feet,foot+1.86f*outward+side*across,12.7f);
+                moveTo(feet,foot+1.86f*outward,12.7f);
+                moveTo(feet,foot+5.9f*outward,12.7f);
+                moveTo(feet,foot+5.9f*outward+side*across,12.7f);
+                moveTo(feet,foot+1.86f*outward+side*across,6.5f);
+                moveTo(feet,foot+1.86f*outward,6.5f);
                 moveTo(feet,foot+5.9f*outward,6.5f);
                 moveTo(feet,foot+5.9f*outward+side*across,6.5f);
                 moveTo(feet,foot-.7f*outward+side*across,0.f);
@@ -120,7 +121,7 @@ void checkPortalStairs(const TestContext& ctx,const team12::StadiumLayout& layou
             }
         }
     }
-    std::cout << "Four clear portals, both flanking flights at each portal and both stacked north flights pass."
+    std::cout << "Four clear portals, both flanking flights at each portal and the walkable middle and upper floors pass."
               << std::endl;
 }
 

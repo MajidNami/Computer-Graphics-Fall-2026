@@ -198,29 +198,36 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
             auto& pans = stand.pans[level];
             auto& risers = stand.risers[level];
             const int segments = stripSegments(span,inner,level != 0);
-            if (tierIndex == 0) {
-                auto& concrete = stand.lowerWalls[level];
-                const float ground = -tier.base;
-                const float crest = profile.crest-tier.base;
-                for (int i = 0; i < segments; ++i) {
-                    const float a = segmentAngle(span,i,segments);
-                    const float b = segmentAngle(span,i+1,segments);
-                    addQuad(concrete,pointOnStrip(a,profile.front,ground),
-                            pointOnStrip(b,profile.front,ground),pointOnStrip(b,profile.front,0.f),
+            auto& concrete = stand.concreteWalls[level];
+            const bool lower = tierIndex == 0;
+            const bool besideNorthAisle = sector == northPortal || sector+1 == northPortal;
+            const float wallBottom = lower ? -tier.base : -.18f;
+            const float rear = profile.back+(lower ? 0.f : .012f);
+            for (int i = 0; (lower || besideNorthAisle) && i < segments; ++i) {
+                const float a = segmentAngle(span,i,segments);
+                const float b = segmentAngle(span,i+1,segments);
+                if (lower) {
+                    addQuad(concrete,pointOnStrip(a,profile.front,wallBottom),
+                            pointOnStrip(b,profile.front,wallBottom),pointOnStrip(b,profile.front,0.f),
                             pointOnStrip(a,profile.front,0.f));
-                    addQuad(concrete,pointOnStrip(b,profile.back,ground),
-                            pointOnStrip(a,profile.back,ground),pointOnStrip(a,profile.back,crest),
-                            pointOnStrip(b,profile.back,crest));
                 }
-                // Follow the seat profile beside each opening without spanning the passage.
-                const auto cheeks = [&](float front, float back, float bottom, float top) {
-                    addQuad(concrete,pointOnStrip(span.start,front,ground),
-                            pointOnStrip(span.start,front,bottom),pointOnStrip(span.start,back,top),
-                            pointOnStrip(span.start,back,ground));
-                    addQuad(concrete,pointOnStrip(span.end,front,bottom),
-                            pointOnStrip(span.end,front,ground),pointOnStrip(span.end,back,ground),
-                            pointOnStrip(span.end,back,top));
-                };
+                addQuad(concrete,pointOnStrip(b,rear,wallBottom),pointOnStrip(a,rear,wallBottom),
+                        pointOnStrip(a,rear,profile.crest-tier.base),pointOnStrip(b,rear,profile.crest-tier.base));
+            }
+            // Concrete cheeks follow the folds without filling the portal or tier aisle.
+            const auto cheeks = [&](float front,float back,float low,float high) {
+                if (lower || sector == northPortal) {
+                    addQuad(concrete,pointOnStrip(span.start,front,wallBottom),
+                            pointOnStrip(span.start,front,low),pointOnStrip(span.start,back,high),
+                            pointOnStrip(span.start,back,wallBottom));
+                }
+                if (lower || sector+1 == northPortal) {
+                    addQuad(concrete,pointOnStrip(span.end,front,low),
+                            pointOnStrip(span.end,front,wallBottom),pointOnStrip(span.end,back,wallBottom),
+                            pointOnStrip(span.end,back,high));
+                }
+            };
+            if (lower || besideNorthAisle) {
                 for (int row = 0; row < seatRows; ++row) {
                     const float front = profile.front+row*depth;
                     const float hinge = front+panDepth*depth;
@@ -298,9 +305,9 @@ void drawGrandstand(const SeatingBowl& bowl, bool coarse) {
         for (const auto& stand : tier.sectors) {
             const ScopedMatrix sector;
             glTranslatef(stand.origin.x,0,stand.origin.z);
-            if (!stand.lowerWalls[coarse].empty()) {
+            if (!stand.concreteWalls[coarse].empty()) {
                 const ScopedMaterial concrete{matte};
-                drawMesh(stand.lowerWalls[coarse],palette::concrete);
+                drawMesh(stand.concreteWalls[coarse],palette::concrete);
             }
             drawTexturedMesh(stand.pans[coarse],stand.risers[coarse],palette::facadeRed,bowl.seatAtlas);
             drawMesh(stand.soffit,{.092f,.105f,.134f});
@@ -443,14 +450,7 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
                 const float hi = glm::mix(a,b,float(i+1)/count);
                 const float previous = glm::mix(bottom,top,float(i)/count);
                 const float y = glm::mix(bottom,top,float(i+1)/count);
-                if (a < b) {
-                    slab(lo,hi,left,right,raised ? previous-.12f : 0.f,y,previous);
-                } else {
-                    const float low = raised ? previous-.12f : 0.f;
-                    slab(hi,lo,left,right,low,y,y);
-                    addQuad(bowl.stairs,point(lo,right,previous),point(lo,left,previous),
-                            point(lo,left,y),point(lo,right,y));
-                }
+                slab(lo,hi,left,right,raised ? previous-.12f : 0.f,y,previous);
             }
         };
         if (aisle != northPortal) {
@@ -477,49 +477,59 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
 
         const auto& middle = deckProfiles[1];
         const auto& upper = deckProfiles[2];
-        constexpr float lowerFoot = .15f, lowerTop = 5.47f, landingRear = 6.22f;
-        constexpr float aisleHalfWidth = .83f, upperFoot = 1.80f, upperTop = 5.55f;
-        const float transitionHeight = middle.base+(middle.crest-middle.base)*.875f;
-        const float upperRearHeight = upper.base+(upper.crest-upper.base)*.875f;
-        const float rearHalfWidth = portalAisleHalfWidth(2)*(inner.x+rearLimit)/(inner.x+upper.front);
+        constexpr float lowerFoot = .15f, lowerTop = 5.38f, landingRear = 6.22f;
+        constexpr float upperFoot = 2.15f, upperTop = 5.38f, viewingFront = 1.47f;
         const auto landing = [&](float a,float b,float left,float right,float y) {
-            slab(a,b,left,right,y-.16f,y,y-.16f);
+            slab(a,b,left,right,y-.18f,y,y-.18f);
         };
         for (float side : {-1.f,1.f}) {
             const float left = side < 0.f ? -outer : innerEdge;
             const float right = left+halfWidth;
             flight(lowerFoot,lowerTop,left,right,0.f,middle.base,.44f,false);
             rail(lowerFoot,lowerTop,side*innerEdge,0.f,middle.base);
-            flight(upperFoot,upperTop,left,right,transitionHeight,upperRearHeight,.449f,true);
-            rail(upperFoot,upperTop,side*innerEdge,transitionHeight,upperRearHeight);
+            flight(upperFoot,upperTop,left,right,middle.base,upper.base,.44f,true);
+            rail(upperFoot,upperTop,side*innerEdge,middle.base,upper.base);
         }
 
-        // The landings turn the walking route between the stacked, pitch-facing flights.
+        // Level center passages connect each rear landing to a pitch-facing floor.
+        // The upper floor stays between the flights until they reach its level.
+        landing(viewingFront,upperFoot,-outer,outer,middle.base);
+        landing(upperFoot,lowerTop,-innerEdge,innerEdge,middle.base);
         landing(lowerTop,landingRear,-outer,outer,middle.base);
-        constexpr float returnRiseLimit = .44f;
-        const float returnStep = (transitionHeight-middle.base)/
-            std::ceil((transitionHeight-middle.base)/returnRiseLimit);
-        const float returnMid = glm::mix(lowerTop,upperFoot,.5f);
-        flight(lowerTop,returnMid,-aisleHalfWidth,aisleHalfWidth,
-               middle.base,middle.base+5.f*returnStep,returnRiseLimit,true);
-        landing(returnMid-.55f,returnMid,-rearHalfWidth,rearHalfWidth,middle.base+5.f*returnStep);
-        flight(returnMid-.55f,upperFoot,-aisleHalfWidth,aisleHalfWidth,
-               middle.base+5.f*returnStep,transitionHeight,returnRiseLimit,true);
-        landing(upperFoot-.85f,upperFoot,-outer,outer,transitionHeight);
-        landing(upperTop,landingRear,-rearHalfWidth,rearHalfWidth,upperRearHeight);
-        for (float side : {-aisleHalfWidth,aisleHalfWidth}) {
-            rail(upperFoot,returnMid-.55f,side,transitionHeight,middle.base+5.f*returnStep);
-            rail(returnMid,lowerTop,side,middle.base+5.f*returnStep,middle.base);
-        }
-        const auto guardRearLanding = [&](float half,float y) {
-            railBetween(point(landingRear,-half,y),point(landingRear,half,y));
-            const auto a = point(landingRear-.04f,-half,y);
-            const auto b = point(landingRear+.04f,half,y+.94f);
+        landing(viewingFront,upperFoot,-outer,outer,upper.base);
+        landing(upperFoot,upperTop,-innerEdge,innerEdge,upper.base);
+        landing(upperTop,landingRear,-outer,outer,upper.base);
+
+        const auto guard = [&](float depth,float half,float y) {
+            railBetween(point(depth,-half,y),point(depth,half,y));
+            const auto a = point(depth-.035f,-half,y);
+            const auto b = point(depth+.035f,half,y+.94f);
             ctx.addCollider(layout.stadiumCenter+glm::min(a,b),
                             layout.stadiumCenter+glm::max(a,b));
         };
-        guardRearLanding(outer,middle.base);
-        guardRearLanding(rearHalfWidth,upperRearHeight);
+        guard(viewingFront,outer,middle.base);
+        guard(viewingFront,outer,upper.base);
+        guard(landingRear,outer,middle.base);
+        guard(landingRear,outer,upper.base);
+
+        for (float side : {-innerEdge,innerEdge}) {
+            rail(upperFoot,upperTop,side,upper.base,upper.base);
+            // Thin guard beside the upper floor, with clearance over the flanking steps.
+            const auto a = point(upperFoot,side-.025f,upper.base-.12f);
+            const auto b = point(upperTop-.19f,side+.025f,upper.base+.94f);
+            ctx.addCollider(layout.stadiumCenter+glm::min(a,b),
+                            layout.stadiumCenter+glm::max(a,b));
+        }
+        for (int tier : {1,2}) {
+            const auto& profile = deckProfiles[tier];
+            const float edge = portalAisleHalfWidth(tier);
+            for (float side : {-edge,edge}) {
+                const auto a = point(profile.front,side-.025f,profile.base-.18f);
+                const auto b = point(landingRear,side+.025f,profile.crest);
+                ctx.addCollider(layout.stadiumCenter+glm::min(a,b),
+                                layout.stadiumCenter+glm::max(a,b));
+            }
+        }
 
     }
 }
@@ -552,7 +562,7 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
             for (const auto& sector : tier.sectors) {
                 vertices += sector.pans[level].triangleVertices()
                           + 3*(sector.risers[level].size()+sector.soffit.size()+sector.fasciaWords.size())
-                          + 6*(sector.lowerWalls[level].size()+sector.fascia.size());
+                          + 6*(sector.concreteWalls[level].size()+sector.fascia.size());
             }
         }
         for (const auto& mesh : bowl.spectators[level]) vertices += 6*mesh.size();
