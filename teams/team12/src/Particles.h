@@ -36,7 +36,7 @@ private:
     double pendingSeconds_ = 0.0;
     float celebrationSeconds_ = 0.0f;
     DisplayList basinList_;
-    Mesh bowl_;
+    StripMesh bowl_;
     GLuint stone_ = 0;
 };
 

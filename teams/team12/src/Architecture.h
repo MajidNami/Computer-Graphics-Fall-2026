@@ -16,10 +16,10 @@ struct StadiumShell {
     GLuint plinthTexture = 0;
     GLuint panelAtlas = 0;
     Mesh plinth;
-    Mesh walls;
+    QuadMesh walls;
     Mesh portalFrames;
     std::vector<glm::vec3> mullions;
-    FacadeSectors<Mesh> panels;
+    FacadeSectors<StripMesh> panels;
 };
 
 StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx,

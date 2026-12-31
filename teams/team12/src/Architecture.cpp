@@ -11,7 +11,8 @@ namespace team12 {
 namespace {
 
 constexpr int facadeBays = 48;
-constexpr int facadeRows = 4;
+constexpr int facadeRows = 6;
+constexpr int cushionSteps = 2;
 constexpr int backingSlices = 48;
 constexpr float fullTurn = glm::two_pi<float>();
 constexpr float lowerWallHeight = 4.4f;
@@ -26,25 +27,84 @@ void addBand(Mesh& mesh, glm::vec2 outer, glm::vec2 inner, float a, float b, flo
                     ovalPoint(inner, b), ovalPoint(outer, b)}, low, high);
 }
 
-void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outward,
-                float y, float halfWidth, float halfHeight) {
-    const auto point = [&](float x, float h, float depth) {
-        const auto p = center + tangent * x + outward * depth;
-        return glm::vec3{p.x, y + h, p.y};
-    };
-    const std::array<glm::vec3, 4> front{point(halfWidth, 0.0f, 0.04f),
-        point(0.0f, halfHeight, 0.04f), point(-halfWidth, 0.0f, 0.04f),
-        point(0.0f, -halfHeight, 0.04f)};
-    const auto bulge = point(0.0f, 0.0f, 0.54f);
-    // The four diamond edges map to the four welds of the square texture tile.
-    const std::array<glm::vec2,4> uv{facadePanelUv({1,0}),facadePanelUv({1,1}),
-                                    facadePanelUv({0,1}),facadePanelUv({0,0})};
-    const auto crown = facadePanelUv({.5f,.5f});
-    for (int i = 0; i < 4; ++i) {
-        const int next = (i + 1) % 4;
-        const auto normal = glm::normalize(glm::cross(front[next]-front[i], bulge-front[i]));
-        addSmoothTriangle(mesh, {front[i],normal,uv[i]}, {front[next],normal,uv[next]},
-                          {bulge,normal,crown});
+class CushionEnvelope {
+public:
+    CushionEnvelope(glm::vec2 radii, float springHeight) : radii_(radii), springHeight_(springHeight) {}
+
+    SurfaceVertex sample(float bay, float course) const {
+        // Differentiate the complete envelope on both sides of each weld.
+        // Shared samples retain exactly the same normals at material boundaries.
+        constexpr float delta = .004f;
+        const auto around = position(bay+delta,course)-position(bay-delta,course);
+        const auto up = position(bay,course+delta)-position(bay,course-delta);
+        return {position(bay,course),glm::normalize(glm::cross(up,around))};
+    }
+
+private:
+    glm::vec3 position(float bay, float course) const {
+        const float height = course/facadeRows;
+        const float arch = std::sin(glm::pi<float>()*height);
+        // Alternate the slant of the welds, tapering to straight roof and plinth joins.
+        const float shift = .27f*arch*std::cos(glm::pi<float>()*course);
+        const float shifted = bay+shift;
+        const float angle = wrap(fullTurn*shifted/facadeBays);
+        const float station = std::floor(shifted);
+        const auto axisAt = [](float station) {
+            return ovalPoint({1,1},wrap(fullTurn*station/facadeBays));
+        };
+        const auto axis = ovalPoint({1,1},angle);
+        const auto chord = glm::mix(axisAt(station),axisAt(station+1),shifted-station);
+        const float roundness = glm::smoothstep(0.f,.14f,height)
+                              * (1.f-glm::smoothstep(.86f,1.f,height));
+        const auto base = radii_*glm::mix(chord,axis,roundness);
+        const auto outward = glm::normalize(axis/radii_);
+        // Squared sines give the pressure surface zero slope across every weld.
+        const float across = std::sin(glm::pi<float>()*(bay-std::floor(bay)));
+        const float vertical = std::sin(glm::pi<float>()*(course-std::floor(course)));
+        const float pressure = (.39f+.22f*arch)*across*across*vertical*vertical;
+        const auto p = base+outward*(pressure+.30f*arch-.19f);
+        return {p.x,glm::mix(lowerWallHeight-.02f,springHeight_+.12f,height),p.y};
+    }
+
+    glm::vec2 radii_;
+    float springHeight_;
+};
+
+CushionFinish cushionFinish(int bay, int course) {
+    if (course == 0) return CushionFinish::Base;
+    return (bay+course/2)%7 < 5 ? CushionFinish::Red : CushionFinish::White;
+}
+
+void buildCushions(StadiumShell& shell, glm::vec2 radii, float springHeight) {
+    constexpr int columns = facadeBays*cushionSteps;
+    constexpr int rows = facadeRows*cushionSteps;
+    const CushionEnvelope envelope{radii,springHeight};
+    std::vector<SurfaceVertex> samples(columns*(rows+1));
+    for (int row = 0; row <= rows; ++row) {
+        for (int col = 0; col < columns; ++col) {
+            samples[row*columns+col] = envelope.sample(float(col)/cushionSteps,float(row)/cushionSteps);
+        }
+    }
+
+    static_assert(facadeBays % facadeSectors == 0);
+    for (int row = 0; row < facadeRows; ++row) {
+        for (int col = 0; col < facadeBays; ++col) {
+            const auto finish = static_cast<std::size_t>(cushionFinish(col,row));
+            auto& panel = shell.panels[col/(facadeBays/facadeSectors)][finish];
+            const auto vertex = [&](int u,int v) {
+                const int angular = (col*cushionSteps+u)%columns;
+                auto point = samples[(row*cushionSteps+v)*columns+angular];
+                point.uv = facadePanelUv({float(u)/cushionSteps,float(v)/cushionSteps});
+                return point;
+            };
+            for (int band = 0; band < cushionSteps; ++band) {
+                for (int v = cushionSteps; v >= 0; --v) {
+                    panel.vertices.push_back(vertex(band,v));
+                    panel.vertices.push_back(vertex(band+1,v));
+                }
+                panel.endStrip();
+            }
+        }
     }
 }
 
@@ -73,17 +133,40 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
         addBand(shell.portalFrames, trimOuter, trimInner, right, right + jambAngle, 0.0f, opening.clearHeight);
     }
     std::sort(breaks.begin(), breaks.end());
+    std::vector<float> bottom;
+    bottom.reserve(breaks.size()-1);
     for (std::size_t i = 1; i < breaks.size(); ++i) {
-        const float a = breaks[i - 1], b = breaks[i];
-        const float middle = (a + b) * 0.5f;
+        const float middle = .5f*(breaks[i-1]+breaks[i]);
         float clearHeight = 0.0f;
         for (const auto& opening : layout.shellOpenings) {
-            if (std::abs(std::remainder(middle - opening.angle, fullTurn)) < opening.halfAngle) {
+            if (std::abs(std::remainder(middle-opening.angle,fullTurn)) < opening.halfAngle)
                 clearHeight = opening.clearHeight;
-            }
         }
-        addBand(shell.plinth, radii - glm::vec2{0.08f}, radii - glm::vec2{1.0f},
-                a, b, clearHeight, lowerWallHeight);
+        bottom.push_back(clearHeight);
+    }
+    const auto plinthOuter = radii-glm::vec2{.08f};
+    const auto plinthInner = radii-glm::vec2{1.f};
+    for (std::size_t i = 0; i < bottom.size(); ++i) {
+        const float a = breaks[i], b = breaks[i+1];
+        const float clearHeight = bottom[i];
+        const std::array<glm::vec2,4> outline{ovalPoint(plinthOuter,a),ovalPoint(plinthInner,a),
+                                             ovalPoint(plinthInner,b),ovalPoint(plinthOuter,b)};
+        const auto at = [&](std::size_t corner,float y) {
+            return glm::vec3{outline[corner].x,y,outline[corner].y};
+        };
+        constexpr float top = lowerWallHeight;
+        addQuad(shell.plinth,at(0,top),at(1,top),at(2,top),at(3,top));
+        addQuad(shell.plinth,at(3,clearHeight),at(2,clearHeight),at(1,clearHeight),at(0,clearHeight));
+        addQuad(shell.plinth,at(1,clearHeight),at(2,clearHeight),at(2,top),at(1,top));
+        addQuad(shell.plinth,at(3,clearHeight),at(0,clearHeight),at(0,top),at(3,top));
+        // Adjacent wedges share an enclosed interface. At a portal retain
+        // just the exposed portion of the jamb below the neighboring lintel.
+        const float previous = bottom[(i+bottom.size()-1)%bottom.size()];
+        const float next = bottom[(i+1)%bottom.size()];
+        if (previous > clearHeight)
+            addQuad(shell.plinth,at(0,clearHeight),at(1,clearHeight),at(1,previous),at(0,previous));
+        if (next > clearHeight)
+            addQuad(shell.plinth,at(2,clearHeight),at(3,clearHeight),at(3,next),at(2,next));
         if (clearHeight == 0.0f) {
             const auto p = ovalPoint(radii - glm::vec2{0.55f}, a);
             const auto q = ovalPoint(radii - glm::vec2{0.55f}, b);
@@ -134,25 +217,7 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
             shell.mullions.push_back(foot + glm::vec3{0,layout.shellSpringHeight + .20f - lo,0});
         }
     }
-    const float rowHeight = (layout.shellSpringHeight - lowerWallHeight) / facadeRows;
-    for (int row = 0; row < facadeRows; ++row) {
-        for (int section = 0; section < facadeBays; ++section) {
-            const float angle = (section + (row % 2) * 0.5f) * bay;
-            const glm::vec2 tangent = glm::normalize(glm::vec2{-facade.x * std::sin(angle), facade.y * std::cos(angle)});
-            const glm::vec2 outward{tangent.y, -tangent.x};
-            // Positive local X crossed with up points outward.
-            const float halfWidth = glm::length(ovalPoint(facade, angle - bay * 0.5f) -
-                                                ovalPoint(facade, angle + bay * 0.5f)) * 0.46f;
-            const float height = lowerWallHeight + (row + 0.5f) * rowHeight;
-            const auto finish = row == 0 ? CushionFinish::Base :
-                ((section + row / 2) % 7 < 5 ? CushionFinish::Red : CushionFinish::White);
-            static_assert(facadeBays % facadeSectors == 0);
-            const auto sector = section/(facadeBays/facadeSectors);
-            auto& panels = shell.panels[sector][static_cast<std::size_t>(finish)];
-            addCushion(panels, ovalPoint(facade, angle), -tangent, outward, height,
-                       halfWidth, rowHeight * (row == 0 || row == facadeRows - 1 ? 0.47f : 0.63f));
-        }
-    }
+    buildCushions(shell,radii,layout.shellSpringHeight);
     return shell;
 }
 

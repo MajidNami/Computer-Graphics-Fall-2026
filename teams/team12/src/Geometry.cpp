@@ -1,5 +1,6 @@
 #include "Geometry.h"
 
+#include <cassert>
 #include <cmath>
 #include <citylab/CityLab.h>
 
@@ -58,6 +59,13 @@ void addQuad(Mesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
     addTriangle(mesh, a, c, d);
 }
 
+void addQuad(QuadMesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
+    const auto cross = glm::cross(b-a,c-a);
+    if (glm::dot(cross,cross) <= 1e-14f) return;
+    const auto normal = glm::normalize(cross);
+    mesh.push_back({{{a,normal},{b,normal},{c,normal},{d,normal}}});
+}
+
 void addWedge(Mesh& mesh, const std::array<glm::vec2, 4>& outline, float bottom, float top) {
     float signedArea = 0.0f;
     for (int i = 0; i < 4; ++i) {
@@ -80,7 +88,13 @@ void addWedge(Mesh& mesh, const std::array<glm::vec2, 4>& outline, float bottom,
     }
 }
 
-void addGrid(Mesh& mesh, glm::vec3 start, glm::vec3 u, glm::vec3 v, float maxSpacing,
+void StripMesh::endStrip() {
+    [[maybe_unused]] const auto begin = ends.empty() ? 0 : ends.back();
+    assert(vertices.size() >= begin+3);
+    ends.push_back(vertices.size());
+}
+
+void addGrid(StripMesh& mesh, glm::vec3 start, glm::vec3 u, glm::vec3 v, float maxSpacing,
              glm::vec2 uvOrigin, glm::vec2 uvSpan) {
     const int columns = static_cast<int>(std::ceil(glm::length(u) / maxSpacing));
     const int rows = static_cast<int>(std::ceil(glm::length(v) / maxSpacing));
@@ -90,45 +104,123 @@ void addGrid(Mesh& mesh, glm::vec3 start, glm::vec3 u, glm::vec3 v, float maxSpa
         const glm::vec2 t{static_cast<float>(i) / columns, static_cast<float>(j) / rows};
         return {start + t.x * u + t.y * v, normal, uvOrigin + t * uvSpan};
     };
-    for (int j = 0; j < rows; ++j) {
-        for (int i = 0; i < columns; ++i) {
-            const auto a = vertex(i, j);
-            const auto c = vertex(i + 1, j + 1);
-            addSmoothTriangle(mesh, a, vertex(i + 1, j), c);
-            addSmoothTriangle(mesh, a, c, vertex(i, j + 1));
+    assert(mesh.topology == StripTopology::Quads);
+    for (int i = 0; i < columns; ++i) {
+        for (int j = 0; j <= rows; ++j) {
+            mesh.vertices.push_back(vertex(i,j));
+            mesh.vertices.push_back(vertex(i+1,j));
         }
+        mesh.endStrip();
     }
 }
 
+namespace {
+
+void emitVertex(const SurfaceVertex& vertex) {
+    glNormal3fv(&vertex.normal.x);
+    glTexCoord2fv(&vertex.uv.x);
+    glVertex3fv(&vertex.position.x);
+}
+
+void drawTriangleNormals(const SurfaceVertex& a, const SurfaceVertex& b, const SurfaceVertex& c) {
+    if (a.normal == b.normal && b.normal == c.normal) {
+        drawNormal((a.position+b.position+c.position)/3.f,a.normal);
+    } else {
+        for (const auto* vertex : {&a,&b,&c}) drawNormal(vertex->position,vertex->normal);
+    }
+}
+
+template<class Draw>
+void drawNormalBatch(const Draw& draw) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glColor3f(.30f,.95f,1.f);
+    glBegin(GL_LINES);
+    draw();
+    glEnd();
+    glPopAttrib();
+}
+
+}  // namespace
+
 void drawMesh(const Mesh& mesh, const glm::vec3& color) {
     if (showingNormals()) {
-        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-        glDisable(GL_LIGHTING);
-        glDisable(GL_TEXTURE_2D);
-        glColor3f(0.30f, 0.95f, 1.0f);
-        glBegin(GL_LINES);
-        for (const auto& face : mesh) {
-            const auto& [a, b, c] = face.vertices;
-            if (a.normal == b.normal && b.normal == c.normal) {
-                drawNormal((a.position + b.position + c.position) / 3.0f, a.normal);
-            } else {
-                for (const auto& vertex : face.vertices) drawNormal(vertex.position, vertex.normal);
-            }
-        }
-        glEnd();
-        glPopAttrib();
+        drawNormalBatch([&] {
+            for (const auto& face : mesh)
+                drawTriangleNormals(face.vertices[0],face.vertices[1],face.vertices[2]);
+        });
         return;
     }
 
     glColor3fv(&color.x);
     glBegin(GL_TRIANGLES);
     for (const auto& face : mesh) {
-        for (const auto& vertex : face.vertices) {
-            glNormal3fv(&vertex.normal.x);
-            glTexCoord2fv(&vertex.uv.x);
-            glVertex3fv(&vertex.position.x);
-        }
+        for (const auto& vertex : face.vertices) emitVertex(vertex);
     }
+    glEnd();
+}
+
+void drawMesh(const StripMesh& mesh, const glm::vec3& color) {
+    if (mesh.ends.empty()) return;
+    const auto triangles = [&](std::size_t begin,std::size_t end,const auto& emit) {
+        for (auto i = begin; i+3 < end && mesh.topology == StripTopology::Quads; i += 2) {
+            emit(mesh.vertices[i],mesh.vertices[i+1],mesh.vertices[i+3]);
+            emit(mesh.vertices[i],mesh.vertices[i+3],mesh.vertices[i+2]);
+        }
+        if (mesh.topology != StripTopology::Triangles) return;
+        for (auto i = begin+2; i < end; ++i) {
+            const bool odd = (i-begin)%2 != 0;
+            emit(mesh.vertices[i-(odd ? 1 : 2)],mesh.vertices[i-(odd ? 2 : 1)],mesh.vertices[i]);
+        }
+    };
+    std::size_t begin = 0;
+    if (showingNormals()) {
+        drawNormalBatch([&] {
+            for (const auto end : mesh.ends) {
+                triangles(begin,end,drawTriangleNormals);
+                begin = end;
+            }
+        });
+        return;
+    }
+    glColor3fv(&color.x);
+    bool expand = false;
+    for (const auto end : mesh.ends) {
+        if (mesh.topology == StripTopology::Quads || !expand) {
+            glBegin(mesh.topology == StripTopology::Quads ? GL_QUAD_STRIP : GL_TRIANGLE_STRIP);
+            for (auto i = begin; i < end; ++i) emitVertex(mesh.vertices[i]);
+        } else {
+            // Keep adjacent triangle strips independent on display-list
+            // drivers that would otherwise join them with degenerate faces.
+            glBegin(GL_TRIANGLES);
+            triangles(begin,end,[](const SurfaceVertex& a,const SurfaceVertex& b,const SurfaceVertex& c) {
+                emitVertex(a);
+                emitVertex(b);
+                emitVertex(c);
+            });
+        }
+        glEnd();
+        begin = end;
+        expand = !expand;
+    }
+}
+
+void drawMesh(const QuadMesh& mesh, const glm::vec3& color) {
+    if (mesh.empty()) return;
+    if (showingNormals()) {
+        drawNormalBatch([&] {
+            for (const auto& face : mesh) {
+                drawTriangleNormals(face[0],face[1],face[2]);
+                drawTriangleNormals(face[0],face[2],face[3]);
+            }
+        });
+        return;
+    }
+    glColor3fv(&color.x);
+    glBegin(GL_QUADS);
+    for (const auto& face : mesh)
+        for (const auto corner : {1,2,3,0}) emitVertex(face[corner]);
     glEnd();
 }
 

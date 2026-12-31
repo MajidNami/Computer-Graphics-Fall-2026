@@ -182,8 +182,9 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
     const float rise = (profile.crest-profile.base)/seatRows;
     for (const auto span : grandstandSpans(layout,tierIndex,sector)) {
         if (span.end <= span.start) continue;
-        for (std::size_t level = 0; level < stand.strips.size(); ++level) {
-            auto& mesh = stand.strips[level];
+        for (std::size_t level = 0; level < stand.pans.size(); ++level) {
+            auto& pans = stand.pans[level];
+            auto& risers = stand.risers[level];
             const int segments = stripSegments(span,inner,level != 0);
             if (tierIndex == 0) {
                 auto& concrete = stand.lowerWalls[level];
@@ -215,28 +216,37 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
                     cheeks(hinge,front+depth,row*rise,(row+1)*rise);
                 }
             }
-            for (int i = 0; i < segments; ++i) {
-                const float a = segmentAngle(span,i,segments);
-                const float b = segmentAngle(span,i+1,segments);
-                const float u = a/quarter-sector, nextU = b/quarter-sector;
-                const auto panel = [&](float front, float back, float bottom, float top,
-                                       float v0, float v1) {
-                    const auto low = pointOnStrip(a,front,bottom);
-                    const auto nextLow = pointOnStrip(b,front,bottom);
-                    const auto high = pointOnStrip(a,back,top);
-                    const auto nextHigh = pointOnStrip(b,back,top);
+            for (int row = 0; row < seatRows; ++row) {
+                const float front = profile.front+row*depth;
+                const float hinge = front+panDepth*depth;
+                const float floor = row*rise;
+                const float bottom = deckUv(tierIndex,float(row)/seatRows);
+                const float fold = deckUv(tierIndex,(row+panUvDepth)/seatRows);
+                const float top = deckUv(tierIndex,float(row+1)/seatRows);
+                constexpr glm::vec3 up{0,1,0};
+                // Each pan is horizontal, with identical joint normals and
+                // UVs on both sides of each angular boundary.
+                for (int i = segments; i >= 0; --i) {
+                    const float angle = segmentAngle(span,i,segments);
+                    const float u = angle/quarter-sector;
+                    pans.vertices.push_back({pointOnStrip(angle,front,floor),up,{u,bottom}});
+                    pans.vertices.push_back({pointOnStrip(angle,hinge,floor),up,{u,fold}});
+                }
+                pans.endStrip();
+                for (int i = 0; i < segments; ++i) {
+                    const float a = segmentAngle(span,i,segments);
+                    const float b = segmentAngle(span,i+1,segments);
+                    const float u = a/quarter-sector, nextU = b/quarter-sector;
+                    const auto low = pointOnStrip(a,hinge,floor);
+                    const auto nextLow = pointOnStrip(b,hinge,floor);
+                    const auto high = pointOnStrip(a,front+depth,(row+1)*rise);
+                    const auto nextHigh = pointOnStrip(b,front+depth,(row+1)*rise);
                     const auto n = glm::normalize(glm::cross(nextLow-low,high-low));
-                    addSmoothTriangle(mesh,{low,n,{u,v0}},{nextLow,n,{nextU,v0}},{nextHigh,n,{nextU,v1}});
-                    addSmoothTriangle(mesh,{low,n,{u,v0}},{nextHigh,n,{nextU,v1}},{high,n,{u,v1}});
-                };
-                for (int row = 0; row < seatRows; ++row) {
-                    const float front = profile.front+row*depth;
-                    const float hinge = front+panDepth*depth;
-                    const float bottom = deckUv(tierIndex,float(row)/seatRows);
-                    const float fold = deckUv(tierIndex,(row+panUvDepth)/seatRows);
-                    const float top = deckUv(tierIndex,float(row+1)/seatRows);
-                    panel(front,hinge,row*rise,row*rise,bottom,fold);
-                    panel(hinge,front+depth,row*rise,(row+1)*rise,fold,top);
+                    // The riser follows two different ellipse radii. Keep its
+                    // original triangle diagonal and per-segment normal.
+                    addSmoothTriangle(risers,{low,n,{u,fold}},{nextLow,n,{nextU,fold}},
+                                      {nextHigh,n,{nextU,top}});
+                    addSmoothTriangle(risers,{low,n,{u,fold}},{nextHigh,n,{nextU,top}},{high,n,{u,top}});
                 }
             }
         }
@@ -278,7 +288,7 @@ void drawGrandstand(const SeatingBowl& bowl, bool coarse) {
                 const ScopedMaterial concrete{matte};
                 drawMesh(stand.lowerWalls[coarse],palette::concrete);
             }
-            drawTexturedMesh(stand.strips[coarse],palette::facadeRed,bowl.seatAtlas);
+            drawTexturedMesh(stand.pans[coarse],stand.risers[coarse],palette::facadeRed,bowl.seatAtlas);
             drawMesh(stand.soffit,{.092f,.105f,.134f});
             drawMesh(stand.fascia,{.024f,.18f,.59f});
             drawAdvert(stand.fasciaWords,bowl.adverts,{.92f,.96f,1.f});
@@ -449,13 +459,19 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
         }
     }
     buildStairs(bowl, layout, ctx);
-    [[maybe_unused]] std::size_t vertices = 3*(bowl.stairs.size()+bowl.rails.size());
-    for (const auto& tier : bowl.grandstand)
-        for (const auto& sector : tier.sectors)
-            vertices += 3 * (sector.strips[0].size()+sector.lowerWalls[0].size()+sector.fascia.size()
-                             +sector.soffit.size()+sector.fasciaWords.size());
-    for (const auto& mesh : bowl.spectators.front()) vertices += 3 * mesh.size();
-    assert(vertices <= vertexBudget::seating);
+    for (std::size_t level = 0; level < bowl.spectators.size(); ++level) {
+        // CityLab counts rendered triangle corners rather than glVertex calls.
+        [[maybe_unused]] std::size_t vertices = 6*(bowl.stairs.size()+bowl.rails.size());
+        for (const auto& tier : bowl.grandstand) {
+            for (const auto& sector : tier.sectors) {
+                vertices += sector.pans[level].triangleVertices()
+                          + 3*(sector.risers[level].size()+sector.soffit.size()+sector.fasciaWords.size())
+                          + 6*(sector.lowerWalls[level].size()+sector.fascia.size());
+            }
+        }
+        for (const auto& mesh : bowl.spectators[level]) vertices += 6*mesh.size();
+        assert(vertices <= vertexBudget::seating);
+    }
     return bowl;
 }
 
