@@ -73,6 +73,39 @@ void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
     }
 }
 
+void checkNorthAccess(const TestContext& ctx, const team12::StadiumLayout& layout) {
+    glm::vec3 access = layout.stadiumCenter+glm::vec3{-.85f,0,-39.f};
+    const auto reach = [&](glm::vec2 p,float height) {
+        const auto dest = p+glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
+        const auto step = dest-glm::vec2{access.x,access.z};
+        const int steps = std::max(1,int(std::ceil(glm::length(step)/.04f)));
+        for (int i = 0; i < steps; ++i) access = ctx.world.move(access,step/float(steps));
+        if (glm::distance(glm::vec2{access.x,access.z},dest)>.12f ||
+           std::abs(access.y-height)>.10f) {
+            std::cerr << "Blocked access at " << access.x-layout.stadiumCenter.x << ','
+                      << access.y << ',' << access.z-layout.stadiumCenter.z << " toward "
+                      << p.x << ',' << height << ',' << p.y << std::endl;
+            throw std::runtime_error("upper tier accessibility");
+        }
+    };
+    reach({-.85f,-25.5f},0);
+    reach({-3.68f,-25.5f},0);
+    reach({-8.31f,-25.5f},6.48f*9.f/17.f+.02f);
+    reach({-8.31f,-27.1f},6.48f*9.f/17.f+.02f);
+    reach({-3.68f,-27.1f},6.5f);
+    reach({-3.68f,-31.18f},6.5f);
+    reach({-3.68f,-35.76f},10.79f);
+    reach({-4.45f,-35.76f},10.79f);
+    reach({-3.68f,-35.76f},10.79f);
+    reach({-3.68f,-27.1f},6.5f);
+    reach({-8.31f,-27.1f},6.48f*9.f/17.f+.02f);
+    reach({-8.31f,-25.5f},6.48f*9.f/17.f+.02f);
+    reach({-3.68f,-25.5f},0);
+    reach({1.03f,-25.5f},0);
+    std::cout << "North entrance, switchback, middle tier, row seating and level viewing bay pass." << std::endl;
+
+}
+
 float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebration,
            team12::Shot attempt, team12::Scorer expected, float dt) {
     float first = -1;
@@ -377,6 +410,7 @@ int main() try {
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
+    checkNorthAccess(ctx,layout);
     // Climb the stair side of the street-facing aisle from the apron.
     glm::vec3 feet = layout.stadiumCenter + glm::vec3{-1.10f,0.f,28.30f};
     float landingHeight = 0.f;

@@ -35,6 +35,7 @@ struct SeatingBowl {
     std::array<GrandstandTier,3> grandstand;
     QuadMesh stairs;
     QuadMesh rails;
+    QuadMesh viewingBay, viewingMarks;
     std::array<std::array<QuadMesh,8>,2> spectators;
     GLuint seatAtlas = 0;
     GLuint adverts = 0;
