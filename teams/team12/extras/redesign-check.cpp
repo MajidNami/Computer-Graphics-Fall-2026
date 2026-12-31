@@ -98,11 +98,24 @@ void checkNorthAccess(const TestContext& ctx, const team12::StadiumLayout& layou
     reach({-4.45f,-35.76f},10.79f);
     reach({-3.68f,-35.76f},10.79f);
     reach({-3.68f,-27.1f},6.5f);
+    reach({-3.68f,-25.5f},6.5f);
+    reach({-8.31f,-25.5f},9.6f);
+    reach({-8.31f,-27.1f},9.6f);
+    reach({-3.68f,-27.1f},12.7f);
+    reach({-3.68f,-31.48f},12.7f);
+    reach({-3.68f,-35.82f},17.39f);
+    reach({-4.45f,-35.82f},17.39f);
+    reach({-3.68f,-35.82f},17.39f);
+    reach({-3.68f,-27.1f},12.7f);
+    reach({-8.31f,-27.1f},9.6f);
+    reach({-8.31f,-25.5f},9.6f);
+    reach({-3.68f,-25.5f},6.5f);
+    reach({-3.68f,-27.1f},6.5f);
     reach({-8.31f,-27.1f},6.48f*9.f/17.f+.02f);
     reach({-8.31f,-25.5f},6.48f*9.f/17.f+.02f);
     reach({-3.68f,-25.5f},0);
     reach({1.03f,-25.5f},0);
-    std::cout << "North entrance, switchback, middle tier, row seating and level viewing bay pass." << std::endl;
+    std::cout << "North entrance, switchback, both upper tiers, row seating and level viewing bay pass." << std::endl;
 
 }
 

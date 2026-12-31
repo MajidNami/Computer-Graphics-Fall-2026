@@ -84,7 +84,7 @@ constexpr std::array<DeckProfile,3> deckProfiles{{
     {rearLimit-4.47f,rearLimit,12.70f,18.05f,7.62f-rearLimit},
 }};
 
-constexpr int highestWalkableTier = 1;
+constexpr int highestWalkableTier = 2;
 constexpr int northWestSector = 2;
 constexpr float bridgeCenterX = -3.70f;
 constexpr float bridgeHalfWidth = .825f;
@@ -490,6 +490,7 @@ void addNorthStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Con
     };
     const auto platform = [&](float x0,float x1,float z0,float z1,float y) {
         solidTop(x0,x1,z0,z1,y);
+        addQuad(bowl.stairs,{x1,y-.13f,z1},{x0,y-.13f,z1},{x0,y-.13f,z0},{x1,y-.13f,z0});
         addQuad(bowl.stairs,{x0,y-.13f,z1},{x1,y-.13f,z1},{x1,y,z1},{x0,y,z1});
         addQuad(bowl.stairs,{x1,y-.13f,z0},{x0,y-.13f,z0},{x0,y,z0},{x1,y,z0});
         addQuad(bowl.stairs,{x0,y-.13f,z0},{x0,y-.13f,z1},{x0,y,z1},{x0,y,z0});
@@ -509,6 +510,10 @@ void addNorthStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Con
         }
     };
     const auto flight = [&](float from,float to,float z0,float z1,float bottom,float top,int steps) {
+        const glm::vec3 a0{from,bottom-.14f,z0}, a1{from,bottom-.14f,z1};
+        const glm::vec3 b0{to,top-.14f,z0}, b1{to,top-.14f,z1};
+        if (to > from) addQuad(bowl.stairs,a0,b0,b1,a1);
+        else addQuad(bowl.stairs,a1,b1,b0,a0);
         const float rise = (top-bottom)/steps;
         for (int i = 0; i < steps; ++i) {
             const float a = glm::mix(from,to,float(i)/steps);
@@ -546,10 +551,13 @@ void addNorthStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Con
     for (int tier = 1; tier <= highestWalkableTier; ++tier) {
         const auto& profile = deckProfiles[tier];
         const float base = tier == 1 ? .02f : deckProfiles[tier-1].base;
-        const float turnHeight = glm::mix(base,profile.base,9.f/17.f);
-        flight(core.start,core.turn,core.divider,core.south,base,turnHeight,9);
+        const int firstFlightSteps = tier == 1 ? 9 : 8;
+        constexpr int secondFlightSteps = 8;
+        const float turnHeight = glm::mix(base,profile.base,
+            float(firstFlightSteps)/(firstFlightSteps+secondFlightSteps));
+        flight(core.start,core.turn,core.divider,core.south,base,turnHeight,firstFlightSteps);
         platform(core.west,core.turn,core.north,core.south,turnHeight);
-        flight(core.turn,core.start,core.north,core.divider,turnHeight,profile.base,8);
+        flight(core.turn,core.start,core.north,core.divider,turnHeight,profile.base,secondFlightSteps);
         platform(core.start,core.east,furthest(tier,profile.front)-.12f,core.south,profile.base);
         guard({core.start,base,core.south},{core.turn,turnHeight,core.south});
         guard({core.start,base,core.divider},{core.turn,turnHeight,core.divider});
@@ -579,6 +587,12 @@ void addNorthStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Con
                 const auto p = point(a,aisle.start,y), q = point(a,aisle.end,y);
                 const auto r = point(b,aisle.end,y), t = point(b,aisle.start,y);
                 addQuad(bowl.stairs,p,q,r,t);
+                constexpr float nosingDepth = .035f;
+                const auto stripEnd = [&](float angle) {
+                    return point(a+nosingDepth,angle,y+.002f);
+                };
+                const glm::vec3 lift{0,.002f,0};
+                addQuad(bowl.rails,p+lift,q+lift,stripEnd(aisle.end),stripEnd(aisle.start));
                 // The first tread reaches into both neighboring row entries
                 // at pan height. The uphill half stays inside the stair bay.
                 const float entry = i == 0 ? .57f : 0.f;
