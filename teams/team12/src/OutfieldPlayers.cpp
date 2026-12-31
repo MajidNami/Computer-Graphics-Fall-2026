@@ -1,6 +1,11 @@
 #include "OutfieldPlayers.h"
 
+#include <algorithm>
 #include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "Animation.h"
 #include <string_view>
 
 #include "Materials.h"
@@ -13,6 +18,11 @@ namespace {
 constexpr float hipHeight = .96f;
 constexpr float thighLength = .42f;
 constexpr float shinLength = .43f;
+constexpr float legSocket = .104f;
+constexpr float hipInset = .004f;
+constexpr glm::vec3 toe{0,-.109f,.180f};
+constexpr float strikeAnkleReach = .378f;
+constexpr float strikePitch = -14.f;
 constexpr float upperArmLength = .28f;
 constexpr float forearmLength = .25f;
 
@@ -25,12 +35,12 @@ struct Player {
 };
 
 constexpr std::array<Player,OutfieldPlayers::count> players{{
-    {{-.41f,.67f},1.82f,{.66f,.43f,.29f},{.16f,.09f,.055f},"9"},
-    {{-.08f,-.62f},1.76f,{.39f,.24f,.16f},{.048f,.031f,.024f},"6"},
-    {{.42f,.68f},1.88f,{.78f,.57f,.42f},{.22f,.13f,.069f},"25"},
-    {{.57f,-.62f},1.79f,{.56f,.34f,.23f},{.088f,.061f,.044f},"8"},
-    {{.20f,.72f},1.85f,{.31f,.19f,.13f},{.044f,.031f,.028f},"19"},
-    {{-.44f,-.70f},1.73f,{.72f,.49f,.33f},{.115f,.065f,.039f},"11"},
+    {{.64f,.075f},1.82f,{.66f,.43f,.29f},{.16f,.09f,.055f},"9"},
+    {{-.054f,-.065f},1.76f,{.39f,.24f,.16f},{.048f,.031f,.024f},"6"},
+    {{.272f,-.038f},1.88f,{.78f,.57f,.42f},{.22f,.13f,.069f},"25"},
+    {{.054f,.065f},1.79f,{.56f,.34f,.23f},{.088f,.061f,.044f},"8"},
+    {{-.64f,-.075f},1.85f,{.31f,.19f,.13f},{.044f,.031f,.028f},"19"},
+    {{-.272f,.038f},1.73f,{.72f,.49f,.33f},{.115f,.065f,.039f},"11"},
 }};
 
 struct Kit {
@@ -198,7 +208,7 @@ void OutfieldPlayers::drawPlayer(std::size_t index) const {
     const ScopedMatrix root;
     move(pose.position);
     glRotatef(pose.heading,0,1,0);
-    const float scale = player.height/1.803f;
+    const float scale = modelScale(index);
     glScalef(scale,scale,scale);
     move({0,hipHeight,0});
     drawPart(Part::Hips,kit.shorts);
@@ -236,7 +246,7 @@ void OutfieldPlayers::drawPlayer(std::size_t index) const {
         const auto& leg = pose.legs[limb];
         const float side = limb == 0 ? -1.f : 1.f;
         const ScopedMatrix hip;
-        move({side*.104f,-.004f,0});
+        move({side*legSocket,-hipInset,0});
         rotate(leg.hip);
         drawPart(Part::Thigh,kit.shorts);
         move({0,-thighLength,0});
@@ -247,6 +257,117 @@ void OutfieldPlayers::drawPlayer(std::size_t index) const {
         rotate(leg.ankle);
         drawPart(Part::Boot,{.092f,.10f,.12f});
     }
+}
+
+float OutfieldPlayers::modelScale(std::size_t player) {
+    return players[player].height/1.803f;
+}
+
+namespace {
+
+glm::vec3 pitchedToe(float degrees) {
+    const auto angle = glm::radians(degrees);
+    return {0,toe.y*std::cos(angle)-toe.z*std::sin(angle),
+             toe.y*std::sin(angle)+toe.z*std::cos(angle)};
+}
+
+// Solve the knee-back branch of a two-link leg in the sagittal plane.
+LegPose ankleAt(float scale, float rootY, glm::vec2 target, float bootPitch) {
+    const float down = hipHeight-hipInset-(target.x-rootY)/scale;
+    const float forward = target.y/scale;
+    const float reach2 = down*down + forward*forward;
+    const float cosine = glm::clamp((reach2-thighLength*thighLength-shinLength*shinLength)
+                                      /(2.f*thighLength*shinLength),-1.f,1.f);
+    const float bend = std::acos(cosine);
+    const float hip = std::atan2(-forward,down) -
+        std::atan2(shinLength*std::sin(bend),thighLength+shinLength*cosine);
+    const float hipDeg = glm::degrees(hip), kneeDeg = glm::degrees(bend);
+    return {{hipDeg,0,0},kneeDeg,{bootPitch-hipDeg-kneeDeg,0,0}};
+}
+
+LegPose blendLeg(LegPose from, LegPose to, float weight) {
+    return {glm::mix(from.hip,to.hip,weight),glm::mix(from.knee,to.knee,weight),
+            glm::mix(from.ankle,to.ankle,weight)};
+}
+
+}  // namespace
+
+glm::vec2 OutfieldPlayers::strikeOffset(std::size_t player, float ballRadius) {
+    const float scale = modelScale(player);
+    // Keep a few millimetres between the toe tip and the sphere at release.
+    return {legSocket*scale,(strikeAnkleReach+pitchedToe(strikePitch).z)*scale+ballRadius+.008f};
+}
+
+void OutfieldPlayers::poseStride(PlayerPose& pose, std::size_t player, float speed, float distance) {
+    constexpr float cycleMetres = 2.12f;
+    constexpr float stanceFraction = .39f;
+    const float scale = modelScale(player);
+    const float stride = cycleMetres*scale;
+    const float blend = smoothUnit(speed/2.0f);
+    const float phase = distance/stride;
+    pose.position.y += blend*scale*(-.125f+.023f*(1.f-std::cos(2.f*glm::two_pi<float>()*phase)));
+    pose.torso.x += 11.f*blend;
+    for (std::size_t limb = 0; limb < 2; ++limb) {
+        const float u = phase+.5f*float(limb)-std::floor(phase+.5f*float(limb));
+        const float travel = stride*stanceFraction;
+        const float swing = glm::clamp((u-stanceFraction)/(1.f-stanceFraction),0.f,1.f);
+        // During stance the foot moves back exactly as far as the root moves forward.
+        const float reach = u < stanceFraction ? .5f*travel-u*stride
+            : travel*(smoothUnit(swing)-.5f);
+        const float lift = .24f*scale*std::sin(glm::pi<float>()*swing)*std::sin(glm::pi<float>()*swing);
+        const glm::vec2 ankle{.001f-toe.y*scale+blend*lift,blend*reach};
+        pose.legs[limb] = blendLeg(pose.legs[limb],ankleAt(scale,pose.position.y,ankle,0),blend);
+        const float counterSwing = std::cos(glm::two_pi<float>()*(u+.10f));
+        pose.arms[limb].shoulder.x = glm::mix(pose.arms[limb].shoulder.x,37.f*counterSwing,blend);
+        pose.arms[limb].elbow = glm::mix(pose.arms[limb].elbow,-76.f+13.f*counterSwing,blend);
+    }
+}
+
+void OutfieldPlayers::poseKick(PlayerPose& pose, std::size_t player, float sinceRelease, float ballRadius) {
+    constexpr float windup = .30f, follow = .18f, settle = .52f;
+    if (sinceRelease < -windup || sinceRelease >= settle) return;
+    const float scale = modelScale(player);
+    const float weight = smoothUnit((sinceRelease+windup)/.16f) *
+        (1.f-smoothUnit((sinceRelease-.20f)/(settle-.20f)));
+    const float lift = ballRadius-pitchedToe(strikePitch).y*scale;
+    const glm::vec2 backswing{.22f*scale,-.25f*scale};
+    const glm::vec2 contact{lift,strikeAnkleReach*scale};
+    const glm::vec2 followThrough{.31f*scale,.48f*scale};
+    const glm::vec2 home{.001f-toe.y*scale,.035f};
+    const auto foot = sinceRelease < 0.f
+        ? glm::mix(backswing,contact,smoothUnit((sinceRelease+.16f)/.16f))
+        : sinceRelease < follow
+            ? glm::mix(contact,followThrough,smoothUnit(sinceRelease/follow))
+            : glm::mix(followThrough,home,smoothUnit((sinceRelease-follow)/(settle-follow)));
+    const float footPitch = sinceRelease < 0.f
+        ? glm::mix(21.f,strikePitch,smoothUnit((sinceRelease+.16f)/.16f))
+        : glm::mix(strikePitch,-22.f,smoothUnit(sinceRelease/follow));
+    pose.position.y -= .051f*scale*weight;
+    pose.legs[1] = blendLeg(pose.legs[1],ankleAt(scale,pose.position.y,foot,footPitch),weight);
+    pose.legs[0] = blendLeg(pose.legs[0],
+        ankleAt(scale,pose.position.y,{.001f-toe.y*scale,.145f*scale},0.f),weight);
+    pose.torso.x += weight*(sinceRelease < 0.f
+        ? glm::mix(-9.f,14.f,smoothUnit((sinceRelease+.16f)/.16f)) : 14.f);
+    pose.arms[0].shoulder = glm::mix(pose.arms[0].shoulder,glm::vec3{-24.f,-7.f,-39.f},weight);
+    pose.arms[1].shoulder = glm::mix(pose.arms[1].shoulder,glm::vec3{17.f,2.f,27.f},weight);
+}
+
+glm::vec3 OutfieldPlayers::rightToe(const PlayerPose& pose, std::size_t player) {
+    const auto euler = [](glm::mat4 m, glm::vec3 angles) {
+        m = glm::rotate(m,glm::radians(angles.z),glm::vec3{0,0,1});
+        m = glm::rotate(m,glm::radians(angles.y),glm::vec3{0,1,0});
+        return glm::rotate(m,glm::radians(angles.x),glm::vec3{1,0,0});
+    };
+    auto m = glm::translate(glm::mat4{1},pose.position);
+    m = glm::rotate(m,glm::radians(pose.heading),glm::vec3{0,1,0});
+    m = glm::scale(m,glm::vec3{modelScale(player)});
+    m = glm::translate(m,glm::vec3{legSocket,hipHeight-hipInset,0});
+    m = euler(m,pose.legs[1].hip);
+    m = glm::translate(m,glm::vec3{0,-thighLength,0});
+    m = glm::rotate(m,glm::radians(pose.legs[1].knee),glm::vec3{1,0,0});
+    m = glm::translate(m,glm::vec3{0,-shinLength,0});
+    m = euler(m,pose.legs[1].ankle);
+    return glm::vec3(m*glm::vec4{toe,1});
 }
 
 void OutfieldPlayers::draw() const {

@@ -76,10 +76,12 @@ void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
 float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebration,
            team12::Shot attempt, team12::Scorer expected, float dt) {
     float first = -1;
-    const int steps = static_cast<int>(std::ceil(13.0f/dt));
+    bool netMoved = false;
+    const int steps = static_cast<int>(std::ceil((team12::matchTiming::cycleSeconds+team12::matchTiming::preparationSeconds+.2f)/dt));
     for (int i = 0; i < steps; ++i) {
         const auto event = match.update(dt,i == 0 ? attempt : team12::Shot::None);
         celebration.update(dt,event);
+        netMoved |= std::abs(match.netDeflection()) > .002f;
         if (event.scorer != team12::Scorer::None) {
             require(first < 0 && event.scorer == expected,"wrong scorer or duplicate score event");
             first = (i+1)*dt-event.age;
@@ -87,6 +89,7 @@ float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebratio
         }
     }
     require((first >= 0) == (expected != team12::Scorer::None),"incorrect goal classification");
+    require(netMoved == (expected != team12::Scorer::None),"goal-net response did not match the outcome");
     require(!celebration.active() && celebration.strength() == 0,"did not restore normal state");
     require(std::abs(match.ballPosition().x) < .001f && std::abs(match.ballPosition().z) < .001f,
             "ball did not return to midfield");
@@ -98,15 +101,26 @@ void checkShotHandoff(team12::MatchAnimation& match, float dt, bool queueBayern)
     using team12::Shot;
     match.reset();
     const auto kickoff = match.ballPosition();
+    const auto formation = match.playerPoses();
     auto last = kickoff;
     std::vector<Scorer> scorers;
+    team12::StadiumCelebration celebration;
+    auto previousPhase = match.phase();
     float secondGoal = 0.0f;
     const int requestStep = static_cast<int>(std::ceil(8.0f / dt));
-    const int steps = static_cast<int>(std::ceil(22.0f / dt));
+    const int steps = static_cast<int>(std::ceil(24.0f / dt));
     for (int i = 0; i < steps; ++i) {
         Shot request = i == 0 ? Shot::Barcelona : Shot::None;
+        // An older queued miss must yield to the later manual Bayern request.
+        if (queueBayern && i == requestStep-2) request = Shot::Wide;
         if (queueBayern && i == requestStep) request = Shot::Bayern;
         const auto event = match.update(dt, request);
+        celebration.update(dt,event);
+        if (previousPhase != team12::MatchPhase::Preparation &&
+            match.phase() == team12::MatchPhase::Preparation && !scorers.empty()) {
+            require(celebration.strength() == 0.f,"new buildup interrupted a celebration");
+        }
+        previousPhase = match.phase();
         const auto position = match.ballPosition();
         require(glm::distance(position, last) <= 32.0f * dt, "ball jumped between frames");
         last = position;
@@ -116,13 +130,18 @@ void checkShotHandoff(team12::MatchAnimation& match, float dt, bool queueBayern)
         }
     }
     require(scorers == std::vector<Scorer>{Scorer::Barcelona, Scorer::Bayern}, "wrong shot handoff");
-    require((secondGoal < 19.0f) == queueBayern, "queued shot did not bypass the automatic wait");
+    require((secondGoal < 19.0f+team12::matchTiming::preparationSeconds) == queueBayern, "queued shot did not bypass the automatic wait");
 
     match.reset();
     match.update(dt, Shot::Bayern);
     match.update(dt, Shot::Barcelona);
     match.reset();
     require(match.ballPosition() == kickoff, "reset did not restore the kickoff position");
+    for (std::size_t i = 0; i < formation.size(); ++i) {
+        const auto& pose = match.playerPoses()[i];
+        require(pose.position == formation[i].position && pose.heading == formation[i].heading &&
+                pose.legs[0].hip == formation[i].legs[0].hip,"reset did not restore an outfield player");
+    }
     require(match.update(1.0f, Shot::None).scorer == Scorer::None && match.ballPosition() == kickoff,
             "reset did not clear the queued shot");
 }
@@ -172,6 +191,72 @@ void checkAutomaticPlay(team12::MatchAnimation& match, float dt) {
     }
     require(scorers == std::vector<Scorer>{Scorer::Bayern, Scorer::Barcelona, Scorer::Bayern, Scorer::Barcelona},
             "automatic goals did not alternate teams");
+}
+
+
+void checkChoreography(team12::MatchAnimation& match, const team12::StadiumLayout& layout) {
+    using namespace team12;
+    using namespace matchTiming;
+    const auto flat = [](glm::vec3 p) { return glm::vec2{p.x,p.z}; };
+    const std::array<Shot,5> outcomes{Shot::Bayern,Shot::Barcelona,Shot::Post,Shot::Crossbar,Shot::Wide};
+    const std::array<float,3> releases{0.f,firstPassSeconds,shotStartSeconds};
+    const auto half = layout.pitch.size*.5f;
+    float minPlayers = 100.f, minBall = 100.f, peakSpeed = 0.f;
+    float minToe = 100.f, maxContact = 0.f, minContact = 100.f;
+    match.reset();
+    const auto kickoff = match.playerPoses();
+    for (int attack = 0; attack < 60; ++attack) {
+        const auto shot = outcomes[attack%outcomes.size()];
+        const std::array<std::size_t,3> active = shot == Shot::Barcelona
+            ? std::array<std::size_t,3>{3,5,4} : std::array<std::size_t,3>{1,2,0};
+        match.update(0.f,shot);
+        require(match.phase() == MatchPhase::Preparation,"manual shot must start with anticipation");
+        auto last = match.playerPoses();
+        int contact = 0;
+        constexpr float sampleSeconds = .0125f;
+        const int maxSteps = static_cast<int>(std::ceil((preparationSeconds+cycleSeconds)/sampleSeconds))+8;
+        for (int step = 0; step < maxSteps && match.phase() != MatchPhase::Initial; ++step) {
+            const float now = match.sequenceSeconds();
+            float dt = sampleSeconds;
+            if (contact < 3 && now+dt >= releases[contact])
+                dt = releases[contact]-now;
+            match.update(dt,Shot::None);
+            const auto poses = match.playerPoses();
+            const auto ball = match.ballPosition();
+            for (std::size_t i = 0; i < poses.size(); ++i) {
+                const auto p = flat(poses[i].position);
+                require(std::abs(p.x) < half.x-2.f && std::abs(p.y) < half.y-2.f,"outfield left play");
+                minBall = std::min(minBall,glm::distance(p,flat(ball)));
+                const float toe = glm::distance(OutfieldPlayers::rightToe(poses[i],i),ball);
+                minToe = std::min(minToe,toe);
+                if (dt > .0001f) peakSpeed = std::max(peakSpeed,glm::distance(p,flat(last[i].position))/dt);
+                for (std::size_t j = i+1; j < poses.size(); ++j)
+                    minPlayers = std::min(minPlayers,glm::distance(p,flat(poses[j].position)));
+            }
+            if (contact < 3 && match.sequenceSeconds() >= releases[contact]-1e-6f) {
+                const auto player = active[contact];
+                const float d = glm::distance(OutfieldPlayers::rightToe(poses[player],player),ball);
+                maxContact = std::max(maxContact,d);
+                minContact = std::min(minContact,d);
+                ++contact;
+            }
+            last = poses;
+        }
+        require(contact == 3,"missed player release event");
+        require(match.phase() == MatchPhase::Initial,"the sequence did not finish");
+        for (std::size_t i = 0; i < kickoff.size(); ++i)
+            require(glm::distance(match.playerPoses()[i].position,kickoff[i].position)<.001f,
+                    "recovery did not end at formation");
+    }
+    constexpr float matchBallRadius = .14f;
+    require(minPlayers > 1.f && minBall > .38f,"player or ball spacing");
+    require(minToe >= matchBallRadius-.003f,"boot penetrated the ball");
+    require(minContact >= matchBallRadius && maxContact <= matchBallRadius+.012f,
+            "release and kicking toe are out of sync");
+    require(peakSpeed < 9.f,"outfield sprint speed");
+    std::cout << "60 sequences: minimum player gap " << minPlayers << " m, ball-root gap " << minBall
+              << " m, toe distance at release " << minContact << ".." << maxContact
+              << " m, peak speed " << peakSpeed << " m/s\n";
 }
 
 void checkCameraTracking(team12::MatchAnimation& match, team12::StadiumLayout layout, float dt) {
@@ -264,10 +349,11 @@ int main() try {
     const auto pitch = team12::makePitch(layout);
     team12::MatchAnimation match;
     match.init(layout,pitch);
+    checkChoreography(match,layout);
     using team12::Scorer;
     using team12::Shot;
     float previous = 0;
-    for (float dt : {.1f,.008f}) {
+    for (float dt : {.1f,1.f/60.f,.008f}) {
         team12::StadiumCelebration celebration;
         match.reset();
         const float first = shot(match,celebration,Shot::Bayern,Scorer::Bayern,dt);
@@ -285,8 +371,8 @@ int main() try {
         checkCameraTracking(match, layout, dt);
     }
     std::cout << "Alternating goals, randomized passes, misses, midfield return, shot handoffs and reset pass"
-                 " (dt=0.1 and 0.008 s)\n";
-    std::cout << "Both cameras track the ball, Spidercam follows play and cruise holds 2 m/s at both timesteps\n";
+                 " (10, 60 and 125 Hz)\n";
+    std::cout << "Both cameras track the ball, Spidercam follows play and cruise holds 2 m/s at all three timesteps\n";
 
     auto zone = factory();
     zone->init(ctx);

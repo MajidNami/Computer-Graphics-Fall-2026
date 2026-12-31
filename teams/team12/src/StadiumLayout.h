@@ -52,7 +52,7 @@ inline constexpr int commercialBuildings = 7000;
 inline constexpr int target = 80000;
 inline constexpr int limit = 100000;
 // Peak full-day feedback count after subtracting the fine bowl and its spectators.
-inline constexpr int measuredOutsideBowl = 72137;
+inline constexpr int measuredOutsideBowl = 72305;
 inline constexpr int seating = limit - measuredOutsideBowl;
 static_assert(target < limit);
 }  // namespace vertexBudget

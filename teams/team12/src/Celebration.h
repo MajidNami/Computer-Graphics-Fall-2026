@@ -43,7 +43,7 @@ public:
 
 private:
     static constexpr float recoveryStart = 5;
-    static constexpr float end = 7;
+    static constexpr float end = matchTiming::goalCelebrationSeconds;
 
     void advanceFacade(float seconds, float age) {
         constexpr float riseSeconds = .95f;

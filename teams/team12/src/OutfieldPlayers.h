@@ -34,6 +34,12 @@ public:
     void init(glm::vec2 pitchSize, GLuint numberFont);
     void reset() { poses_ = kickoff_; }
     const Poses& poses() const { return poses_; }
+    const Poses& kickoff() const { return kickoff_; }
+    static float modelScale(std::size_t player);
+    static glm::vec2 strikeOffset(std::size_t player, float ballRadius);
+    static void poseStride(PlayerPose& pose, std::size_t player, float speed, float distance);
+    static void poseKick(PlayerPose& pose, std::size_t player, float sinceRelease, float ballRadius);
+    static glm::vec3 rightToe(const PlayerPose& pose, std::size_t player);
     void setPoses(const Poses& poses) { poses_ = poses; }
     void draw() const;
 
