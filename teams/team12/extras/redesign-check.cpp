@@ -94,26 +94,33 @@ void checkPortalStairs(const TestContext& ctx,const team12::StadiumLayout& layou
         glm::vec3 feet = layout.stadiumCenter+glm::vec3{foot.x+8.5f*outward.x,0,foot.y+8.5f*outward.y};
         moveTo(feet,foot-outward*(north ? 8.1f : 1.8f),0.f);
         for (float side : {-1.58f,1.58f}) {
-            const float start = north ? -8.1f : -1.8f;
-            moveTo(feet,foot+start*outward+side*across,0.f);
             if (north) {
-                moveTo(feet,foot-2.8f*outward+side*across,6.5f);
-                moveTo(feet,foot+1.4f*outward+side*across,6.5f);
-                moveTo(feet,foot+6.05f*outward+side*across,10.79f);
-                moveTo(feet,foot-2.8f*outward+side*across,6.5f);
-                moveTo(feet,foot-2.8f*outward,6.5f);
-                moveTo(feet,foot+1.58f*outward,12.7f);
-                moveTo(feet,foot+6.08f*outward,17.39f);
-                moveTo(feet,foot-2.8f*outward,6.5f);
-                moveTo(feet,foot-2.8f*outward+side*across,6.5f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot+5.9f*outward+side*across,6.5f);
+                moveTo(feet,foot+5.9f*outward,6.5f);
+                moveTo(feet,foot+3.4f*outward,8.64f);
+                moveTo(feet,foot+3.4f*outward+2.15f*across,8.64f);
+                moveTo(feet,foot+3.4f*outward,8.64f);
+                moveTo(feet,foot+1.35f*outward,10.79f);
+                moveTo(feet,foot+1.35f*outward+side*across,10.79f);
+                moveTo(feet,foot+5.95f*outward+side*across,17.38f);
+                moveTo(feet,foot+5.95f*outward+2.2f*across,17.38f);
+                moveTo(feet,foot+5.95f*outward+side*across,17.38f);
+                moveTo(feet,foot+1.35f*outward+side*across,10.79f);
+                moveTo(feet,foot+1.35f*outward,10.79f);
+                moveTo(feet,foot+5.9f*outward,6.5f);
+                moveTo(feet,foot+5.9f*outward+side*across,6.5f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot-.7f*outward,0.f);
             } else {
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
                 moveTo(feet,foot+6.1f*outward+side*across,4.46f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot-.7f*outward,0.f);
             }
-            moveTo(feet,foot+start*outward+side*across,0.f);
-            moveTo(feet,foot+start*outward,0.f);
         }
     }
-    std::cout << "Four clear portals, both flanking flights at each portal and the single north continuation pass."
+    std::cout << "Four clear portals, both flanking flights at each portal and both stacked north flights pass."
               << std::endl;
 }
 

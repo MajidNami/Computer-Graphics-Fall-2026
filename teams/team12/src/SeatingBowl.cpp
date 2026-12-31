@@ -87,7 +87,7 @@ constexpr std::array<DeckProfile,3> deckProfiles{{
 constexpr int northPortal = 3;
 
 constexpr float portalAisleHalfWidth(int tier) {
-    return tier == 1 ? 2.13f : 1.03f;
+    return tier == 1 ? 2.13f : 2.16f;
 }
 
 float northAisleAngle(const StadiumLayout& layout,int tier) {
@@ -407,31 +407,33 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
             return glm::vec3{p.x,y,p.y};
         };
         const auto slab = [&](float a,float b,float left,float right,float low,float y,
-                              float riserBase,float rowEntry = 0.f) {
+                              float riserBase) {
             const auto p = point(a,left,y), q = point(a,right,y);
             const auto r = point(b,right,y), s = point(b,left,y);
             const glm::vec3 drop{0,y-low,0};
             const glm::vec3 riser{0,y-riserBase,0};
             addQuad(bowl.stairs,p,q,r,s);
             if (low > 0.f) addQuad(bowl.stairs,p-drop,s-drop,r-drop,q-drop);
-            addQuad(bowl.stairs,p-riser,q-riser,q,p);
+            if (riserBase < y) addQuad(bowl.stairs,p-riser,q-riser,q,p);
             addQuad(bowl.stairs,s-drop,p-drop,p,s);
             addQuad(bowl.stairs,q-drop,r-drop,r,q);
             const auto origin = layout.stadiumCenter;
-            const glm::vec3 extension{std::abs(across.x)*rowEntry,0,std::abs(across.y)*rowEntry};
-            ctx.addCollider(origin+glm::min(p-drop,r-drop)-extension,origin+glm::max(p,r)+extension);
+            ctx.addCollider(origin+glm::min(p-drop,r-drop),origin+glm::max(p,r));
         };
-        const auto rail = [&](float a,float b,float side,float low,float high) {
-            const auto p = point(a,side,low), q = point(b,side,high);
+        const auto railBetween = [&](glm::vec3 p,glm::vec3 q) {
             const glm::vec3 top{0,.94f,0}, bar{0,.07f,0};
             addQuad(bowl.rails,p+top-bar,q+top-bar,q+top,p+top);
             addQuad(bowl.rails,q+top-bar,p+top-bar,p+top,q+top);
-            const int intervals = std::max(1,int(std::ceil((b-a)/1.15f)));
+            const glm::vec3 run{q.x-p.x,0,q.z-p.z};
+            const int intervals = std::max(1,int(std::ceil(glm::length(run)/1.15f)));
+            const auto width = glm::normalize(run)*.025f;
             for (int i = 0; i <= intervals; ++i) {
                 const auto post = glm::mix(p,q,float(i)/intervals);
-                const glm::vec3 width{outward.x*.025f,0,outward.y*.025f};
                 addQuad(bowl.rails,post-width,post+width,post+width+top,post-width+top);
             }
+        };
+        const auto rail = [&](float a,float b,float side,float low,float high) {
+            railBetween(point(a,side,low),point(b,side,high));
         };
         const auto flight = [&](float a,float b,float left,float right,float bottom,float top,
                                 float maxRise,bool raised) {
@@ -441,14 +443,21 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
                 const float hi = glm::mix(a,b,float(i+1)/count);
                 const float previous = glm::mix(bottom,top,float(i)/count);
                 const float y = glm::mix(bottom,top,float(i+1)/count);
-                slab(lo,hi,left,right,raised ? previous-.12f : 0.f,y,previous);
+                if (a < b) {
+                    slab(lo,hi,left,right,raised ? previous-.12f : 0.f,y,previous);
+                } else {
+                    const float low = raised ? previous-.12f : 0.f;
+                    slab(hi,lo,left,right,low,y,y);
+                    addQuad(bowl.stairs,point(lo,right,previous),point(lo,left,previous),
+                            point(lo,left,y),point(lo,right,y));
+                }
             }
         };
         if (aisle != northPortal) {
             for (float side : {-1.f,1.f}) {
                 const float left = side < 0.f ? -outer : innerEdge;
                 const float right = left+halfWidth;
-                float start = -1.25f, base = 0.f;
+                float start = -.15f, base = 0.f;
                 for (const auto& tier : layout.lowerTreadGroups) {
                     for (int row = 0; row < tier.rows; ++row) {
                         const float landing = tier.firstRowRadii.x-inner.x+(row+.5f)*tier.rowDepth;
@@ -468,42 +477,50 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
 
         const auto& middle = deckProfiles[1];
         const auto& upper = deckProfiles[2];
-        constexpr float northFoot = -7.7f, sharedLanding = -3.3f, upperFoot = -2.35f;
+        constexpr float lowerFoot = .15f, lowerTop = 5.47f, landingRear = 6.22f;
+        constexpr float aisleHalfWidth = .83f, upperFoot = 1.80f, upperTop = 5.55f;
+        const float transitionHeight = middle.base+(middle.crest-middle.base)*.875f;
+        const float upperRearHeight = upper.base+(upper.crest-upper.base)*.875f;
+        const float rearHalfWidth = portalAisleHalfWidth(2)*(inner.x+rearLimit)/(inner.x+upper.front);
+        const auto landing = [&](float a,float b,float left,float right,float y) {
+            slab(a,b,left,right,y-.16f,y,y-.16f);
+        };
         for (float side : {-1.f,1.f}) {
             const float left = side < 0.f ? -outer : innerEdge;
             const float right = left+halfWidth;
-            flight(northFoot,sharedLanding,left,right,0.f,middle.base,.44f,false);
-            rail(northFoot,sharedLanding,side*innerEdge,0.f,middle.base);
-            rail(northFoot,sharedLanding,side*outer,0.f,middle.base);
-            slab(sharedLanding,middle.front,left,right,middle.base-.16f,middle.base,middle.base-.16f);
-            rail(sharedLanding,middle.front,side*outer,middle.base,middle.base);
+            flight(lowerFoot,lowerTop,left,right,0.f,middle.base,.44f,false);
+            rail(lowerFoot,lowerTop,side*innerEdge,0.f,middle.base);
+            flight(upperFoot,upperTop,left,right,transitionHeight,upperRearHeight,.449f,true);
+            rail(upperFoot,upperTop,side*innerEdge,transitionHeight,upperRearHeight);
         }
-        slab(sharedLanding,upperFoot,-innerEdge,innerEdge,middle.base-.16f,middle.base,middle.base-.16f);
-        constexpr float upperHalfWidth = .92f;
-        flight(upperFoot,upper.front-.45f,-upperHalfWidth,upperHalfWidth,middle.base,upper.base,.44f,true);
-        slab(upper.front-.45f,upper.front,-upperHalfWidth,upperHalfWidth,upper.base-.16f,upper.base,upper.base-.16f);
-        for (float side : {-1.f,1.f})
-            rail(upperFoot,upper.front-.45f,side*upperHalfWidth,middle.base,upper.base);
 
-        for (int tier : {1,2}) {
-            const auto& profile = deckProfiles[tier];
-            const float half = portalAisleHalfWidth(tier);
-            const float rowDepth = (profile.back-profile.front)/seatRows;
-            const float rowRise = (profile.crest-profile.base)/seatRows;
-            for (int row = 0; row < seatRows; ++row) {
-                const float a = profile.front+rowDepth*row;
-                const float b = a+rowDepth*.5f;
-                const float y = profile.base+rowRise*row+.006f;
-                const int steps = row+1 == seatRows ? 1 : 2;
-                const float span = half*(inner.x+a)/(inner.x+profile.front);
-                slab(a,a+rowDepth/steps,-span,span,y-.14f,y,y-.14f,.36f);
-                if (steps == 2) {
-                    const float rise = rowRise*.5f;
-                    const float span = half*(inner.x+b)/(inner.x+profile.front);
-                    slab(b,a+rowDepth,-span,span,y-.14f,y+rise,y);
-                }
-            }
+        // The landings turn the walking route between the stacked, pitch-facing flights.
+        landing(lowerTop,landingRear,-outer,outer,middle.base);
+        constexpr float returnRiseLimit = .44f;
+        const float returnStep = (transitionHeight-middle.base)/
+            std::ceil((transitionHeight-middle.base)/returnRiseLimit);
+        const float returnMid = glm::mix(lowerTop,upperFoot,.5f);
+        flight(lowerTop,returnMid,-aisleHalfWidth,aisleHalfWidth,
+               middle.base,middle.base+5.f*returnStep,returnRiseLimit,true);
+        landing(returnMid-.55f,returnMid,-rearHalfWidth,rearHalfWidth,middle.base+5.f*returnStep);
+        flight(returnMid-.55f,upperFoot,-aisleHalfWidth,aisleHalfWidth,
+               middle.base+5.f*returnStep,transitionHeight,returnRiseLimit,true);
+        landing(upperFoot-.85f,upperFoot,-outer,outer,transitionHeight);
+        landing(upperTop,landingRear,-rearHalfWidth,rearHalfWidth,upperRearHeight);
+        for (float side : {-aisleHalfWidth,aisleHalfWidth}) {
+            rail(upperFoot,returnMid-.55f,side,transitionHeight,middle.base+5.f*returnStep);
+            rail(returnMid,lowerTop,side,middle.base+5.f*returnStep,middle.base);
         }
+        const auto guardRearLanding = [&](float half,float y) {
+            railBetween(point(landingRear,-half,y),point(landingRear,half,y));
+            const auto a = point(landingRear-.04f,-half,y);
+            const auto b = point(landingRear+.04f,half,y+.94f);
+            ctx.addCollider(layout.stadiumCenter+glm::min(a,b),
+                            layout.stadiumCenter+glm::max(a,b));
+        };
+        guardRearLanding(outer,middle.base);
+        guardRearLanding(rearHalfWidth,upperRearHeight);
+
     }
 }
 
