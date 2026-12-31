@@ -12,7 +12,7 @@ namespace {
 
 constexpr int facadeBays = 48;
 constexpr int facadeRows = 6;
-constexpr int cushionSteps = 3;
+constexpr int cushionSteps = 2;
 constexpr int backingSlices = 48;
 constexpr float fullTurn = glm::two_pi<float>();
 constexpr float lowerWallHeight = 4.4f;
