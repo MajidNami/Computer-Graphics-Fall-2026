@@ -1,5 +1,4 @@
 #include "Materials.h"
-#include "Plaza.h"
 #include "Seating.h"
 #include "Roof.h"
 #include "Textures.h"
@@ -20,9 +19,6 @@ constexpr std::array<glm::vec3, 8> spectatorColors{{
     {0.81f, 0.60f, 0.46f}, {0.57f, 0.37f, 0.25f}, {0.38f, 0.24f, 0.17f},
 }};
 constexpr float maxTreadSliceAngle = 0.28f;
-constexpr int southAisle = 1;
-
-Footprint accessibleBay(const StadiumLayout& layout);
 
 void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
                    const std::array<glm::vec2, 4>& points, float height) {
@@ -39,23 +35,15 @@ void registerTread(citylab::Context& ctx, const StadiumLayout& layout,
     };
     constexpr float walkerMargin = 0.35f;
     const auto halfPitch = layout.pitch.size * 0.5f;
-    const glm::vec2 sidelineHalf = halfPitch+glm::vec2{0,layout.sidelineClearance}+glm::vec2{walkerMargin};
-    const glm::vec2 goalHalf{halfPitch.x+layout.goalClearance.x+walkerMargin,
-                            layout.goalClearance.y*.5f+walkerMargin};
-    const auto bay = accessibleBay(layout);
-    const float laneCenter = layout.spectatorCorridors[spectatorOpeningIndex(southAisle)].center.x;
-    const auto bayHigh = bay.center+bay.size*.5f;
-    const auto bayLow = bay.center-bay.size*.5f;
-    const std::array<Bounds,3> clearZones{{
-        {layout.pitch.center-sidelineHalf,layout.pitch.center+sidelineHalf},
-        {layout.pitch.center-goalHalf,layout.pitch.center+goalHalf},
-        // Lower-row AABBs overlap the lane-to-bay transition even where the
-        // physical seat edge remains behind the floor markings.
-        {{glm::mix(laneCenter,bayLow.x,.28f),bayLow.y-.16f},{bayHigh.x+.16f,bayHigh.y+.04f}}
+    const std::array<glm::vec2, 2> clearHalfSizes{{
+        halfPitch + glm::vec2{0.0f, layout.sidelineClearance} + glm::vec2{walkerMargin},
+        {halfPitch.x + layout.goalClearance.x + walkerMargin,
+         layout.goalClearance.y * 0.5f + walkerMargin},
     }};
     std::vector<Bounds> boxes{{low, high}};
-    for (const auto& clear : clearZones) {
-        const auto clearLow = clear.low, clearHigh = clear.high;
+    for (const auto halfSize : clearHalfSizes) {
+        const auto clearLow = layout.pitch.center - halfSize;
+        const auto clearHigh = layout.pitch.center + halfSize;
         std::vector<Bounds> remainder;
         const auto add = [&](glm::vec2 lo, glm::vec2 hi) {
             if (lo.x < hi.x && lo.y < hi.y) remainder.push_back({lo, hi});
@@ -101,10 +89,6 @@ constexpr int atlasHeight = 512;
 constexpr int tileHeight = 168;
 constexpr int tilePadding = 3;
 constexpr int seatRows = 8;
-constexpr int fasciaSegments = 12;
-constexpr float corridorFloor = .021f;
-constexpr float firstStairDistance = -1.25f;
-constexpr float stairLaneEdge = .25f;
 constexpr float panDepth = .62f;
 constexpr float panUvDepth = .20f;
 constexpr int seatColumns = 128;
@@ -259,6 +243,7 @@ void buildGrandstandSector(GrandstandTier& tier, const StadiumLayout& layout, in
     }
     if (tierIndex == 0) return;
     const auto& below = deckProfiles[tierIndex-1];
+    constexpr int fasciaSegments = 12;
     const auto point = [&](float angle,float y,float inset = 0.f) {
         const auto p = ovalPoint(radii(profile.front-inset),angle);
         return glm::vec3{p.x,y,p.y}-origin;
@@ -383,45 +368,12 @@ void registerBowlRow(const StadiumLayout& layout, int tierIndex, int rowIndex, i
     }
 }
 // The stair takes one side of the 4 m aisle, leaving a continuous ground-level lane.
-void addRailBeam(SeatingBowl& bowl, glm::vec3 a, glm::vec3 b, glm::vec3 across, float width,
-                 bool capStart = false, bool capEnd = false) {
-    const auto halfSide = width*.5f*across;
-    const auto halfFace = width*.5f*glm::normalize(glm::cross(b-a,across));
-    const std::array<glm::vec3,4> section{
-        -halfSide-halfFace,halfSide-halfFace,halfSide+halfFace,-halfSide+halfFace};
-    for (std::size_t i = 0; i < section.size(); ++i) {
-        const auto first = section[i], next = section[(i+1)%section.size()];
-        bowl.railFaces.push_back({a+first,a+next,b+next,b+first});
-    }
-    if (capStart) bowl.railFaces.push_back({a+section[3],a+section[2],a+section[1],a+section[0]});
-    if (capEnd) bowl.railFaces.push_back({b+section[0],b+section[1],b+section[2],b+section[3]});
-}
-
-void drawStairRails(const SeatingBowl& bowl) {
-    const ScopedMaterial finish{semiGloss};
-    const auto normal = [](const auto& face) {
-        return glm::normalize(glm::cross(face[1]-face[0],face[3]-face[0]));
-    };
-    if (showingNormals()) {
-        for (const auto& face : bowl.railFaces)
-            drawFaceNormal((face[0]+face[2])*.5f,normal(face));
-        return;
-    }
-    glColor3f(.24f,.27f,.30f);
-    glBegin(GL_QUADS);
-    for (const auto& face : bowl.railFaces) {
-        const auto n = normal(face);
-        glNormal3fv(&n.x);
-        for (const auto& position : face) glVertex3fv(&position.x);
-    }
-    glEnd();
-}
-
 void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Context& ctx) {
-
+    constexpr float stairSide = 0.25f;
+    constexpr float firstDistance = -1.25f;
     const auto inner = layout.innerSize * 0.5f;
     for (int aisle = 0; aisle < seatingSectors; ++aisle) {
-        const auto corridor = layout.spectatorCorridors[spectatorOpeningIndex(aisle)].size;
+        const auto corridor = layout.spectatorCorridors[aisle].size;
         const float stairOuterEdge = std::min(corridor.x, corridor.y) * 0.5f + stairOverlap;
         const float angle = aisle * glm::half_pi<float>();
         const glm::vec2 outward{std::round(std::cos(angle)), std::round(std::sin(angle))};
@@ -434,16 +386,8 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
             const auto p = point(depth, side);
             return glm::vec3{p.x, y, p.y};
         };
-        constexpr float railInset = .065f;
-        const float laneRail = stairLaneEdge+railInset;
-        const float standRail = stairOuterEdge-railInset;
-        const auto railAcross = glm::vec3{across.x,0,across.y};
-        float start = firstStairDistance;
+        float start = firstDistance;
         float base = 0.0f;
-        for (const float side : {laneRail,standRail}) {
-            addRailBeam(bowl,railPoint(start+.05f,0,side),
-                        railPoint(start+.05f,1.02f,side),railAcross,.055f);
-        }
         for (const auto& tier : layout.lowerTreadGroups) {
             for (int row = 0; row < tier.rows; ++row) {
                 const float landing = tier.firstRowRadii.x - inner.x + (row + 0.5f) * tier.rowDepth;
@@ -456,154 +400,35 @@ void buildStairs(SeatingBowl& bowl, const StadiumLayout& layout, citylab::Contex
                     const float a = start + run * step, b = a + run;
                     const float top = base + rise * (step + 1);
                     const std::array<glm::vec2, 4> outline{
-                        point(a, stairLaneEdge), point(a, stairOuterEdge),
-                        point(b, stairOuterEdge), point(b, stairLaneEdge)};
+                        point(a, stairSide), point(a, stairOuterEdge),
+                        point(b, stairOuterEdge), point(b, stairSide)};
                     const auto v = [&](int i, float y) { return glm::vec3{outline[i].x, y, outline[i].y}; };
                     const float previous = top - rise;
                     addQuad(bowl.stairs, v(0,top), v(1,top), v(2,top), v(3,top));
                     addQuad(bowl.stairs, v(0,previous), v(1,previous), v(1,top), v(0,top));
                     addQuad(bowl.stairs, v(3,0), v(0,0), v(0,top), v(3,top));
                     addQuad(bowl.stairs, v(1,0), v(2,0), v(2,top), v(1,top));
-                    const auto stripe = [&](Mesh& mesh, float lo, float hi, float offset, float width) {
-                        addQuad(mesh,railPoint(a+offset,top+.004f,lo),
-                                railPoint(a+offset,top+.004f,hi),
-                                railPoint(a+offset+width,top+.004f,hi),
-                                railPoint(a+offset+width,top+.004f,lo));
-                    };
-                    stripe(bowl.stairNosings,stairLaneEdge+.08f,stairOuterEdge-.08f,.012f,.056f);
-                    stripe(bowl.treadLights,stairLaneEdge+.11f,stairLaneEdge+.31f,.078f,.027f);
                     registerTread(ctx, layout, outline, top);
                 }
-                const bool first = start == firstStairDistance;
-                const bool last = &tier == &layout.lowerTreadGroups.back() && row == tier.rows-1;
-                for (const float side : {laneRail,standRail}) {
-                    addRailBeam(bowl,railPoint(start,base+1.02f,side),
-                                railPoint(landing,height+1.02f,side),railAcross,.048f,first,last);
-                    if (row%2 == 1 || row == tier.rows-1) {
-                        addRailBeam(bowl,railPoint(landing-.035f,height,side),
-                                    railPoint(landing-.035f,height+1.02f,side),railAcross,.055f);
-                    }
-                }
-                addRailBeam(bowl,railPoint(start,base+.52f,laneRail),
-                            railPoint(landing,height+.52f,laneRail),railAcross,.032f,first,last);
+                addQuad(bowl.rails, railPoint(start, base + 0.87f, stairSide),
+                        railPoint(landing, height + 0.87f, stairSide),
+                        railPoint(landing, height + 0.94f, stairSide),
+                        railPoint(start, base + 0.94f, stairSide));
+                addQuad(bowl.rails, railPoint(landing - 0.06f, height, stairSide),
+                        railPoint(landing, height, stairSide),
+                        railPoint(landing, height + 0.9f, stairSide),
+                        railPoint(landing - 0.06f, height + 0.9f, stairSide));
                 start = landing;
                 base = height;
             }
         }
         addQuad(bowl.stairs,railPoint(start,0.f,stairOuterEdge),
-                railPoint(start,0.f,stairLaneEdge),railPoint(start,base,stairLaneEdge),
+                railPoint(start,0.f,stairSide),railPoint(start,base,stairSide),
                 railPoint(start,base,stairOuterEdge));
     }
 }
 
-Footprint accessibleBay(const StadiumLayout& layout) {
-    const auto& corridor = layout.spectatorCorridors[spectatorOpeningIndex(southAisle)];
-    const float inside = corridor.center.y-corridor.size.y*.5f;
-    const float edge = corridor.center.x+corridor.size.x*.5f-.06f;
-    constexpr glm::vec2 size{4.20f,3.0f};
-    const float seatEdge = inside + deckProfiles.front().front;
-    return {{edge+size.x*.5f,seatEdge-.58f-size.y*.5f},size};
-}
-
-glm::vec2 companionSeat(const Footprint& bay) {
-    return bay.center + glm::vec2{1.35f,1.10f};
-}
-
-void signAt(GLuint texture, Wayfinding label, glm::vec3 center, float yaw,
-            float width, float height) {
-    const ScopedMatrix frame;
-    glTranslatef(center.x,center.y,center.z);
-    glRotatef(yaw,0.f,1.f,0.f);
-    drawWayfinding(texture,label,{0,0,0},width,height,false);
-}
-
 }  // namespace
-
-void registerSpectatorCirculation(const StadiumLayout& layout, citylab::Context& ctx) {
-    const auto center = companionSeat(accessibleBay(layout));
-    const float yaw = glm::radians(layout.stadiumYawDegrees);
-    const float c = std::cos(yaw), s = std::sin(yaw);
-    const glm::mat2 rotation{{c,-s},{s,c}};
-    const auto point = rotation*center;
-    const auto half = glm::abs(rotation[0])*.55f+glm::abs(rotation[1])*.22f;
-    const auto p = layout.stadiumCenter+glm::vec3{point.x,0.f,point.y};
-    ctx.addCollider(p+glm::vec3{-half.x,0,-half.y},p+glm::vec3{half.x,.86f,half.y});
-}
-
-void drawSpectatorCirculation(const StadiumLayout& layout, GLuint paving) {
-    for (int aisle = 0; aisle < seatingSectors; ++aisle) {
-        const float angle = aisle*glm::half_pi<float>();
-        const glm::vec2 outward{std::round(std::cos(angle)),std::round(std::sin(angle))};
-        const glm::vec2 across{-outward.y,outward.x};
-        const auto& corridor = layout.spectatorCorridors[spectatorOpeningIndex(aisle)];
-        const float length = glm::dot(corridor.size,glm::abs(outward));
-        const float half = glm::dot(corridor.size,glm::abs(across))*.5f;
-        const float laneMin = -half+.06f, laneMax = stairLaneEdge-.14f;
-        const auto low = corridor.center+outward*(firstStairDistance-length*.5f-.15f) + across*laneMin;
-        const auto high = corridor.center+outward*(length*.5f+.01f) + across*laneMax;
-        drawTiledGround({(low+high)*.5f,glm::abs(high-low)},corridorFloor,
-                        palette::paving,paving,2.f,2.4f);
-    }
-
-    const auto bay = accessibleBay(layout);
-    drawPaving(bay,corridorFloor,{.17f,.25f,.31f});
-    // Two open-front wheelchair positions and a separate companion perch.
-    for (float offset : {-.89f,.18f}) {
-        const auto p = bay.center+glm::vec2{offset,.50f};
-        for (float side : {-1.f,1.f}) {
-            drawPaving({p+glm::vec2{side*.47f,0},{.047f,1.45f}},corridorFloor+.003f,
-                       {.81f,.82f,.81f});
-        }
-        drawPaving({p+glm::vec2{0,.725f},{.98f,.047f}},corridorFloor+.003f,{.81f,.82f,.81f});
-    }
-    const auto seat = companionSeat(bay);
-    const ScopedMaterial finish{semiGloss};
-    for (float side : {-1.f,1.f}) {
-        drawBox({seat.x+side*.41f,.23f,seat.y},{.08f,.42f,.34f},palette::steel);
-        drawBox({seat.x+side*.41f,.625f,seat.y+.15f},{.055f,.32f,.048f},palette::steel);
-    }
-    drawBox({seat.x,.456f,seat.y},{1.10f,.068f,.44f},{.47f,.20f,.105f});
-    drawBox({seat.x,.72f,seat.y+.16f},{1.10f,.28f,.09f},plazaPalette::graphite);
-}
-
-void drawSpectatorSigns(const StadiumLayout& layout, GLuint wayfinding) {
-    if (showingNormals()) return;
-    const auto outer = layout.outerSize*.5f;
-    for (int aisle = 0; aisle < seatingSectors; ++aisle) {
-        const auto& opening = layout.shellOpenings[spectatorOpeningIndex(aisle)];
-        const float yaw = 90.f-glm::degrees(opening.angle);
-        const auto front = ovalPoint(outer,opening.angle);
-        const auto inner = ovalPoint(outer-glm::vec2{1.025f},opening.angle);
-        const float height = opening.clearHeight+.206f;
-        const auto inbound = static_cast<Wayfinding>(int(Wayfinding::EastSections)+aisle);
-        const auto outbound = static_cast<Wayfinding>(int(Wayfinding::EastExit)+aisle);
-        signAt(wayfinding,inbound,{front.x,height,front.y},yaw,2.30f,.29f);
-        signAt(wayfinding,outbound,{inner.x,height,inner.y},yaw+180.f,1.94f,.29f);
-    }
-
-    // Sample the middle of a fascia chord, so even the narrow upper plaques
-    // sit flush and keep clear of the seat skin and outer backing wall.
-    constexpr float quarter = glm::half_pi<float>();
-    for (int tier = 1; tier < static_cast<int>(deckProfiles.size()); ++tier) {
-        const auto& deck = deckProfiles[tier];
-        const auto radii = layout.innerSize*.5f+glm::vec2{deck.front};
-        for (int sector = 0; sector < seatingSectors; ++sector) {
-            const float angle = (sector+.5f)*quarter;
-            const auto a = ovalPoint(radii,angle);
-            const auto b = ovalPoint(radii,angle+quarter/fasciaSegments);
-            const auto tangent = glm::normalize(b-a);
-            const glm::vec2 inward{-tangent.y,tangent.x};
-            const auto center = (a+b)*.5f+.024f*inward;
-            const float yaw = glm::degrees(std::atan2(inward.x,inward.y));
-            const auto label = static_cast<Wayfinding>(int(Wayfinding::Section201)
-                                                        +(tier-1)*seatingSectors+sector);
-            signAt(wayfinding,label,{center.x,deck.base-.37f,center.y},yaw,1.14f,.38f);
-        }
-    }
-    const auto seat = companionSeat(accessibleBay(layout));
-    signAt(wayfinding,Wayfinding::AccessibleView,
-           {seat.x,.72f,seat.y+.113f},180.f,1.08f,.25f);
-}
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, GLuint adverts) {
     SeatingBowl bowl;
@@ -624,12 +449,11 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
         }
     }
     buildStairs(bowl, layout, ctx);
-    [[maybe_unused]] std::size_t vertices = 3*bowl.stairs.size()+4*bowl.railFaces.size();
+    [[maybe_unused]] std::size_t vertices = 3*(bowl.stairs.size()+bowl.rails.size());
     for (const auto& tier : bowl.grandstand)
         for (const auto& sector : tier.sectors)
             vertices += 3 * (sector.strips[0].size()+sector.lowerWalls[0].size()+sector.fascia.size()
                              +sector.soffit.size()+sector.fasciaWords.size());
-    vertices += 3*(bowl.stairNosings.size()+bowl.treadLights.size());
     for (const auto& mesh : bowl.spectators.front()) vertices += 3 * mesh.size();
     assert(vertices <= vertexBudget::seating);
     return bowl;
@@ -637,13 +461,8 @@ SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, 
 
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips) {
     drawMesh(bowl.stairs, palette::concrete);
-    drawMesh(bowl.stairNosings,{.12f,.135f,.15f});
-    drawStairRails(bowl);
+    { const ScopedMaterial finish{polished}; drawMesh(bowl.rails, palette::steel); }
     drawGrandstand(bowl,coarseStrips);
-}
-
-void drawTreadLights(const SeatingBowl& bowl) {
-    drawMesh(bowl.treadLights,{.48f,.39f,.25f});
 }
 
 void drawSpectators(const SeatingBowl& bowl, bool coarseStrips) {
