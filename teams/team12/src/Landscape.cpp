@@ -119,7 +119,7 @@ void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds, GL
     drawMesh(grounds.blackBallPanels, {0.08f, 0.09f, 0.10f});
 }
 
-void drawTree(const LandscapeTree& tree) {
+void drawTree(const LandscapeTree& tree, const citylab::PlotInfo& plot) {
     const ScopedMatrix frame;
     glTranslatef(tree.position.x,.10f,tree.position.y);
     glRotatef(tree.yaw,0,1,0);
@@ -132,7 +132,8 @@ void drawTree(const LandscapeTree& tree) {
     const auto axis = [](int i) { return ovalPoint({1,1}, (i%sides)*glm::two_pi<float>()/sides); };
     const auto trunkVertex = [&](int i, float y, float radius) -> SurfaceVertex {
         const auto p = axis(i);
-        return {{p.x*radius,y,p.y*radius},{p.x,0,p.y}};
+        const float taper = .36f*trunkRadius/(tree.crownBase+.45f);
+        return {{p.x*radius,y,p.y*radius},glm::normalize(glm::vec3{p.x,taper,p.y})};
     };
     const auto section = [&](Mesh& mesh, SurfaceVertex a, SurfaceVertex b, SurfaceVertex c, SurfaceVertex d) {
         addSmoothTriangle(mesh,a,b,c);
@@ -142,7 +143,7 @@ void drawTree(const LandscapeTree& tree) {
         section(trunk, trunkVertex(i,0,trunkRadius), trunkVertex(i,tree.crownBase+.45f,.64f*trunkRadius),
                 trunkVertex(i+1,tree.crownBase+.45f,.64f*trunkRadius), trunkVertex(i+1,0,trunkRadius));
     }
-    constexpr std::array<glm::vec2,3> profile{{{.23f,.06f},{1.f,.32f},{.58f,.73f}}};
+    constexpr std::array<glm::vec2,3> profile{{{.56f,.075f},{1.f,.43f},{.74f,.82f}}};
     constexpr std::array<float,sides> lobes{{1.0f,.88f,.97f,.92f,1.02f,.88f}};
     const auto crownVertex = [&](int i, std::size_t level) -> SurfaceVertex {
         const auto radial = ovalPoint({1,1}, (i%sides)*glm::two_pi<float>()/sides + level*.12f);
@@ -164,7 +165,34 @@ void drawTree(const LandscapeTree& tree) {
         addSmoothTriangle(crown,crownVertex(i,profile.size()-1),leader,crownVertex(i+1,profile.size()-1));
     }
     drawMesh(trunk, wood);
-    drawMesh(crown, foliage + glm::vec3{.015f,.026f,.008f}*(tree.height-4.0f));
+    const float tone = .5f+.5f*std::cos(glm::radians(tree.yaw));
+    const auto leaf = glm::mix(glm::vec3{.12f,.30f,.15f},glm::vec3{.32f,.45f,.16f},tone);
+    drawMesh(crown,leaf);
+    if (tree.height < 5.5f) return;
+    // Bound the additional crowns after yaw without moving the planted trunk.
+    constexpr glm::vec2 branchOffset{.61f,.24f};
+    constexpr float branchRadius = .62f;
+    const auto room = glm::vec2{plot.width,plot.depth}*.5f-glm::abs(tree.position);
+    const float reach = width*(glm::length(branchOffset)+branchRadius);
+    const float branchWidth = width*glm::clamp((std::min(room.x,room.y)-.02f)/reach,0.f,1.f);
+    for (float side : {-1.f,1.f}) {
+        Mesh cluster;
+        const auto center = glm::vec3{side*branchOffset.x*branchWidth,
+                                     tree.crownBase+(.41f+side*.095f)*height,
+                                     branchOffset.y*branchWidth};
+        const auto rim = [&](int i) -> SurfaceVertex {
+            const auto direction = ovalPoint({1,1},(i%5)*glm::two_pi<float>()/5);
+            const glm::vec3 normal{direction.x,0,direction.y};
+            return {center+normal*(branchRadius*branchWidth),normal};
+        };
+        const SurfaceVertex high{center+glm::vec3{0,.39f*height,0},{0,1,0}};
+        const SurfaceVertex low{center-glm::vec3{0,.29f*height,0},{0,-1,0}};
+        for (int i=0;i<5;++i) {
+            addSmoothTriangle(cluster,rim(i),high,rim(i+1));
+            addSmoothTriangle(cluster,rim(i),rim(i+1),low);
+        }
+        drawMesh(cluster,leaf*(.98f+side*.09f));
+    }
 
 }
 
@@ -445,7 +473,7 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
                 break;
             }
         }
-        drawTree(tree);
+        drawTree(tree, layout.plot);
     }
     const float scale = layout.outerSize.x / 112.0f;
     // Low clipped planting frames the two courts without narrowing the walk.
