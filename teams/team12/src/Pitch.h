@@ -6,11 +6,12 @@ namespace team12 {
 
 inline constexpr float goalPostWidth = 0.12f;
 inline constexpr float pitchLineWidth = 0.13f;
+inline constexpr float pitchMarkingY = 0.035f;
 
 struct PitchScene {
-    Mesh grass[2];
-    Mesh runoff;
-    Mesh goalWear;
+    StripMesh grass[2]{StripMesh{StripTopology::Quads},StripMesh{StripTopology::Quads}};
+    StripMesh runoff{StripTopology::Quads};
+    StripMesh goalWear{StripTopology::Quads};
     Mesh markings;
     std::vector<glm::vec3> netLines;
     std::vector<glm::vec3> rearNetLines;
