@@ -27,7 +27,7 @@ public:
         layout_ = makeStadiumLayout(ctx.plot());
         textures_ = makeStadiumTextures(ctx);
         pitch_ = makePitch(layout_);
-        shell_ = makeStadiumShell(layout_, ctx, textures_.concrete, textures_.cushions);
+        shell_ = makeStadiumShell(layout_, ctx, textures_.concrete, textures_.adverts);
         roof_ = makeStadiumRoof(layout_, ctx, textures_.membrane);
         interior_ = makeStadiumInterior(layout_, textures_.adverts);
         bowl_ = makeSeatingBowl(layout_, ctx, textures_.adverts);
@@ -197,7 +197,7 @@ private:
         const auto& center = layout_.stadiumCenter;
         glTranslatef(center.x, center.y, center.z);
         glRotatef(layout_.stadiumYawDegrees, 0.0f, 1.0f, 0.0f);
-        facadeLists_.draw(shell_, nightLight, strength, celebration_.pulse());
+        facadeLists_.draw(shell_, nightLight, celebration_.facadeWave());
         roofList_.draw([&] { drawStadiumRoof(roof_); });
         roofSignLists_.draw(roof_, nightLight);
         drawScoreboardContent(roof_, score_, announcement_, celebration_.active());

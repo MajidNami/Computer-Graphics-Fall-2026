@@ -1,4 +1,5 @@
 #include "Architecture.h"
+#include "Celebration.h"
 #include "Materials.h"
 #include "Textures.h"
 
@@ -35,21 +36,24 @@ void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outwa
         point(0.0f, halfHeight, 0.04f), point(-halfWidth, 0.0f, 0.04f),
         point(0.0f, -halfHeight, 0.04f)};
     const auto bulge = point(0.0f, 0.0f, 0.54f);
-    constexpr glm::vec2 uv[]{{1,.5f},{.5f,1},{0,.5f},{.5f,0}};
+    // The four diamond edges map to the four welds of the square texture tile.
+    const std::array<glm::vec2,4> uv{facadePanelUv({1,0}),facadePanelUv({1,1}),
+                                    facadePanelUv({0,1}),facadePanelUv({0,0})};
+    const auto crown = facadePanelUv({.5f,.5f});
     for (int i = 0; i < 4; ++i) {
         const int next = (i + 1) % 4;
         const auto normal = glm::normalize(glm::cross(front[next]-front[i], bulge-front[i]));
         addSmoothTriangle(mesh, {front[i],normal,uv[i]}, {front[next],normal,uv[next]},
-                          {bulge,normal,{.5f,.5f}});
+                          {bulge,normal,crown});
     }
 }
 
 }  // namespace
 
-StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx, GLuint plinthTexture, GLuint cushionTexture) {
+StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx, GLuint plinthTexture, GLuint panelAtlas) {
     StadiumShell shell;
     shell.plinthTexture = plinthTexture;
-    shell.cushionTexture = cushionTexture;
+    shell.panelAtlas = panelAtlas;
     const auto radii = layout.outerSize * 0.5f;
     const auto facade = radii - glm::vec2{facadeInset};
     const float bay = fullTurn / facadeBays;
@@ -140,8 +144,11 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
             const float halfWidth = glm::length(ovalPoint(facade, angle - bay * 0.5f) -
                                                 ovalPoint(facade, angle + bay * 0.5f)) * 0.46f;
             const float height = lowerWallHeight + (row + 0.5f) * rowHeight;
-            auto& panels = row == 0 ? shell.lightPanels :
-                ((section + row / 2) % 7 < 5 ? shell.redPanels : shell.whitePanels);
+            const auto finish = row == 0 ? CushionFinish::Base :
+                ((section + row / 2) % 7 < 5 ? CushionFinish::Red : CushionFinish::White);
+            static_assert(facadeBays % facadeSectors == 0);
+            const auto sector = section/(facadeBays/facadeSectors);
+            auto& panels = shell.panels[sector][static_cast<std::size_t>(finish)];
             addCushion(panels, ovalPoint(facade, angle), -tangent, outward, height,
                        halfWidth, rowHeight * (row == 0 || row == facadeRows - 1 ? 0.47f : 0.63f));
         }
@@ -159,40 +166,58 @@ void drawShellBase(const StadiumShell& shell) {
 }
 
 struct PanelMaterial {
-    Mesh StadiumShell::*mesh;
     glm::vec3 paint;
-    glm::vec3 glow;
+    glm::vec3 night;
+    float crest;
 };
 
-constexpr std::array<PanelMaterial, 3> panelMaterials{{
-    {&StadiumShell::redPanels, palette::facadeRed, {0.76f, 0.012f, 0.035f}},
-    {&StadiumShell::whitePanels, palette::facadeWhite, {0.72f, 0.75f, 0.81f}},
-    {&StadiumShell::lightPanels, {0.62f, 0.64f, 0.66f}, {0.27f, 0.29f, 0.32f}},
+constexpr std::array<PanelMaterial,static_cast<std::size_t>(CushionFinish::Count)> panelMaterials{{
+    {{.65f,.036f,.077f}, {.64f,.023f,.061f}, .72f},
+    {{.78f,.79f,.81f}, {.35f,.285f,.270f}, .92f},
+    {{.56f,.59f,.61f}, {.43f,.029f,.058f}, .46f},
 }};
 
 }  // namespace
 
 void ArchitectureLists::compile(const StadiumShell& shell) {
     base_.compile([&] { drawShellBase(shell); });
-    for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
-        const auto& panel = panelMaterials[i];
-        panels_[i].compile([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });
+    for (std::size_t sector = 0; sector < panels_.size(); ++sector) {
+        for (std::size_t finish = 0; finish < panelMaterials.size(); ++finish) {
+            panels_[sector][finish].compile([&] {
+                drawMesh(shell.panels[sector][finish],panelMaterials[finish].paint);
+            });
+        }
     }
 }
 
-void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, float celebration, float pulse) const {
+void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, const FacadeWave& wave) const {
     base_.draw([&] { drawShellBase(shell); });
     const ScopedMaterial finish{semiGloss};
-    for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
-        const auto& panel = panelMaterials[i];
-        const auto red = glm::vec3{.93f,.02f,.10f};
-        const auto white = glm::vec3{.94f,.91f,.92f};
-        const auto flash = glm::mix(red,white,i == 1 ? 1-pulse : pulse);
-        const auto glow = glm::mix(panel.glow,flash,celebration)*nightLight;
-        const GLfloat emission[] = {glow.r,glow.g,glow.b,1};
-        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
-        panels_[i].draw([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+    if (shell.panelAtlas && !showingNormals()) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D,shell.panelAtlas);
+        glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
     }
+    const float head = glm::half_pi<float>()+fullTurn*wave.turns;
+    for (std::size_t sector = 0; sector < panels_.size(); ++sector) {
+        const float azimuth = fullTurn*(sector+.5f)/panels_.size();
+        const float wash = .94f+.055f*std::sin(azimuth)+.035f*std::cos(2.f*azimuth+.5f);
+        const float relative = azimuth-head;
+        const float crest = glm::smoothstep(.76f,.99f,std::cos(relative))*wave.strength;
+        const float wake = glm::smoothstep(.32f,.92f,std::cos(relative+.62f))*wave.strength;
+        for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
+            const auto& panel = panelMaterials[i];
+            const auto red = glm::mix(panel.night,glm::vec3{.79f,.034f,.073f},.45f*wake);
+            const auto glow = glm::mix(red,glm::vec3{.63f,.50f,.46f},crest*panel.crest)*(nightLight*wash);
+            if (nightLight > 0.f && !showingNormals()) {
+                const GLfloat emission[] = {glow.r,glow.g,glow.b,1};
+                glMaterialfv(GL_FRONT_AND_BACK,GL_EMISSION,emission);
+            }
+            panels_[sector][i].draw([&] { drawMesh(shell.panels[sector][i],panel.paint); });
+        }
+    }
+    glPopAttrib();
 }
 
 }  // namespace team12
