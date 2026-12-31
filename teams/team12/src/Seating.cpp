@@ -6,11 +6,17 @@
 
 namespace team12 {
 
+std::size_t spectatorOpeningIndex(int aisle) {
+    // The shell and corridor arrays run south, north, east, west.
+    constexpr std::array<std::size_t,seatingSectors> indices{2,0,3,1};
+    return indices[aisle%seatingSectors];
+}
+
 RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, float depth) {
     const auto inner = radii - glm::vec2{depth * 0.5f};
     const auto outer = radii + glm::vec2{depth * 0.5f};
     const auto corridorWidth = [&](int aisle) {
-        const auto size = layout.spectatorCorridors[aisle % seatingSectors].size;
+        const auto size = layout.spectatorCorridors[spectatorOpeningIndex(aisle)].size;
         return std::min(size.x, size.y) * 0.5f + stairOverlap;
     };
     const bool alongX = sector % 2 == 0;

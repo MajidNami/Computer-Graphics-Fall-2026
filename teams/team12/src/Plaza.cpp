@@ -23,7 +23,11 @@ constexpr std::array<std::string_view, signCount> signs{{
     "01  EUR 25", "02  EUR 25", "HOME / AWAY", "SCARVES", "FOOTBALLS",
     "CHECKOUT", "ACCESSIBLE", "PARKING ENTRY", "PARKING EXIT", "TICKETS", "FC BAYERN FAN SHOP", "OPEN 10:00-20:00", "MATCHDAY COLLECTION",
     "EUR 89", "EUR 18", "EUR 24", "TICKET VALIDATION", "PAY HERE",
-    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12",
+    "< 101 / 104 >", "< 102 / 101 >", "< 103 / 102 >", "< 104 / 103 >",
+    "EAST EXIT", "SOUTH EXIT", "WEST EXIT", "NORTH EXIT",
+    "201", "202", "203", "204", "301", "302", "303", "304",
+    "ACCESSIBLE VIEW"
 }};
 
 glm::vec2 portalColumn(const StadiumLayout& layout, float side) {
@@ -125,9 +129,10 @@ GLuint makeWayfinding(citylab::Context& ctx) {
         const auto pixel = [&](int x, int y) { return pixels.data()+4*((y0+y)*atlasWidth+x0+x); };
         for (int y = 1; y < signHeight-1; ++y) for (int x = 1; x < signWidth-1; ++x) {
             auto* p = pixel(x,y);
-            p[0] = y < 5 ? 186 : 28;
-            p[1] = y < 5 ? 5 : 32;
-            p[2] = y < 5 ? 45 : 40;
+            const bool access = i >= int(Wayfinding::AccessibleView);
+            p[0] = access ? 17 : y < 5 ? 186 : 28;
+            p[1] = access ? 55 : y < 5 ? 5 : 32;
+            p[2] = access ? 94 : y < 5 ? 45 : 40;
             p[3] = 255;
         }
         const auto text = signs[i];
@@ -138,6 +143,8 @@ GLuint makeWayfinding(citylab::Context& ctx) {
         for (std::size_t c = 0; c < text.size(); ++c) {
             auto glyph = stadiumGlyph(text[c]);
             if (text[c] == '/') glyph = {1,1,2,4,8,16,16};
+            if (text[c] == '<') glyph = {2,4,8,31,8,4,2};
+            if (text[c] == '>') glyph = {8,4,2,31,2,4,8};
             for (int y=0; y<7; ++y) for (int x=0; x<5; ++x) {
                 if (!(glyph[y] & (16u >> x))) continue;
                 for (int dy=0; dy<2; ++dy) for (int dx=0; dx<glyphWidth; ++dx) {

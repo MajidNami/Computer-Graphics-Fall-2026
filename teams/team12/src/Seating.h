@@ -14,6 +14,7 @@ struct RowSpan {
 };
 
 using RowSpans = std::array<RowSpan, 2>;
+std::size_t spectatorOpeningIndex(int aisle);
 RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, float depth);
 
 struct GrandstandSector {
@@ -33,13 +34,19 @@ struct GrandstandTier {
 struct SeatingBowl {
     std::array<GrandstandTier,3> grandstand;
     Mesh stairs;
-    Mesh rails;
+    std::vector<std::array<glm::vec3,4>> railFaces;
+    Mesh stairNosings;
+    Mesh treadLights;
     std::array<std::array<Mesh,8>,2> spectators;
     GLuint seatAtlas = 0;
     GLuint adverts = 0;
 };
 
 SeatingBowl makeSeatingBowl(const StadiumLayout& layout, citylab::Context& ctx, GLuint adverts = 0);
+void registerSpectatorCirculation(const StadiumLayout& layout, citylab::Context& ctx);
+void drawSpectatorCirculation(const StadiumLayout& layout, GLuint paving);
+void drawSpectatorSigns(const StadiumLayout& layout, GLuint wayfinding);
+void drawTreadLights(const SeatingBowl& bowl);
 void drawSpectators(const SeatingBowl& bowl, bool coarseStrips);
 void drawSeatingBowl(const SeatingBowl& bowl, bool coarseStrips);
 

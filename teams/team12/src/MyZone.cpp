@@ -31,6 +31,7 @@ public:
         roof_ = makeStadiumRoof(layout_, ctx, textures_.membrane);
         interior_ = makeStadiumInterior(layout_, textures_.adverts);
         bowl_ = makeSeatingBowl(layout_, ctx, textures_.adverts);
+        registerSpectatorCirculation(layout_, ctx);
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
         animatedFacilities_.init(ctx, layout_);
@@ -58,6 +59,9 @@ public:
         roofSignLists_.compile(roof_);
         bowlList_.compile([&] { drawSeatingBowl(bowl_, false); });
         coarseBowlList_.compile([&] { drawSeatingBowl(bowl_, true); });
+        concourseList_.compile([&] { drawSpectatorCirculation(layout_, textures_.paving); });
+        spectatorSignsList_.compile([&] { drawSpectatorSigns(layout_, facilities_.wayfinding); });
+        treadLightsList_.compile([&] { drawTreadLights(bowl_); });
         interiorList_.compile([&] { drawInterior(); });
         crowdList_.compile([&] { drawSpectators(bowl_,false); });
         coarseCrowdList_.compile([&] { drawSpectators(bowl_,true); });
@@ -203,6 +207,15 @@ private:
         drawScoreboardContent(roof_, score_, announcement_, celebration_.active());
         const auto& seats = coarseStrips_ ? coarseBowlList_ : bowlList_;
         seats.draw([&] { drawSeatingBowl(bowl_, coarseStrips_); });
+        concourseList_.draw([&] { drawSpectatorCirculation(layout_, textures_.paving); });
+        {
+            const ScopedMaterial glow{emissive,glm::vec3{.24f,.21f,.17f}*nightLight};
+            spectatorSignsList_.draw([&] { drawSpectatorSigns(layout_, facilities_.wayfinding); });
+        }
+        {
+            const ScopedMaterial glow{emissive,glm::vec3{.51f,.35f,.17f}*nightLight};
+            treadLightsList_.draw([&] { drawTreadLights(bowl_); });
+        }
         interiorList_.draw([&] { drawInterior(); });
         drawInteriorLeds(interior_, celebration_, animationPhase_*1.25f);
         {
@@ -259,6 +272,9 @@ private:
     DisplayList roofList_;
     RoofSignLists roofSignLists_;
     DisplayList bowlList_;
+    DisplayList concourseList_;
+    DisplayList spectatorSignsList_;
+    DisplayList treadLightsList_;
     DisplayList coarseBowlList_;
     DisplayList interiorList_;
     DisplayList crowdList_;
