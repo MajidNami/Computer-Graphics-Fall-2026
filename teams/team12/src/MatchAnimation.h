@@ -4,6 +4,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "Pitch.h"
+#include "OutfieldPlayers.h"
 
 namespace team12 {
 
@@ -17,7 +18,7 @@ struct GoalEvent {
 
 class MatchAnimation {
 public:
-    void init(const StadiumLayout& layout, const PitchScene& pitch);
+    void init(const StadiumLayout& layout, const PitchScene& pitch, GLuint numberFont = 0);
     void reset();
     GoalEvent update(float dt, Shot request);
     void draw(const StadiumLayout& layout, const PitchScene& pitch) const;
@@ -32,6 +33,7 @@ private:
     void drawBall() const;
     void drawKeepers() const;
 
+    OutfieldPlayers outfield_;
     DisplayList ballList_;
     std::array<DisplayList,2> keeperBodies_, keeperLimbs_;
     Mesh keeperLimb_;

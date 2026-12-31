@@ -36,7 +36,7 @@ public:
         animatedFacilities_.init(ctx, layout_);
         booth_.init(ctx, layout_);
         flags_.init(layout_);
-        match_.init(layout_, pitch_);
+        match_.init(layout_, pitch_, roof_.scoreFont);
         const auto ball = pitchPointInStadium(layout_, match_.ballPosition());
         crane_.init(layout_, ball);
         spidercam_.init(layout_, ball);

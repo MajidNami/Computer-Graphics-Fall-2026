@@ -50,7 +50,8 @@ void makeKeeperLimb(Mesh& mesh) {
 
 }  // namespace
 
-void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch) {
+void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch, GLuint numberFont) {
+    outfield_.init(layout.pitch.size,numberFont);
     scale_ = std::min(pitch.halfLength / 35.0f, layout.pitch.size.y / 36.0f);
     radius_ = 0.14f * scale_;
     impactY_ = pitch.goalHeight * 0.34f;
@@ -74,6 +75,7 @@ void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch) 
 }
 
 void MatchAnimation::reset() {
+    outfield_.reset();
     waitSeconds_ = firstKickSeconds;
     shotSeconds_ = 0.0f;
     queuedShot_ = Shot::None;
@@ -288,6 +290,7 @@ void MatchAnimation::draw(const StadiumLayout& layout, const PitchScene& pitch) 
     drawResponsiveGoalNet(pitch, 1.0f, side_ > 0 ? netDeflection_ : 0);
     drawResponsiveGoalNet(pitch, -1.0f, side_ < 0 ? netDeflection_ : 0);
     drawKeepers();
+    outfield_.draw();
 
     const ScopedMatrix ballFrame;
     const auto position = ballPosition();
