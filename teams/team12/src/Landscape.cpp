@@ -119,7 +119,6 @@ void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds, GL
     drawMesh(grounds.blackBallPanels, {0.08f, 0.09f, 0.10f});
 }
 
-<<<<<<< HEAD
 // A cross-section runs from the walk towards the lawn. Successive stations
 // define the paving, planting and shadow receivers from the same boundaries.
 struct Station {
@@ -289,10 +288,7 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
     mapGroundUv(beds.edging,1.25f);
 }
 
-void drawTree(const LandscapeTree& tree) {
-=======
 void drawTree(const LandscapeTree& tree, const citylab::PlotInfo& plot) {
->>>>>>> 38a16aa223148eb1a2d114c0b78f0de212133f0e
     const ScopedMatrix frame;
     glTranslatef(tree.position.x,tree.ground,tree.position.y);
     glRotatef(tree.yaw,0,1,0);
@@ -342,16 +338,6 @@ void drawTree(const LandscapeTree& tree, const citylab::PlotInfo& plot) {
     const auto leaf = glm::mix(glm::vec3{.12f,.30f,.15f},glm::vec3{.32f,.45f,.16f},tone);
     drawMesh(crown,leaf);
     if (tree.height < 5.5f) return;
-<<<<<<< HEAD
-    // Two offset secondary crowns break the silhouette and shade the lower branches.
-    for (float side : {-1.f,1.f}) {
-        Mesh cluster;
-        const auto center = glm::vec3{side*.61f*width,tree.crownBase+(.41f+side*.095f)*height,.24f*width};
-        const auto rim = [&](int i) -> SurfaceVertex {
-            const auto direction = ovalPoint({1,1},(i%5)*glm::two_pi<float>()/5);
-            const glm::vec3 normal{direction.x,0,direction.y};
-            return {center+normal*(.62f*width),normal};
-=======
     // Bound the additional crowns after yaw without moving the planted trunk.
     constexpr glm::vec2 branchOffset{.61f,.24f};
     constexpr float branchRadius = .62f;
@@ -367,7 +353,6 @@ void drawTree(const LandscapeTree& tree, const citylab::PlotInfo& plot) {
             const auto direction = ovalPoint({1,1},(i%5)*glm::two_pi<float>()/5);
             const glm::vec3 normal{direction.x,0,direction.y};
             return {center+normal*(branchRadius*branchWidth),normal};
->>>>>>> 38a16aa223148eb1a2d114c0b78f0de212133f0e
         };
         const SurfaceVertex high{center+glm::vec3{0,.39f*height,0},{0,1,0}};
         const SurfaceVertex low{center-glm::vec3{0,.29f*height,0},{0,-1,0}};
@@ -547,18 +532,11 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     const auto groundPatch = [&](float left, float right, float back, float front, float step) {
         addGrid(grass, {left,.010f,front}, {right-left,0,0}, {0,0,back-front}, step);
     };
-<<<<<<< HEAD
     groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 18.f);
     groundPatch(-halfWidth, splitX, splitZ, halfDepth, 15.f);
     groundPatch(splitX, halfWidth, splitZ, halfDepth, 8.f);
-    mapGroundUv(grass, 4.0f);
-=======
-    groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 9.5f);
-    groundPatch(-halfWidth, splitX, splitZ, halfDepth, 9.5f);
-    groundPatch(splitX, halfWidth, splitZ, halfDepth, 5.75f);
     for (auto& vertex : grass.vertices)
         vertex.uv = {vertex.position.x/4.f,-vertex.position.z/4.f};
->>>>>>> 38a16aa223148eb1a2d114c0b78f0de212133f0e
     drawTexturedMesh(grass, palette::ground, lawnTexture);
     const auto& beds = grounds.planting;
     drawTexturedMesh(beds.hedge,foliage,lawnTexture,{.60f,.86f,.67f});
@@ -626,35 +604,17 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     drawPaving({bikeCourt, glm::vec2{6.5f, 1.45f} * scale}, .12f, palette::paving);
 }
 
-<<<<<<< HEAD
 void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint timber, GLuint stone) {
     const auto& beds = grounds.planting;
     drawMesh(beds.shrubs,{.27f,.43f,.17f});
     drawMesh(beds.sedges,{.44f,.56f,.22f});
     drawMesh(beds.red,{.81f,.065f,.105f});
     drawMesh(beds.white,ivory);
-    for (const auto& tree : grounds.trees) drawTree(tree);
+    for (const auto& tree : grounds.trees) drawTree(tree, layout.plot);
     drawObjects(grounds.bins,drawPlazaBin);
     drawObjects(grounds.pathLights,[] {
         drawBox({0,.29f,0},{.16f,.58f,.16f},palette::steel);
     });
-=======
-void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood, GLuint stone) {
-    for (const auto& tree : grounds.trees) {
-        for (const auto& path : layout.paths) {
-            const auto d = glm::abs(tree.position-path.center);
-            const float margin = .46f;
-            if (d.x+margin < path.size.x*.5f && d.y+margin < path.size.y*.5f) {
-                const ScopedMatrix treePit;
-                glTranslatef(tree.position.x,.127f,tree.position.y);
-                glColor3f(.32f,.26f,.20f);
-                citylab::shapes::disk(margin,12);
-                break;
-            }
-        }
-        drawTree(tree, layout.plot);
-    }
->>>>>>> 38a16aa223148eb1a2d114c0b78f0de212133f0e
     const float scale = layout.outerSize.x / 112.0f;
     // Low clipped planting frames the two courts without narrowing the walk.
     for (float x : {18.f,31.f}) {
