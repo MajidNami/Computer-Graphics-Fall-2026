@@ -1,3 +1,7 @@
+// Person A: the grounds of the hotel plot (plot frame, gate at +z).
+// All static, so init() records it in one display list; only the lamp bulbs
+// (glow follows the time of day) are drawn per frame. The moving parts live in
+// Barrier.cpp, Flags.cpp and Particles.cpp.
 #include "Environment.h"
 
 #include <algorithm>
@@ -15,27 +19,25 @@ constexpr float kPi = 3.14159265f;
 constexpr float kRoadHalfWidth = 4.0f;
 constexpr float kSidewalkWidth = 3.0f;
 
-constexpr float kGateToPlaza = 28.0f; 
+constexpr float kGateToPlaza = 28.0f;  // from the gate to the fountain centre
 constexpr float kPlazaRadius = 9.6f;
-constexpr float kRingInner = 9.5f;  
+constexpr float kRingInner = 9.5f;  // roundabout lane around the plaza
 constexpr float kRingOuter = 13.5f;
-constexpr float kPlanterRadius = 7.4f;  
-constexpr float kFlagRadius = 5.8f;     
+constexpr float kPlanterRadius = 7.4f;
+constexpr float kFlagRadius = 5.8f;
 constexpr int kPlanterCount = 8;
 constexpr int kFlagCount = 4;
 constexpr float kFlagPoleHeight = 7.0f;
 
 constexpr float kHedgeHeight = 1.1f;
 constexpr float kHedgeThickness = 0.8f;
-constexpr float kHedgeGateGap = 7.5f;  
+constexpr float kHedgeGateGap = 7.5f;  // half of the opening left for the gate
 
 constexpr float kLampHeight = 4.2f;
 
-constexpr float kBarrierLength = 8.0f;
-constexpr float kBarrierPostHeight = 1.0f;
-constexpr float kBarrierRaisedDeg = 75.0f;  
+constexpr float kBarrierPostHeight = 1.0f;  // the arm itself is in Barrier.cpp
 
-constexpr float kLoungerRowOffset = 1.9f; 
+constexpr float kLoungerRowOffset = 1.9f;  // loungers stand this far behind the pool edge
 
 constexpr Color kLawn{0.36f, 0.52f, 0.25f};
 constexpr Color kDeck{0.84f, 0.80f, 0.70f};
@@ -54,12 +56,8 @@ constexpr Color kMetal{0.24f, 0.26f, 0.29f};
 constexpr Color kBulb{1.0f, 0.95f, 0.75f};
 constexpr Color kSoil{0.34f, 0.24f, 0.16f};
 constexpr Color kCushion{0.95f, 0.95f, 0.92f};
-constexpr Color kRed{0.82f, 0.15f, 0.13f};
-constexpr Color kWhite{0.96f, 0.96f, 0.94f};
 constexpr Color kFlowers[3] = {{0.92f, 0.35f, 0.52f}, {0.98f, 0.80f, 0.25f}, {0.95f, 0.95f, 0.95f}};
 constexpr Color kParasolColors[3] = {{0.90f, 0.35f, 0.25f}, {0.25f, 0.55f, 0.75f}, {0.95f, 0.78f, 0.30f}};
-constexpr Color kFlagColors[kFlagCount] = {
-    {0.80f, 0.15f, 0.15f}, {0.15f, 0.30f, 0.65f}, {0.95f, 0.80f, 0.20f}, {0.95f, 0.95f, 0.95f}};
 
 
 void use(const Color& c) {
@@ -82,10 +80,12 @@ void flatRect(const Rect& r, float y) {
 }
 
 
+// An eight-sided frustum standing on y = 0 (fountain bowls, planters). The
+// side normals tilt by the slope of the side.
 void octagonalFrustum(float bottomRadius, float topRadius, float height) {
     constexpr int kSides = 8;
     const float step = 2.0f * kPi / kSides;
-    const float apothem = std::cos(kPi / kSides);  
+    const float apothem = std::cos(kPi / kSides);  // centre to the middle of a side
     const float shrink = (bottomRadius - topRadius) * apothem;
 
     glBegin(GL_QUADS);
@@ -116,6 +116,7 @@ void octagonalFrustum(float bottomRadius, float topRadius, float height) {
     glEnd();
 }
 
+// A flat annulus facing +y.
 void ring(float innerRadius, float outerRadius, int slices) {
     glBegin(GL_QUAD_STRIP);
     glNormal3f(0.0f, 1.0f, 0.0f);
@@ -127,28 +128,33 @@ void ring(float innerRadius, float outerRadius, int slices) {
     glEnd();
 }
 
-void lampPost(float glow) {
+// Lamp post: the static part (base, pole, arm) goes in the display list...
+void lampPost() {
     use(kMetal);
-    block(0.0f, 0.0f, 0.0f, 0.30f, 0.25f, 0.30f);                 
-    shapes::cylinder(0.06f, kLampHeight, 8);                       
-    block(0.0f, kLampHeight - 0.16f, 0.40f, 0.08f, 0.08f, 0.90f);  
+    block(0.0f, 0.0f, 0.0f, 0.30f, 0.25f, 0.30f);
+    shapes::cylinder(0.06f, kLampHeight, 8);
+    block(0.0f, kLampHeight - 0.16f, 0.40f, 0.08f, 0.08f, 0.90f);
+}
 
+// ...and the bulb is drawn every frame, glowing more as it gets dark.
+void lampBulb(float glow) {
     glPushMatrix();
     glTranslatef(0.0f, kLampHeight - 0.36f, 0.80f);
     use(kBulb);
     const GLfloat lit[4] = {glow, 0.9f * glow, 0.6f * glow, 1.0f};
     const GLfloat off[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, lit);
-    shapes::sphere(0.20f, 8, 6);
+    shapes::sphere(0.20f, 6, 4);
     glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, off);
     glPopMatrix();
 }
 
+// Stone planter with three flower bushes.
 void planter(const Color& flowers) {
     use(kStone);
     octagonalFrustum(0.8f, 1.0f, 0.55f);
     glPushMatrix();
-    glTranslatef(0.0f, 0.56f, 0.0f);  
+    glTranslatef(0.0f, 0.56f, 0.0f);  // on top of the stone
     use(kSoil);
     shapes::disk(0.85f, 8);
     use(flowers);
@@ -163,24 +169,27 @@ void planter(const Color& flowers) {
 }
 
 
+// Pool lounger; its backrest is raised by turning it about its hinge.
 void lounger(float backrestDeg) {
     use(kMetal);
     for (const float sx : {-0.29f, 0.29f})
-        for (const float z : {-0.10f, 0.80f}) block(sx, 0.0f, z, 0.06f, 0.30f, 0.06f); 
-    block(0.0f, 0.30f, 0.35f, 0.70f, 0.10f, 1.10f);                                     
+        for (const float z : {-0.10f, 0.80f}) block(sx, 0.0f, z, 0.06f, 0.30f, 0.06f);
+    block(0.0f, 0.30f, 0.35f, 0.70f, 0.10f, 1.10f);
     use(kCushion);
-    block(0.0f, 0.40f, 0.35f, 0.64f, 0.08f, 1.04f);  
+    block(0.0f, 0.40f, 0.35f, 0.64f, 0.08f, 1.04f);
 
-    
+    // Backrest: rotation about the hinge p = (0, 0.44, -0.20), not its centre:
+    //   M = T(p) . R_x(backrest) . T(-p)
     glPushMatrix();
-    glTranslatef(0.0f, 0.44f, -0.20f);        
-    glRotatef(backrestDeg, 1.0f, 0.0f, 0.0f);  
-    glTranslatef(0.0f, -0.44f, 0.20f);         
+    glTranslatef(0.0f, 0.44f, -0.20f);         // T(p)
+    glRotatef(backrestDeg, 1.0f, 0.0f, 0.0f);  // R
+    glTranslatef(0.0f, -0.44f, 0.20f);         // T(-p)
     use(kCushion);
-    block(0.0f, 0.40f, -0.65f, 0.64f, 0.08f, 0.90f); 
+    block(0.0f, 0.40f, -0.65f, 0.64f, 0.08f, 0.90f);
     glPopMatrix();
 }
 
+// Parasol: pole and a flattened cone.
 void parasol(const Color& canopy) {
     use(kMetal);
     shapes::cylinder(0.04f, 2.4f, 8);
@@ -192,39 +201,49 @@ void parasol(const Color& canopy) {
     glPopMatrix();
 }
 
+void flowerBed() {
+    use(kSoil);
+    block(0.0f, 0.0f, 0.0f, 3.0f, 0.3f, 1.2f);
+    for (int i = 0; i < 6; ++i) {
+        use(kFlowers[i % 3]);
+        block(-1.25f + 0.5f * i, 0.3f, i % 2 == 0 ? -0.25f : 0.25f, 0.42f, 0.28f, 0.42f);
+    }
+}
+
 void hedge(float length) {
     use(kHedgeColor);
     block(0.0f, 0.0f, 0.0f, length, kHedgeHeight, kHedgeThickness);
 }
 
-void flagPole(const Color& flag) {
+// Flag pole; the cloth flies in the wind and is drawn by Flags.cpp.
+void flagPole() {
     use(kMetal);
     shapes::cylinder(0.05f, kFlagPoleHeight, 8);
     glPushMatrix();
     glTranslatef(0.0f, kFlagPoleHeight, 0.0f);
     shapes::sphere(0.10f, 6, 4);
     glPopMatrix();
-    use(flag);
-    block(0.60f, 6.1f, 0.0f, 1.10f, 0.70f, 0.02f);
 }
 
+// Three-tier fountain; the water spray is the particle system (Particles.cpp)
+// and leaves from the tip of the top cone, Environment::fountainTop().
 void fountain() {
     use(kStone);
-    octagonalFrustum(4.6f, 4.2f, 0.9f); 
+    octagonalFrustum(4.6f, 4.2f, 0.9f);  // basin wall
 
-    glPushMatrix();  
+    glPushMatrix();  // basin water
     glTranslatef(0.0f, 0.92f, 0.0f);
     use(kWater);
     shapes::disk(3.5f, 32);
     glPopMatrix();
 
     use(kStone);
-    glPushMatrix();  
+    glPushMatrix();  // lower stem
     glTranslatef(0.0f, 0.9f, 0.0f);
     shapes::cylinder(0.4f, 1.5f, 12);
     glPopMatrix();
 
-    glPushMatrix();  
+    glPushMatrix();  // middle bowl and its water
     glTranslatef(0.0f, 2.4f, 0.0f);
     octagonalFrustum(0.6f, 2.2f, 0.5f);
     glTranslatef(0.0f, 0.52f, 0.0f);
@@ -233,12 +252,12 @@ void fountain() {
     glPopMatrix();
 
     use(kStone);
-    glPushMatrix();  
+    glPushMatrix();  // upper stem
     glTranslatef(0.0f, 2.9f, 0.0f);
     shapes::cylinder(0.25f, 1.1f, 10);
     glPopMatrix();
 
-    glPushMatrix();  
+    glPushMatrix();  // top bowl and its water
     glTranslatef(0.0f, 4.0f, 0.0f);
     octagonalFrustum(0.4f, 1.3f, 0.4f);
     glTranslatef(0.0f, 0.42f, 0.0f);
@@ -247,7 +266,7 @@ void fountain() {
     glPopMatrix();
 
     use(kStone);
-    glPushMatrix();  
+    glPushMatrix();  // finial: stem, ball and the nozzle cone (tip at y = 6.8)
     glTranslatef(0.0f, 4.4f, 0.0f);
     shapes::cylinder(0.15f, 0.8f, 8);
     glTranslatef(0.0f, 1.2f, 0.0f);
@@ -257,28 +276,6 @@ void fountain() {
     glPopMatrix();
 }
 
-
-void barrier(float raisedDeg) {
-    use(kMetal);
-    block(0.0f, 0.0f, 0.0f, 0.35f, kBarrierPostHeight, 0.35f);  
-
-    const float half = kBarrierLength * 0.5f;
-    glPushMatrix();
-    glTranslatef(half, kBarrierPostHeight + 0.1f, 0.0f);  
-    glTranslatef(-half, 0.0f, 0.0f);                      
-    glRotatef(raisedDeg, 0.0f, 0.0f, 1.0f);               
-    glTranslatef(half, 0.0f, 0.0f);                      
-
-    const int stripes = 5;
-    const float stripeLength = kBarrierLength / stripes;
-    for (int i = 0; i < stripes; ++i) {
-        use(i % 2 == 0 ? kRed : kWhite);
-        block(-half + stripeLength * (i + 0.5f), -0.06f, 0.0f, stripeLength, 0.12f, 0.10f);
-    }
-    use(kMetal);
-    block(-half - 0.30f, -0.15f, 0.0f, 0.60f, 0.30f, 0.20f);  
-    glPopMatrix();
-}
 
 }
 
@@ -304,8 +301,19 @@ void Environment::init(Context& ctx) {
     planGarden();
     planPoolSide();
     planColliders(ctx);
+
+    // Record all static scenery once; draw() replays it with one call.
+    if (staticList_ == 0) staticList_ = glGenLists(1);
+    glNewList(staticList_, GL_COMPILE);
+    drawGround();
+    drawPlaza();
+    drawLampPosts();
+    drawPoolSide();
+    drawGarden();
+    glEndList();
 }
 
+// Ground patches: lawn, pool deck, roads, sidewalks, paths, parking, markings.
 void Environment::planGround() {
     const float hw = halfWidth_, hd = halfDepth_;
 
@@ -324,7 +332,7 @@ void Environment::planGround() {
 
     const float ringTopZ = plazaZ_ - kRingOuter + 0.5f;
     const float ringBottomZ = plazaZ_ + kRingOuter - 0.5f;
-    const float padFarZ = kTowerFootprint.z1 + 8.5f;  
+    const float padFarZ = kTowerFootprint.z1 + 8.5f;  // far edge of the drop-off pad at the tower
     add({-kRoadHalfWidth, kRoadHalfWidth, ringBottomZ, hd}, kAsphaltY, kAsphalt);
     add({-kRoadHalfWidth, kRoadHalfWidth, padFarZ, ringTopZ}, kAsphaltY, kAsphalt);
     add({-10.0f, 10.0f, kTowerFootprint.z1 + 0.5f, padFarZ}, kAsphaltY, kAsphalt);
@@ -344,7 +352,7 @@ void Environment::planGround() {
 
     const Rect parking{-37.0f, -12.0f, hd - 19.0f, hd - 3.0f};
     add(parking, kAsphaltY, kParkingAsphalt);
-    add({-12.0f, -kRoadHalfWidth, hd - 12.0f, hd - 8.0f}, kAsphaltY, kParkingAsphalt);  
+    add({-12.0f, -kRoadHalfWidth, hd - 12.0f, hd - 8.0f}, kAsphaltY, kParkingAsphalt);  // parking access
     for (int i = 0; i <= 10; ++i) {
         const float x = parking.x0 + 2.5f * i;
         add({x - 0.06f, x + 0.06f, parking.z0, parking.z0 + 5.0f}, kMarkingY, kLine);
@@ -360,8 +368,8 @@ void Environment::planGround() {
         add({-0.10f, 0.10f, z, z + 2.0f}, kMarkingY, kLine);
 }
 
+// Planters and flag poles on circles around the fountain.
 void Environment::planPlaza() {
-
     for (int i = 0; i < kPlanterCount; ++i) {
         const float angle = 2.0f * kPi * i / kPlanterCount;
         planters_.push_back({kPlanterRadius * std::cos(angle), plazaZ_ + kPlanterRadius * std::sin(angle),
@@ -374,38 +382,36 @@ void Environment::planPlaza() {
     }
 }
 
+// Lamps, hedges along the plot edge (open at the gate), flower beds, benches.
 void Environment::planGarden() {
     const float hw = halfWidth_, hd = halfDepth_;
 
     lamps_ = {
-        {-7.8f, hd - 4.0f, 90.0f, 1.0f},  {7.8f, hd - 4.0f, -90.0f, 1.0f},  
+        {-7.8f, hd - 4.0f, 90.0f, 1.0f},  {7.8f, hd - 4.0f, -90.0f, 1.0f},  // along the entrance road
         {-7.8f, hd - 13.0f, 90.0f, 1.0f}, {7.8f, hd - 13.0f, -90.0f, 1.0f},
-        {-16.0f, plazaZ_, 90.0f, 1.0f},   {16.0f, plazaZ_, -90.0f, 1.0f},  
-        {-7.8f, 4.0f, 90.0f, 1.0f},       {7.8f, 4.0f, -90.0f, 1.0f},      
+        {-16.0f, plazaZ_, 90.0f, 1.0f},   {16.0f, plazaZ_, -90.0f, 1.0f},  // either side of the plaza
+        {-7.8f, 4.0f, 90.0f, 1.0f},       {7.8f, 4.0f, -90.0f, 1.0f},      // towards the tower
         {-7.8f, -5.0f, 90.0f, 1.0f},      {7.8f, -5.0f, -90.0f, 1.0f},
-        {22.7f, hd - 16.5f, 90.0f, 1.0f}, {37.3f, hd - 16.5f, -90.0f, 1.0f},  
+        {22.7f, hd - 16.5f, 90.0f, 1.0f}, {37.3f, hd - 16.5f, -90.0f, 1.0f},  // patio
     };
 
     const float front = hd - 1.0f, side = hw - 1.0f;
     const float frontLength = side - kHedgeGateGap;
     hedges_ = {
-        {0.0f, -front, 0.0f, 2.0f * side},                           
-        {-side, 0.0f, 90.0f, 2.0f * front},                          
-        {side, 0.0f, 90.0f, 2.0f * front},                           
-        {-(side + kHedgeGateGap) * 0.5f, front, 0.0f, frontLength}, 
-        {(side + kHedgeGateGap) * 0.5f, front, 0.0f, frontLength},   
+        {0.0f, -front, 0.0f, 2.0f * side},
+        {-side, 0.0f, 90.0f, 2.0f * front},                           // west
+        {side, 0.0f, 90.0f, 2.0f * front},                            // east
+        {-(side + kHedgeGateGap) * 0.5f, front, 0.0f, frontLength},   // front, left of the gate
+        {(side + kHedgeGateGap) * 0.5f, front, 0.0f, frontLength},    // front, right of the gate
     };
 
+    // Flower beds (about 670 vertices each): 10 of the 26 are kept to stay under the vertex limit.
     flowerBeds_ = {
-        {-31.0f, -34.0f, 0.0f, 1.0f},   {-31.0f, -27.0f, 0.0f, 1.0f},    {31.0f, -34.0f, 0.0f, 1.0f},
-        {31.0f, -27.0f, 0.0f, 1.0f},    {-31.0f, -44.0f, 0.0f, 1.0f},    {31.0f, -44.0f, 0.0f, 1.0f},
-        {-12.0f, -45.0f, 0.0f, 1.0f},   {12.0f, -45.0f, 0.0f, 1.0f},     {-27.0f, -12.0f, 0.0f, 1.0f},
-        {27.0f, -14.0f, 0.0f, 1.0f},    {-12.0f, 0.0f, 0.0f, 1.0f},      {12.0f, 0.0f, 0.0f, 1.0f},
-        {-12.0f, -8.0f, 0.0f, 1.0f},    {12.0f, -8.0f, 0.0f, 1.0f},      {-34.0f, 21.0f, 0.0f, 1.0f},
-        {-27.0f, 21.0f, 0.0f, 1.0f},    {-34.0f, 26.5f, 0.0f, 1.0f},     {-27.0f, 26.5f, 0.0f, 1.0f},
-        {26.0f, 20.0f, 0.0f, 1.0f},     {34.0f, 20.0f, 0.0f, 1.0f},      {26.0f, 26.0f, 0.0f, 1.0f},
-        {34.0f, 26.0f, 0.0f, 1.0f},     {26.0f, hd - 14.0f, 0.0f, 1.0f}, {34.0f, hd - 14.0f, 0.0f, 1.0f},
-        {26.0f, hd - 7.0f, 0.0f, 1.0f}, {34.0f, hd - 7.0f, 0.0f, 1.0f},
+        {-31.0f, -34.0f, 0.0f, 1.0f}, {31.0f, -34.0f, 0.0f, 1.0f},  // beside the tower
+        {-12.0f, 0.0f, 0.0f, 1.0f},   {12.0f, 0.0f, 0.0f, 1.0f},    // along the road to the tower
+        {-12.0f, -8.0f, 0.0f, 1.0f},  {12.0f, -8.0f, 0.0f, 1.0f},
+        {-27.0f, -12.0f, 0.0f, 1.0f}, {27.0f, -14.0f, 0.0f, 1.0f},  // restaurant and spa corners
+        {-34.0f, 24.0f, 0.0f, 1.0f},  {30.0f, 23.0f, 0.0f, 1.0f},   // front lawns
     };
 
     benches_ = {
@@ -415,11 +421,11 @@ void Environment::planGarden() {
         {30.0f, hd - 9.8f, 0.0f, 1.0f},
     };
 
-    barrier_ = {kRoadHalfWidth + 0.6f, hd - 9.2f, 180.0f, 1.0f};
+    barrier_ = {kRoadHalfWidth + 0.6f, hd - 9.2f, 180.0f, 1.0f};  // post beside the road, arm across it
 }
 
+// Loungers and parasols along the pool; each lounger's backrest at its own angle.
 void Environment::planPoolSide() {
-
     const float rowZ = kPoolBasin.z1 + kLoungerRowOffset;
     const float backrest[6] = {20.0f, 35.0f, 50.0f, 25.0f, 60.0f, 40.0f};
     for (int i = 0; i < 6; ++i) loungers_.push_back({kPoolBasin.x0 + 2.5f + 3.0f * i, rowZ, 180.0f, backrest[i]});
@@ -433,7 +439,7 @@ void Environment::planColliders(Context& ctx) const {
         ctx.addCollider({x - hx, 0.0f, z - hz}, {x + hx, h, z + hz});
     };
 
-    solid(0.0f, plazaZ_, 4.6f, 4.6f, 7.0f);  
+    solid(0.0f, plazaZ_, 4.6f, 4.6f, 7.0f);  // fountain
     for (const Spot& s : flagPoles_) solid(s.x, s.z, 0.1f, 0.1f, kFlagPoleHeight);
     for (const Spot& s : planters_) solid(s.x, s.z, 1.0f * s.scale, 1.0f * s.scale, 0.7f);
     for (const Spot& s : lamps_) solid(s.x, s.z, 0.15f, 0.15f, kLampHeight);
@@ -446,18 +452,14 @@ void Environment::planColliders(Context& ctx) const {
         solid(h.x, h.z, alongZ ? kHedgeThickness * 0.5f : h.length * 0.5f,
               alongZ ? h.length * 0.5f : kHedgeThickness * 0.5f, kHedgeHeight);
     }
-    solid(barrier_.x, barrier_.z, 0.2f, 0.2f, kBarrierPostHeight);  
+    solid(barrier_.x, barrier_.z, 0.2f, 0.2f, kBarrierPostHeight);  // barrier post (the arm has no collider)
 }
 
 
 void Environment::draw(const Context& ctx) const {
     const float night = 1.0f - std::min(1.0f, std::max(0.0f, ctx.frame().daylight));
-    drawGround();
-    drawPlaza();
-    drawLamps(night);
-    drawPoolSide();
-    drawGarden();
-    drawBarrier();
+    glCallList(staticList_);
+    drawLampBulbs(night);
 }
 
 void Environment::drawGround() const {
@@ -469,7 +471,7 @@ void Environment::drawGround() const {
 
 void Environment::drawPlaza() const {
     glPushMatrix();
-    glTranslatef(0.0f, 0.0f, plazaZ_);  
+    glTranslatef(0.0f, 0.0f, plazaZ_);  // plaza frame: the fountain centre
 
     glPushMatrix();
     glTranslatef(0.0f, kPavingY, 0.0f);
@@ -477,13 +479,13 @@ void Environment::drawPlaza() const {
     shapes::disk(kPlazaRadius, 48);
     glPopMatrix();
 
-    glPushMatrix();  
+    glPushMatrix();  // stone ring in the paving
     glTranslatef(0.0f, kPlazaRingY, 0.0f);
     use(kPlazaRingColor);
     ring(6.1f, 6.5f, 48);
     glPopMatrix();
 
-    glPushMatrix();  
+    glPushMatrix();  // roundabout lane
     glTranslatef(0.0f, kAsphaltY, 0.0f);
     use(kAsphalt);
     ring(kRingInner, kRingOuter, 64);
@@ -492,11 +494,9 @@ void Environment::drawPlaza() const {
     fountain();
 
     for (const Spot& s : flagPoles_) {
-        const int index = static_cast<int>(&s - flagPoles_.data());
         glPushMatrix();
         glTranslatef(s.x, 0.0f, s.z - plazaZ_);
-        glRotatef(s.yawDeg, 0.0f, 1.0f, 0.0f);
-        flagPole(kFlagColors[index % kFlagCount]);
+        flagPole();
         glPopMatrix();
     }
     for (const Spot& s : planters_) {
@@ -511,12 +511,22 @@ void Environment::drawPlaza() const {
     glPopMatrix();
 }
 
-void Environment::drawLamps(float glow) const {
+void Environment::drawLampPosts() const {
     for (const Spot& s : lamps_) {
         glPushMatrix();
         glTranslatef(s.x, 0.0f, s.z);
         glRotatef(s.yawDeg, 0.0f, 1.0f, 0.0f);
-        lampPost(glow);
+        lampPost();
+        glPopMatrix();
+    }
+}
+
+void Environment::drawLampBulbs(float glow) const {
+    for (const Spot& s : lamps_) {
+        glPushMatrix();
+        glTranslatef(s.x, 0.0f, s.z);
+        glRotatef(s.yawDeg, 0.0f, 1.0f, 0.0f);
+        lampBulb(glow);
         glPopMatrix();
     }
 }
@@ -552,7 +562,7 @@ void Environment::drawGarden() const {
         glPushMatrix();
         glTranslatef(s.x, 0.0f, s.z);
         glRotatef(s.yawDeg, 0.0f, 1.0f, 0.0f);
-        props::flowerBed();
+        flowerBed();
         glPopMatrix();
     }
     for (const Spot& s : benches_) {
@@ -564,12 +574,4 @@ void Environment::drawGarden() const {
     }
 }
 
-void Environment::drawBarrier() const {
-    glPushMatrix();
-    glTranslatef(barrier_.x, 0.0f, barrier_.z);
-    glRotatef(barrier_.yawDeg, 0.0f, 1.0f, 0.0f);  
-    barrier(kBarrierRaisedDeg);
-    glPopMatrix();
 }
-
-}  

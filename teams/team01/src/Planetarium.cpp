@@ -1,6 +1,9 @@
 #include "CampusGeometry.h"
 #include "Constellations.h"
 #include "Plot.h"
+#include "PhaseThree.h"
+#include "Flight.h"
+#include "PlanetariumDetails.h"
 
 namespace team01 {
 namespace {
@@ -23,38 +26,45 @@ void domeVertex(float azimuth, float elevation, float radius, float rise, float 
     const float x = std::sin(azimuth) * std::cos(elevation);
     const float y = std::sin(elevation);
     const float z = std::cos(azimuth) * std::cos(elevation);
-    glNormal3f(sign * x / radius, sign * y / rise, sign * z / radius);
+    const auto n = sign * glm::normalize(glm::vec3(x/radius,y/rise,z/radius));
+    glNormal3fv(&n.x);
     glVertex3f(x * radius, domeSpring + y * rise, z * radius);
 }
 
-void drawDome() {
-    constexpr int bays = 36;
-    constexpr int bands = 8;
-    glBegin(GL_QUADS);
-    for (int bay = 0; bay < bays; ++bay) {
-        const float a = 2.0f * pi * bay / bays;
-        const float b = 2.0f * pi * (bay + 1) / bays;
-        const float blue = bay % 3 == 0 ? 0.44f : 0.39f;
-        for (int band = 0; band < bands; ++band) {
-            const float low = (0.5f * pi) * band / bands;
-            const float high = (0.5f * pi) * (band + 1) / bands;
-            glColor3f(0.22f, 0.32f, blue);
-            domeVertex(a, low, shellRadius, domeRise, 1.0f);
-            domeVertex(b, low, shellRadius, domeRise, 1.0f);
-            domeVertex(b, high, shellRadius, domeRise, 1.0f);
-            domeVertex(a, high, shellRadius, domeRise, 1.0f);
-            glColor3f(0.10f, 0.15f, 0.24f);
-            domeVertex(b, low, 12.88f, domeRise - 0.30f, -1.0f);
-            domeVertex(a, low, 12.88f, domeRise - 0.30f, -1.0f);
-            domeVertex(a, high, 12.88f, domeRise - 0.30f, -1.0f);
-            domeVertex(b, high, 12.88f, domeRise - 0.30f, -1.0f);
+constexpr int domeBays = 36;
+constexpr int domeBands = 8;
+constexpr float innerDomeRadius = 12.88f;
+
+void drawDomeSkin(bool interior) {
+    const float radius = interior ? innerDomeRadius : shellRadius;
+    const float rise = interior ? domeRise - .30f : domeRise;
+    const float sign = interior ? -1.f : 1.f;
+    for (int bay = 0; bay < domeBays; ++bay) {
+        const float left = 2*pi*bay/domeBays, right = 2*pi*(bay+1)/domeBays;
+        const float a = interior ? right : left, b = interior ? left : right;
+        if (interior) glColor3f(.10f,.15f,.24f);
+        else glColor3f(.22f,.32f,bay%3 == 0 ? .44f : .39f);
+        glBegin(GL_QUAD_STRIP);
+        for (int band = 0; band <= domeBands; ++band) {
+            const float altitude = .5f*pi*band/domeBands;
+            domeVertex(a,altitude,radius,rise,sign);
+            domeVertex(b,altitude,radius,rise,sign);
         }
-        tint(navy);
-        glNormal3f(0.0f, -1.0f, 0.0f);
-        glVertex3f(shellRadius * std::sin(a), domeSpring, shellRadius * std::cos(a));
-        glVertex3f(12.88f * std::sin(a), domeSpring, 12.88f * std::cos(a));
-        glVertex3f(12.88f * std::sin(b), domeSpring, 12.88f * std::cos(b));
-        glVertex3f(shellRadius * std::sin(b), domeSpring, shellRadius * std::cos(b));
+        glEnd();
+    }
+}
+
+void drawDome() {
+    drawDomeSkin(false);
+    tint(navy);
+    glBegin(GL_QUADS);
+    glNormal3f(0, -1, 0);
+    for (int bay = 0; bay < domeBays; ++bay) {
+        const float a = 2*pi*bay/domeBays, b = 2*pi*(bay+1)/domeBays;
+        glVertex3f(shellRadius*std::sin(a),domeSpring,shellRadius*std::cos(a));
+        glVertex3f(innerDomeRadius*std::sin(a),domeSpring,innerDomeRadius*std::cos(a));
+        glVertex3f(innerDomeRadius*std::sin(b),domeSpring,innerDomeRadius*std::cos(b));
+        glVertex3f(shellRadius*std::sin(b),domeSpring,shellRadius*std::cos(b));
     }
     glEnd();
 }
@@ -87,7 +97,8 @@ void drawShadePanel() {
     glBegin(GL_QUADS);
     for (int i = 0; i < corners; ++i) {
         const auto a = outline[i], b = outline[(i + 1) % corners];
-        glNormal3f(b.y - a.y, a.x - b.x, 0.0f);
+        const auto n = glm::normalize(glm::vec2(b.y-a.y,a.x-b.x));
+        glNormal3f(n.x,n.y,0);
         glVertex3f(a.x, a.y, halfDepth);
         glVertex3f(a.x, a.y, -halfDepth);
         glVertex3f(b.x, b.y, -halfDepth);
@@ -167,6 +178,12 @@ void drawTheater() {
         tint(bronze);
         box(0.0f, y + 0.014f, z - rowDepth * 0.5f + 0.10f, 15.4f, 0.028f, 0.08f);
         for (const float side : {-1.0f, 1.0f}) {
+            // Recessed aisle markers pick out each change of level in the dark.
+            glPushAttrib(GL_LIGHTING_BIT);
+            glDisable(GL_LIGHTING);
+            glColor3f(.66f,.49f,.24f);
+            box(side*1.12f, y+.018f, z-rowDepth*.5f+.18f, .36f,.023f,.055f);
+            glPopAttrib();
             for (int seat = 0; seat < 5; ++seat) {
                 glPushMatrix();
                 glTranslatef(side * (2.17f + 1.11f * seat), y, z + 0.15f);
@@ -216,13 +233,21 @@ float skyY(float x, float z) {
         std::sqrt(1.0f - (x * x + z * z) / (innerRadius * innerRadius)) - 0.29f;
 }
 
+void starVertex(float x, float z, float offset) {
+    const float y = skyY(x,z);
+    constexpr float radius = 12.88f, rise = domeRise - .30f;
+    const auto n = -glm::normalize(glm::vec3(x/(radius*radius),(y+.29f-domeSpring)/(rise*rise),
+                                              z/(radius*radius)));
+    glNormal3fv(&n.x);
+    glVertex3f(x,y-offset,z);
+}
+
 void drawCeilingStar(float x, float z, float size) {
-    const float y = skyY(x, z) - 0.02f;
     glBegin(GL_QUADS);
-    glVertex3f(x - size, y, z);
-    glVertex3f(x, y, z - size);
-    glVertex3f(x + size, y, z);
-    glVertex3f(x, y, z + size);
+    starVertex(x-size,z,.02f);
+    starVertex(x,z-size,.02f);
+    starVertex(x+size,z,.02f);
+    starVertex(x,z+size,.02f);
     glEnd();
 }
 
@@ -241,7 +266,7 @@ void drawStarCeiling() {
                         0.025f + 0.013f * (star % 5));
     }
 
-    for (std::size_t group = 0; group < constellations.size(); ++group) {
+    for (std::size_t group = 0; group + 1 < constellations.size(); ++group) {
         const auto& pattern = constellations[group];
         const auto position = [&](int star) { return centers[group] + 2.45f * pattern.stars[star]; };
         glColor3f(0.29f, 0.51f, 0.68f);
@@ -252,7 +277,7 @@ void drawStarCeiling() {
             const auto edge = b - a;
             const auto n = glm::normalize(glm::vec2{edge.y, -edge.x}) * 0.028f;
             for (const auto v : {a - n, a + n, b + n, b - n}) {
-                glVertex3f(v.x, skyY(v.x, v.y), v.y);
+                starVertex(v.x,v.y,0.f);
             }
         }
         glEnd();
@@ -295,17 +320,153 @@ void drawPlanetarium() {
     glPushMatrix();
     glTranslatef(0.0f, 0.0f, theaterZ);
     tint(navy);
-    disk(0.0f, floorY, 0.0f, shellRadius, 48);
+    disk(0.0f, floorY - 0.02f, 0.0f, shellRadius, 48);
     tint(limestone);
     theaterWall.draw();
+    // Close the upper part of the theater entrance, above the lobby roof.
+    const float openingHalfWidth = theaterWall.outer * std::sin(theaterWall.gap);
+    const float lintelZ = (theaterWall.outer + theaterWall.inner) * 0.5f * std::cos(theaterWall.gap);
+    constexpr float lintelBottom = 4.55f;
+    box(0.0f, (domeSpring + lintelBottom) * 0.5f, lintelZ,
+        2.0f * openingHalfWidth, domeSpring - lintelBottom, 0.44f);
     tint(bronze);
     ring(13.18f, 13.28f, domeSpring - 0.09f);
     drawDome();
-    drawTheater();
-    drawStarCeiling();
     glPopMatrix();
     drawLobbyShell();
     drawLobby();
+    planetarium_detail::drawEntranceSign(lobbyFront);
+}
+
+void drawPlanetariumNormals() {
+    glBegin(GL_LINES);
+    for (int i = 0; i < 12; ++i) {
+        const float a = 2*pi*i/12;
+        for (int j = 1; j <= 4; ++j) {
+            const float b = .5f*pi*j/5;
+            const glm::vec3 radial{std::sin(a)*std::cos(b),std::sin(b),std::cos(a)*std::cos(b)};
+            const glm::vec3 p{shellRadius*radial.x,domeSpring+domeRise*radial.y,theaterZ+shellRadius*radial.z};
+            const auto n = glm::normalize(radial/glm::vec3(shellRadius,domeRise,shellRadius));
+            mesh::normalLine(p,n,.68f);
+        }
+    }
+    glEnd();
+}
+
+float planetariumAisleHeight(float localZ) {
+    const float z = localZ - theaterZ;
+    const float rowStart = firstRowZ - rowDepth * .5f;
+    const float rowEnd = rowStart + rowDepth * seatingRows;
+    if (z >= rowStart && z < rowEnd)
+        return rowHeight(static_cast<int>((z - rowStart) / rowDepth));
+    if (z >= rowEnd && z < rowEnd + .46f * (seatingRows - 1))
+        return rowHeight(seatingRows - 2 - static_cast<int>((z - rowEnd) / .46f));
+    return localZ <= lobbyFront ? floorY : .08f;
+}
+
+bool insidePlanetariumTheater(const glm::vec3& eye) {
+    return eye.y >= 0.f && eye.y < domeSpring && eye.z < lobbyBack &&
+           std::hypot(eye.x, eye.z - theaterZ) < theaterWall.inner;
+}
+
+bool canSeePlanetariumInterior(const glm::vec3& eye) {
+    if (eye.z > lobbyFront + 24.f) return false;
+    if (eye.z < lobbyFront - .6f)
+        return std::abs(eye.x) <= shellRadius + 1.0f && eye.z >= theaterZ - shellRadius - 1.0f;
+
+    // From outside, the line of sight has to pass through both entrances.
+    const float theaterEntranceZ = theaterZ + theaterWall.inner * std::cos(theaterWall.gap);
+    const float theaterOpening = theaterWall.inner * std::sin(theaterWall.gap);
+    const float outside = std::max(0.f, eye.z - lobbyFront);
+    const float lateral = doorHalfWidth + outside * (doorHalfWidth + theaterOpening) /
+                                         (lobbyFront - theaterEntranceZ);
+    return std::abs(eye.x) <= lateral + .65f;
+}
+
+void drawTheaterInterior() {
+    glPushMatrix();
+    glTranslatef(0, 0, theaterZ);
+    glPushAttrib(GL_LIGHTING_BIT | GL_ENABLE_BIT);
+    glEnable(GL_CULL_FACE);
+    night::setLegacyFinish({.29f,.36f,.44f},12);
+    drawDomeSkin(true);
+    glPopAttrib();
+    drawTheater();
+    planetarium_detail::drawAcousticRing();
+    drawStarCeiling();
+    glPopMatrix();
+}
+
+void drawTheaterShow(const Flight& f, GLuint head) {
+    planetarium_detail::drawAurora(f.time);
+    glPushMatrix();
+    glTranslatef(0,0,theaterZ);
+    planetarium_detail::drawProjector(f.tilt(), head);
+    const auto& swan=constellations.back();
+    auto position=[&](int i){ return glm::vec2{4.3f,4.35f}+2.45f*swan.stars[i]; };
+    glPushAttrib(GL_LIGHTING_BIT);
+    glDisable(GL_LIGHTING);
+    float fade=1-eased((f.time-20)/4);
+    for(int i=0;i<swan.count;++i) {
+        auto p=position(i);
+        float onset=4+3*(1+swan.stars[i].x);
+        float light=fade*eased((f.time-onset)/.65f);
+        glColor3f(.18f+.8f*light,.24f+.65f*light,.32f+.55f*light);
+        drawCeilingStar(p.x,p.y,.055f+.09f*light);
+    }
+    // Thin curved ribbons keep their width in metres from every seat.
+    for (int i=0; i<swan.linkCount; ++i) {
+        const float amount=eased((f.time-10-i*.55f)/1.4f);
+        if(amount<=0 || fade<=0) continue;
+        const auto start=position(swan.links[i].x);
+        const auto end=position(swan.links[i].y);
+        const auto axis=glm::normalize(end-start);
+        const glm::vec2 halfWidth=glm::vec2(-axis.y,axis.x)*(.022f*fade);
+        glColor3f(.24f+.55f*fade,.28f+.47f*fade,.36f+.22f*fade);
+        glBegin(GL_QUAD_STRIP);
+        for(int j=0;j<=4;++j) {
+            const auto center=glm::mix(start,end,amount*j/4.f);
+            for(auto q:{center-halfWidth,center+halfWidth})
+                starVertex(q.x,q.y,.065f);
+        }
+        glEnd();
+    }
+    // A short optical bloom marks only the instant when the scan finds a star.
+    glPushAttrib(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_ENABLE_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    glDisable(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    for(int i=0;i<swan.count;++i) {
+        const float age=f.time-(4+3*(1+swan.stars[i].x));
+        if(age<=0 || age>=1.6f) continue;
+        const float pulse=std::sin(pi*age/1.6f);
+        const auto c=position(i);
+        glBegin(GL_TRIANGLE_FAN);
+        glColor4f(.5f,.86f,1,.65f*pulse);
+        starVertex(c.x,c.y,.10f);
+        glColor4f(.22f,.62f,.88f,0);
+        for(int j=0;j<=16;++j) {
+            const float angle=2*pi*j/16;
+            const auto q=c+(.18f+.36f*pulse)*glm::vec2(std::cos(angle),std::sin(angle));
+            starVertex(q.x,q.y,.10f);
+        }
+        glEnd();
+    }
+    glPopAttrib();
+    if(f.time>=4 && f.time<=10) {
+        float x=4.3f+2.45f*((f.time-4)/3-1);
+        float strength=eased((f.time-4)/.4f)*eased((10-f.time)/.4f);
+        glColor3f(.16f*strength,.65f*strength,.70f*strength);
+        glBegin(GL_LINE_STRIP);
+        for(int i=0;i<=12;++i) {
+            float z=1.6f+i*.45f;
+            glVertex3f(x,skyY(x,z)-.06f,z);
+        }
+        glEnd();
+    }
+    glPopAttrib();
+    glPopMatrix();
 }
 
 void drawPlanetariumShade(const TransformDemo& demo) { drawShade(demo); }
@@ -314,6 +475,9 @@ void addPlanetariumColliders(citylab::Context& ctx, const PlotLayout& layout) {
     const float x = layout.planetariumX, z = layout.planetariumZ;
     theaterWall.addColliders(ctx, x, z + theaterZ);
     addTheaterColliders(ctx, x, z + theaterZ);
+    collider(ctx, x, z + theaterZ - 9.05f, 11.6f, 2.15f, planetarium_detail::stageHeight);
+    collider(ctx, x, z + theaterZ + planetarium_detail::projectorZ,
+             1.45f, 1.45f, 2.4f, planetarium_detail::stageHeight);
     collider(ctx, x - 4.65f, z + 12.62f, 3.0f, 1.30f, 1.29f);
     collider(ctx, x + 4.65f, z + 12.02f, 2.5f, 0.86f, 1.38f);
     for (const float side : {-1.0f, 1.0f}) {

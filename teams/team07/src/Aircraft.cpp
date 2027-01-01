@@ -64,9 +64,13 @@ glm::vec3 hullVertex(const Section& section, int ring) {
     return {section.halfWidth * std::cos(angle), section.y + section.halfHeight * std::sin(angle), section.z};
 }
 
-void quad(const Surface& panel, const glm::vec3& color) {
+void quad(const Surface& panel, const glm::vec3& color, bool lines = false) {
     const glm::vec3 normal =
         glm::normalize(glm::cross(panel.rightLower - panel.leftLower, panel.leftUpper - panel.leftLower));
+    if (lines) {
+        for (const auto& p : {panel.leftLower, panel.rightLower, panel.rightUpper, panel.leftUpper}) normalLine(p, normal);
+        return;
+    }
     glColor3fv(&color.x);
     glNormal3fv(&normal.x);
     glVertex3fv(&panel.leftLower.x);
@@ -83,8 +87,8 @@ void subPanel(const Surface& panel, float left, float right, float low, float hi
     quad({point(left, low), point(right, low), point(right, high), point(left, high)}, color);
 }
 
-void drawHull(bool riding) {
-    glBegin(GL_QUADS);
+void drawHull(bool riding, bool lines = false) {
+    glBegin(lines ? GL_LINES : GL_QUADS);
     for (std::size_t section = 0; section + 1 < kBody.size(); ++section) {
         for (int ring = 0; ring < kRings; ++ring) {
             const bool atDoor = kBody[section].z == kDoorBack;
@@ -94,6 +98,10 @@ void drawHull(bool riding) {
             const glm::vec3 color = (ring == 11 || ring == 18) ? kBlue : kIvory;
             const bool cabinWindow = section >= 3 && section <= 9 && (ring == 1 || ring == 8) && !(atDoor && ring == 8);
             const bool cockpitWindow = section == 11 && ring >= 1 && ring < 9;
+            if (lines) {
+                quad(panel, color, true);
+                continue;
+            }
             if (riding && section >= 10 && section <= 12 && ring >= 1 && ring <= 8) continue;
             if (riding && section >= 4 && section <= 9 && (ring == 0 || ring == 1 || ring == 8 || ring == 9)) {
                 subPanel(panel, 0, .08f, 0, 1, kInterior);
@@ -109,6 +117,7 @@ void drawHull(bool riding) {
         }
     }
     glEnd();
+    if (lines) return;
     for (const Section* cap : {&kBody.front(), &kBody.back()}) {
         const bool nose = cap->z > 0.0f;
         glColor3fv(&kIvory.x);
@@ -131,55 +140,60 @@ std::array<glm::vec3, 4> sectionProfile(float x, float y, float leading, float t
              {x, y - thickness * 0.52f, leading - 0.37f * chord}}};
 }
 
-void drawWing() {
+void drawWing(float side, bool lines = false) {
     const std::array profiles{
-        sectionProfile(1.11f, 1.68f, 1.35f, -2.61f, 0.37f),
-        sectionProfile(3.58f, 1.79f, -0.18f, -3.42f, 0.24f),
-        sectionProfile(6.61f, 2.11f, -1.79f, -4.38f, 0.14f),
-        sectionProfile(8.07f, 2.35f, -2.99f, -4.67f, 0.077f),
+        sectionProfile(side * 1.11f, 1.68f, 1.35f, -2.61f, 0.37f),
+        sectionProfile(side * 3.58f, 1.79f, -0.18f, -3.42f, 0.24f),
+        sectionProfile(side * 6.61f, 2.11f, -1.79f, -4.38f, 0.14f),
+        sectionProfile(side * 8.07f, 2.35f, -2.99f, -4.67f, 0.077f),
     };
-    glBegin(GL_QUADS);
+    const auto wingFace = [&](Surface panel, const glm::vec3& tint) {
+        if (side < 0) std::swap(panel.leftLower, panel.rightUpper);
+        quad(panel, tint, lines);
+    };
+    glBegin(lines ? GL_LINES : GL_QUADS);
     for (std::size_t section = 0; section + 1 < profiles.size(); ++section) {
         for (std::size_t edge = 0; edge < 4; ++edge) {
             const std::size_t next = (edge + 1) % 4;
-            quad({profiles[section][edge], profiles[section + 1][edge], profiles[section + 1][next],
+            wingFace({profiles[section][edge], profiles[section + 1][edge], profiles[section + 1][next],
                   profiles[section][next]},
                  edge < 2 ? kIvory : kSteel);
         }
     }
-    quad({profiles.front()[3], profiles.front()[2], profiles.front()[1], profiles.front()[0]}, kSteel);
-    quad({profiles.back()[0], profiles.back()[1], profiles.back()[2], profiles.back()[3]}, kBlue);
+    wingFace({profiles.front()[0], profiles.front()[1], profiles.front()[2], profiles.front()[3]}, kSteel);
+    wingFace({profiles.back()[3], profiles.back()[2], profiles.back()[1], profiles.back()[0]}, kBlue);
     glEnd();
 }
 
-void drawTail() {
-    glBegin(GL_QUADS);
-    const auto base = sectionProfile(0.0f, 3.18f, -5.00f, -8.54f, 0.26f);
-    const auto up = sectionProfile(0.0f, 5.66f, -7.19f, -8.67f, 0.12f);
+void drawTail(bool lines = false) {
+    glBegin(lines ? GL_LINES : GL_QUADS);
+    auto base = sectionProfile(0.0f, 3.18f, -5.00f, -8.54f, 0.26f);
+    auto up = sectionProfile(0.0f, 5.66f, -7.19f, -8.67f, 0.12f);
+    for (auto* profile : {&base, &up}) {
+        const float height = profile->front().y;
+        for (auto& v : *profile) {
+            v.x = v.y - height;
+            v.y = height;
+        }
+    }
     for (int i = 0; i < 4; ++i) {
         const int j = (i + 1) % 4;
-        glm::vec3 baseA = base[i];
-        glm::vec3 baseB = base[j];
-        glm::vec3 topA = up[i];
-        glm::vec3 topB = up[j];
-        baseA.x = baseA.y - 3.18f;
-        baseB.x = baseB.y - 3.18f;
-        topA.x = topA.y - 5.66f;
-        topB.x = topB.y - 5.66f;
-        baseA.y = baseB.y = 3.18f;
-        topA.y = topB.y = 5.66f;
-        quad({baseA, topA, topB, baseB}, kBlue);
+        quad({base[i], base[j], up[j], up[i]}, kBlue, lines);
     }
+    quad({base[3], base[2], base[1], base[0]}, kBlue, lines);
+    quad({up[0], up[1], up[2], up[3]}, kBlue, lines);
     glEnd();
     for (float side : {-1.0f, 1.0f}) {
         const auto root = sectionProfile(0.08f * side, 5.29f, -6.73f, -8.83f, 0.12f);
         const auto tip = sectionProfile(2.57f * side, 5.38f, -7.82f, -8.92f, 0.065f);
-        glBegin(GL_QUADS);
+        glBegin(lines ? GL_LINES : GL_QUADS);
         for (int i = 0; i < 4; ++i) {
             const int j = (i + 1) % 4;
-            quad({root[i], tip[i], tip[j], root[j]}, kIvory);
+            if (side > 0) quad({root[i], tip[i], tip[j], root[j]}, kIvory, lines);
+            else quad({root[j], tip[j], tip[i], root[i]}, kIvory, lines);
         }
-        quad({tip[0], tip[1], tip[2], tip[3]}, kBlue);
+        if (side > 0) quad({tip[3], tip[2], tip[1], tip[0]}, kBlue, lines);
+        else quad({tip[0], tip[1], tip[2], tip[3]}, kBlue, lines);
         glEnd();
     }
 }
@@ -312,7 +326,7 @@ void flyover(GLuint skyline, float seconds) {
         surface::quad(0, {-16, horizon + 16, -16}, {32, 0, 0}, {0, 11, 0}, V{.065f, .052f, .2f}, graphiteSky);
         surface::quad(0, {-16, -7.35f, -16}, {32, 0, 0}, {0, horizon + 7.35f, 0}, graphiteSky, graphiteSky);
     }
-    horizontal(0, 0, 13 + horizon + 3, 0, 32, 32, graphiteSky, 1);
+    horizontal(0, 0, 13 + horizon + 3, 0, 32, 32, graphiteSky, 1, true);
     horizontal(0, 0, ground, 0, 32, 32, {.08f, .1f, .18f}, 1);
     for (float side : {-1.f, 1.f}) {
         for (int i = 0; i < 16; ++i) {
@@ -372,7 +386,19 @@ void drawCabin(GLuint signs, float seconds) {
 
 }  // namespace
 
-void drawAircraft(const glm::vec3& position, GLuint signs, GLuint skyline, float seconds) {
+void drawAircraftNormals(const glm::vec3& position) {
+    const ModelMatrix plane;
+    glTranslatef(position.x, position.y, position.z);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    glColor3f(.25f, 1, .16f);
+    drawHull(false, true);
+    for (float side : {-1.f, 1.f}) drawWing(side, true);
+    drawTail(true);
+    glPopAttrib();
+}
+
+void drawAircraft(const glm::vec3& position, GLuint signs, GLuint skyline, float seconds, bool cabin) {
     const ModelMatrix airplane;
     glTranslatef(position.x, position.y, position.z);
     const bool riding = seconds >= 0;
@@ -382,19 +408,14 @@ void drawAircraft(const glm::vec3& position, GLuint signs, GLuint skyline, float
         flyover(skyline, seconds);
     }
     drawHull(riding);
-    drawWing();
-    {
-        const ModelMatrix portWing;
-        glScalef(-1.0f, 1.0f, 1.0f);
-        drawWing();
-    }
+    for (float side : {-1.f, 1.f}) drawWing(side);
     drawTail();
     for (float side : {-1.0f, 1.0f}) {
         drawEngine(1.62f * side);
         drawGear(2.04f * side, -1.70f, false);
     }
     drawGear(0.0f, 5.17f, true);
-    drawCabin(signs, seconds);
+    if (cabin) drawCabin(signs, seconds);
     if (!riding) drawBoardingStairs();
     glPopAttrib();
 }

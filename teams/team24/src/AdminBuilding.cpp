@@ -412,11 +412,9 @@ void drawEntrancePortico(float doorAngleDeg) {
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
-    // 5. Pivoted entrance door swung wide open outward onto the porch landing.
-    glPushMatrix();
-    glTranslatef(0.0f, kPlinthH, frontZ + 0.02f);
-    drawPivotedEntryDoor(-doorAngleDeg);
-    glPopMatrix();
+    // 5. (Phase 2) The pivoted entrance door is no longer part of the static build: it is animated by
+    //    EntryDoorMotion and drawn every frame with drawAdminEntryDoor() below.
+    (void)doorAngleDeg;
 }
 
 }  // namespace
@@ -506,6 +504,16 @@ void drawPivotedEntryDoor(float doorAngleDeg) {
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
+    glPopMatrix();
+}
+
+void drawAdminEntryDoor(const AdminBuildingSpec& spec, float doorAngleDeg) {
+    // Door leaf in the Admin building's frame:  T(building) * R_y(yaw) * T(porch threshold) * door.
+    glPushMatrix();
+    glTranslatef(spec.x, 0.0f, spec.z);
+    glRotatef(spec.yawDeg, 0.0f, 1.0f, 0.0f);
+    glTranslatef(0.0f, kPlinthH, kAdminD * 0.5f + 0.02f);
+    drawPivotedEntryDoor(-doorAngleDeg);  // negative: the leaf swings outward onto the porch
     glPopMatrix();
 }
 

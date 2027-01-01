@@ -1,33 +1,28 @@
-// team29 - Recycling Plant (plot EN-5)
+// team29 - Recycling Plant (plot EN-5) · Phase 2: Animate the Plot
 //
-// A recycling plant a visitor can walk through: from the gate along the
-// promenade to the recycling symbol on the plaza, then left to the visitor
-// centre, right to the weighbridge and the citizens' drop-off deck, and on to
-// the sorting hall, the bale shed and the silos at the back.
+// Builds directly on Phase 1: all static geometry stays compiled in a display
+// list for fast rendering, while every animated structure, hierarchical crane,
+// Bezier/Catmull-Rom inspection drone, eased barrier/doors, sinusoidal signs,
+// file-driven solar panels, and Euler water fountain are updated in update()
+// and read-only rendered in draw() const.
 //
-//     python3 tools/citylab.py run team29      build and walk straight to the plot
-//     python3 tools/citylab.py check team29    the checks the graders run
-//
-// Files:
-//   SiteLayout   where everything goes, as data computed from the plot size
-//   Primitives   block() and the hand-made shapes (vertex by vertex)
-//   Fixtures     reusable objects: bins, bales, skips, trees, windows, truck
-//   Buildings    sorting hall, conveyor, visitor centre, bale shed, silos
-//   Yard         gatehouse, weighbridge, barrier, drop-off deck, landmark
-//   Grounds      lawns, roads, paths, markings, fence, garden
-//   Site         draws the whole plot and registers the colliders
+// Keys (while standing inside plot EN-5):
+//   b  - toggle weighbridge barrier arm (smoothstep easing, no-jump reversal)
+//   l  - toggle promenade recycling bin lids (90 deg off-center back hinge)
+//   o  - toggle sorting hall roller door #2 (smoothstep + anticipation)
+//   p  - toggle Bezier/Catmull-Rom curve, control polygon & de Casteljau B(0.5)
+//   v  - toggle constant-speed (arc-length) vs uniform-t on the drone path
+//   F8 - reset every animation and particle RNG to its starting state
 
 #include <citylab/CityLab.h>
 
+#include "Animation.h"
 #include "Site.h"
 
 namespace team29 {
 
 using namespace citylab;
 
-// Everything on the plot is static in phase 1, so it is compiled once into a
-// display list and draw() only replays it. Set to false to draw it directly;
-// the report compares the draw() time of both.
 constexpr bool kUseDisplayList = true;
 
 class RecyclingPlantZone : public Zone {
@@ -35,27 +30,44 @@ public:
     void init(Context& ctx) override {
         site_ = SiteLayout::fromPlot(ctx.plot());
         meshes_ = buildMeshes();
+        anim_.init(ctx, site_);
+
         if constexpr (kUseDisplayList) {
             scene_ = glGenLists(1);
             glNewList(scene_, GL_COMPILE);
-            drawSite(site_, meshes_);
+            drawSiteStatic(site_, meshes_);
             glEndList();
         }
         addColliders(ctx, site_);
-        ctx.log("recycling plant ready on plot " + ctx.plot().id);
+        ctx.log("recycling plant phase 2 ready on plot " + ctx.plot().id +
+                " (keys: b=barrier, l=bin-lids, o=roller-door, p=bezier-path, v=const-speed)");
+    }
+
+    void update(const Frame& frame) override {
+        anim_.update(frame);
     }
 
     void draw(const Context&) const override {
         if constexpr (kUseDisplayList) {
             glCallList(scene_);
         } else {
-            drawSite(site_, meshes_);
+            drawSiteStatic(site_, meshes_);
         }
+        drawSiteDynamic(site_, anim_);
+    }
+
+    void reset() override {
+        anim_.reset();
+    }
+
+    void onKey(int key) override {
+        anim_.onKey(key);
     }
 
 private:
     SiteLayout site_;
     SiteMeshes meshes_;
+    PlantAnimation anim_;
     GLuint scene_ = 0;
 };
 

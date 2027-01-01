@@ -96,22 +96,27 @@ void linedWall(const Finishes& f, Run run) {
              .72f);
     };
     face(a, z, run.d, .89f);
-    face(a + x, z, run.d, .98f);
-    face(a, x, run.w, .81f);
+    face(a + x + z, -z, run.d, .98f);
+    face(a + x, -x, run.w, .81f);
     face(a + z, x, run.w, .94f);
     block({run.x, .076f, run.z}, {run.w + .04f, .152f, run.d + .04f}, {.48f, .37f, .17f});
 }
 
-void maze(const Finishes& f, float halfWidth, float rear, float time) {
+void maze(const Finishes& f, float halfWidth, float rear, float time, bool entranceOnly) {
     const float depth = kPlazaFront - rear;
     const float center = rear + depth / 2;
     horizontal(f.carpet, 0, .003f, center, 2 * halfWidth, depth, {.74f, .59f, .34f}, 2.4f);
-    horizontal(f.lights, 0, top, center, 2 * halfWidth, depth, {1, .98f, .77f}, 4.2f);
+    horizontal(f.lights, 0, top, center, 2 * halfWidth, depth, {1, .98f, .77f}, 4.2f, true);
+    if (entranceOnly) {
+        for (Run wall : {partitions[2], partitions[3], partitions[4]}) linedWall(f, wall);
+        return;
+    }
     perimeter(halfWidth, rear, [&](Run run) { linedWall(f, run); });
     for (Run run : partitions) linedWall(f, run);
     // Pools of warm fluorescent light. A single failing ballast varies gently.
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glNormal3f(0, 1, 0);
     glBegin(GL_TRIANGLES);
     for (float x = -halfWidth + 2.1f; x < halfWidth - 1.84f; x += 4.2f) {
         for (float z = rear + 2.1f; z < kPlazaFront - 1.84f; z += 4.2f) {
@@ -121,7 +126,7 @@ void maze(const Finishes& f, float halfWidth, float rear, float time) {
                 glVertex3f(x, .013f, z);
                 glColor4f(1, .82f, .39f, 0);
                 for (int k = i; k <= i + 1; k++) {
-                    const float a = k * .62831853f;
+                    const float a = -k * .62831853f;
                     glVertex3f(x + 1.82f * std::cos(a), .013f, z + 1.82f * std::sin(a));
                 }
             }
@@ -130,7 +135,7 @@ void maze(const Finishes& f, float halfWidth, float rear, float time) {
     glEnd();
     glDisable(GL_BLEND);
     const float flicker = .75f + .18f * std::sin(time * 5 + .41f * std::cos(time * 11));
-    horizontal(0, -halfWidth + 31.5f, top - .016f, rear + 81.9f, 1.02f, 1.02f, V{1, .98f, .77f} * flicker, 1);
+    horizontal(0, -halfWidth + 31.5f, top - .016f, rear + 81.9f, 1.02f, 1.02f, V{1, .98f, .77f} * flicker, 1, true);
     drawSign(f.signs, 19, {entrance, 2.50f, kPlazaFront - .385f}, .84f, 180);
     drawSign(f.signs, 19, {-10, 1.65f, 25.82f}, 1.26f, 180);
     drawSign(f.signs, 21, {13, 1.48f, 20.81f}, 1.01f);
@@ -164,33 +169,39 @@ void addPodiumColliders(citylab::Context& ctx) {
 void drawPodium(const citylab::Context& ctx, const Finishes& f) {
     const float halfWidth = ctx.plot().width / 2, rear = -ctx.plot().depth / 2;
     const auto eye = ctx.frame().cameraPosition;
+    const float light = .44f + .56f * ctx.frame().daylight;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT);
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
-    if ((eye.y < kPodium && eye.z > rear && std::abs(eye.x) < halfWidth) || eye.z >= kPlazaFront)
-        maze(f, halfWidth, rear, static_cast<float>(ctx.frame().time));
+    if (eye.y < kPodium && eye.z > rear && std::abs(eye.x) < halfWidth)
+        maze(f, halfWidth, rear, static_cast<float>(ctx.frame().time), eye.z > kPlazaFront + 3);
     if (eye.y >= top || eye.z > kPlazaFront - 11 || eye.z < rear || std::abs(eye.x) >= halfWidth) {
-        horizontal(f.panels, 0, 0, (kPlazaFront - rear) / 2, 2 * halfWidth, -rear - kPlazaFront, {.65f, .63f, .59f},
+        horizontal(f.panels, 0, 0, (kPlazaFront - rear) / 2, 2 * halfWidth, -rear - kPlazaFront, V{.65f, .63f, .59f} * light,
                    3.7f);
         perimeter(halfWidth, rear, [&](Run r) {
             const float cap = r.z > kPlazaFront - .3f ? kPodium : kPodium + guardHeight;
             // Keep the exterior stone just behind the interior paper.
             const float dx = r.w < .31f ? (r.x < 0 ? -.01f : .01f) : 0;
             const float dz = r.d < .31f ? (r.z < 0 ? -.01f : .01f) : 0;
-            block({r.x + dx / 2, cap / 2, r.z + dz / 2}, {r.w - std::abs(dx), cap, r.d - std::abs(dz)}, concrete,
+            block({r.x + dx / 2, cap / 2, r.z + dz / 2}, {r.w - std::abs(dx), cap, r.d - std::abs(dz)}, concrete * light,
                   f.concrete, 3);
         });
         block({0, kPodium - .11f, kPlazaFront - .14f}, {2 * halfWidth, .22f, .28f}, steel);
         for (int i = 0; i < steps * 2; i++) {
             const float h = kPodium * (i + 1) / (steps * 2);
             const float z = kPlazaFront + (steps * 2 - i - .5f) * stairDepth / 2;
-            block({0, h / 2, z}, {2 * stairHalf, h, stairDepth / 2}, V(.64f, .62f, .57f));
+            block({0, h / 2, z}, {2 * stairHalf, h, stairDepth / 2}, V(.64f, .62f, .57f) * light);
             horizontal(0, 0, h + .004f, z + .15f, 2 * stairHalf - .11f, .037f, brass, 1);
+            for (float side : {-1.f, 1.f}) {
+                const V tint = side < 0 ? kAqua : kAmber;
+                quad(0, {4.58f * side - .38f, h - .145f, z + .214f}, {.76f, 0, 0}, {0, .085f, 0},
+                     tint * .54f, tint, 1, 1);
+            }
         }
         for (float side : {-1.f, 1.f}) {
             const float x = side * (halfWidth + stairHalf) / 2;
             block({x, kPodium + guardHeight / 2, kPlazaFront - .15f}, {halfWidth - stairHalf, guardHeight, .3f},
-                  concrete, f.concrete);
+                  concrete * light, f.concrete);
             block({x, kPodium + guardHeight, kPlazaFront - .15f}, {halfWidth - stairHalf, .064f, .32f}, dark);
             for (int i = 0; i <= steps; i++) {
                 const float u = i / float(steps);
@@ -200,7 +211,9 @@ void drawPodium(const citylab::Context& ctx, const Finishes& f) {
             const ModelMatrix handrail;
             glTranslatef(side * stairHalf, kPodium / 2 + .93f, kPlazaFront + steps * stairDepth / 2);
             glRotatef(glm::degrees(std::atan2(kPodium, steps * stairDepth)), 1, 0, 0);
-            block({0, 0, 0}, {.12f, .10f, std::hypot(kPodium, steps * stairDepth) + .14f}, dark);
+            const float length = std::hypot(kPodium, steps * stairDepth) + .14f;
+            block({0, 0, 0}, {.12f, .10f, length}, dark);
+            block({0, .055f, 0}, {.068f, .02f, length}, side < 0 ? kAqua : kAmber);
         }
         for (float x : {entrance - halfDoor, entrance + halfDoor}) {
             block({x, 1.28f, kPlazaFront + .04f}, {.16f, 2.56f, .23f}, dark);
@@ -211,7 +224,7 @@ void drawPodium(const citylab::Context& ctx, const Finishes& f) {
         // Repeat the entrance mark on the parapet, above the stair rail.
         drawSign(f.signs, 20, {entrance, 3.26f, kPlazaFront + .012f}, 1.28f);
         drawSign(f.signs, 20, {entrance - 2.86f, 1.45f, kPlazaFront + .01f}, 2.3f);
-        drawSign(f.signs, 22, {7.6f, 1.45f, kPlazaFront + .01f}, 2.38f);
+        drawSign(f.signs, 22, {10.f, 1.55f, kPlazaFront + .01f}, 3.14f);
     }
     glPopAttrib();
 }

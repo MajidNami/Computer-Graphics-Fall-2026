@@ -14,51 +14,17 @@ constexpr V graphite{.085f, .10f, .16f}, slate{.19f, .24f, .37f}, walnut{.68f, .
 constexpr V ice{.49f, .86f, 1}, amber{1, .58f, .26f}, linen{.76f, .81f, .94f}, lilac{.39f, .39f, .61f};
 constexpr V blueLight{.15f, .52f, .99f};
 constexpr float bedX = 2.36f;
-constexpr std::array<Block, 8> furniture{{{{bedX, .36f, -2.36f}, {3.5f, .72f, 3.12f}},
+constexpr std::array<Block, 9> furniture{{{{bedX, .36f, -2.36f}, {3.5f, .72f, 3.12f}},
                                           {{bedX, .56f, -.89f}, {5.4f, 1.12f, .2f}},
                                           {{-2.30f, 1.57f, -.24f}, {.16f, 3.14f, 5.25f}},
                                           {{6.73f, .48f, 2.77f}, {1.31f, .96f, 4.22f}},
                                           {{4.35f, .25f, 2.67f}, {1.55f, .5f, 1.55f}},
                                           {{2.06f, .54f, 7.23f}, {6.8f, 1.08f, 1.05f}},
                                           {{-2.98f, 1.42f, -5.66f}, {1.14f, 2.84f, 4.14f}},
-                                          {{5.55f, .32f, -1.05f}, {.65f, .64f, .65f}}}};
+                                          {{5.55f, .32f, -1.05f}, {.65f, .64f, .65f}},
+                                          {{5.1f, .68f, -5.91f}, {.95f, 1.36f, .95f}}}};
 
-void pool(V p, float rx, float rz, V color, float alpha) {
-    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-    glBegin(GL_TRIANGLE_FAN);
-    glColor4f(color.x, color.y, color.z, alpha);
-    glVertex3fv(&p.x);
-    glColor4f(color.x, color.y, color.z, 0);
-    for (int i = 0; i <= 48; i++) {
-        const float a = i * tau / 48;
-        glVertex3f(p.x + rx * std::cos(a), p.y, p.z + rz * std::sin(a));
-    }
-    glEnd();
-    glPopAttrib();
-}
-
-void roundPart(V p, float r, float h, V c, float base = 1) {
-    glBegin(GL_QUAD_STRIP);
-    for (int i = 0; i <= 32; i++) {
-        const float a = i * tau / 32, x = std::cos(a) * r, z = std::sin(a) * r;
-        const V tint = c * (.71f + .22f * std::cos(a + 1.35f));
-        glColor3fv(&tint.x);
-        glVertex3f(p.x + x * base, p.y, p.z + z * base);
-        glVertex3f(p.x + x, p.y + h, p.z + z);
-    }
-    glEnd();
-    glColor3fv(&c.x);
-    glBegin(GL_TRIANGLE_FAN);
-    glVertex3f(p.x, p.y + h, p.z);
-    for (int i = 0; i <= 32; i++)
-        glVertex3f(p.x + r * std::cos(tau * i / 32), p.y + h, p.z + r * std::sin(tau * i / 32));
-    glEnd();
-}
-
-void vista(const Finishes& f, V eye, float time, bool side) {
+void vista(const Finishes& f, V eye, float time, bool side, float zoom) {
     const ModelMatrix window;
     if (side) glRotatef(-90, 0, 1, 0);
     const float left = side ? -7.74f : -3.05f, right = side ? 5.71f : 7.74f;
@@ -68,7 +34,9 @@ void vista(const Finishes& f, V eye, float time, bool side) {
     // foreground towers. Both layers stay within the window opening.
     const float offset = std::clamp(((side ? eye.z : eye.x) - center) / w, -.62f, .62f);
     if (!side) {
-        quad(f.moon, origin, u, v, white, white, .90f, .775f, .05f - .06f * offset, .104f - (eye.y - 1.6f) * .017f);
+        const float scale = 1.f - .48f * zoom;
+        quad(f.moon, origin, u, v, white, white, .90f * scale, .775f * scale,
+             .5f - (.45f + .06f * offset) * scale, .104f + .286f * zoom - (eye.y - 1.6f) * .017f);
     } else {
         quad(0, origin, u, {0, 1.16f, 0}, V{.59f, .24f, .62f}, V{.19f, .39f, .58f});
         quad(0, origin + V{0, 1.16f, 0}, u, {0, 1.74f, 0}, V{.19f, .39f, .58f}, V{.045f, .055f, .19f});
@@ -98,8 +66,8 @@ void vista(const Finishes& f, V eye, float time, bool side) {
 // Rounded soft furnishings with varying seam height. The bedspread drops
 // over both sides of the mattress and rolls up towards the pillows.
 void cushion(V p, V size, V c, bool duvet = false) {
-    const int steps = duvet ? 32 : 12;
-    const auto vertex = [&](int i, int j) {
+    const int steps = duvet ? 28 : 12;
+    const auto sample = [&](int i, int j) {
         const float x = 2.f * i / steps - 1, z = 2.f * j / steps - 1;
         const float edge = std::max(std::abs(x), std::abs(z));
         float y = .5f - .39f * std::pow(edge, 8.f);
@@ -111,10 +79,20 @@ void cushion(V p, V size, V c, bool duvet = false) {
             light += fold * .084f;
             if (z > .69f) light *= .77f;
         }
-        const V color = c * light;
+        return glm::vec4{p.x + size.x * .5f * x * (1 - .067f * std::pow(z, 8.f)), p.y + y * size.y,
+                         p.z + size.z * .5f * z * (1 - .067f * std::pow(x, 8.f)), light};
+    };
+    const auto vertex = [&](int i, int j, V normal = {}) {
+        const auto data = sample(i, j);
+        const V color = c * data.w;
+        if (normal == V{}) {
+            const V dx = sample(std::min(i + 1, steps), j) - sample(std::max(i - 1, 0), j);
+            const V dz = sample(i, std::min(j + 1, steps)) - sample(i, std::max(j - 1, 0));
+            normal = glm::normalize(glm::cross(dz, dx));
+        }
+        glNormal3fv(&normal.x);
         glColor3fv(&color.x);
-        glVertex3f(p.x + size.x * .5f * x * (1 - .067f * std::pow(z, 8.f)), p.y + y * size.y,
-                   p.z + size.z * .5f * z * (1 - .067f * std::pow(x, 8.f)));
+        glVertex3fv(&data.x);
     };
     for (int j = 0; j < steps; j++) {
         glBegin(GL_QUAD_STRIP);
@@ -127,8 +105,10 @@ void cushion(V p, V size, V c, bool duvet = false) {
     for (int side = 0; side < 4; side++) {
         glBegin(GL_QUAD_STRIP);
         for (int i = 0; i <= steps; i++) {
-            const int a = side < 2 ? i : (side - 2) * steps, b = side < 2 ? side * steps : i;
-            vertex(a, b);
+            const int along = (side == 0 || side == 3) ? steps - i : i;
+            const int a = side < 2 ? along : (side - 2) * steps, b = side < 2 ? side * steps : along;
+            constexpr V outward[] = {{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+            vertex(a, b, outward[side]);
             const float x = 2.f * a / steps - 1, z = 2.f * b / steps - 1;
             const V shaded = c * .49f;
             glColor3fv(&shaded.x);
@@ -176,6 +156,9 @@ void plant() {
             const V mid = p + V{0, .56f + h * u - .54f * r * u * u, 0} + out * (r * u * u + .06f);
             const V spread = across * (.008f + .097f * std::sin(u * 3.14159f));
             const V a = mid - spread, b = mid + spread;
+            const V tangent = V{0, h - 1.08f * r * u, 0} + out * (2 * r * u);
+            const V n = glm::normalize(glm::cross(across, tangent));
+            glNormal3fv(&n.x);
             glColor3f(.046f, .20f + .26f * u, .18f + .13f * u);
             glVertex3fv(&a.x);
             glColor3f(.13f, .29f + .25f * u, .34f + .29f * u);
@@ -229,6 +212,29 @@ void livingArea(const Finishes& f) {
     }
 }
 
+void telescope(float zoom) {
+    const ModelMatrix mount;
+    glTranslatef(5.1f, .02f, -5.91f);
+    pool({0, .006f, 0}, .97f, .78f, graphite, .86f);
+    for (int i = 0; i < 3; ++i) {
+        const ModelMatrix leg;
+        glRotatef(i * 120.f, 0, 1, 0);
+        glTranslatef(.46f, 0, 0);
+        glRotatef(21, 0, 0, 1);
+        roundPart({}, .037f, 1.29f, slate, .64f, 10);
+        roundPart({0, .52f, 0}, .049f, .062f, ice, 1, 10);
+    }
+    roundPart({0, 1.18f, 0}, .133f, .23f, graphite);
+    glTranslatef(0, 1.43f, 0);
+    glRotatef(39 + zoom * 18, 0, 1, 0);
+    glRotatef(-71 - zoom * 8, 1, 0, 0);
+    roundPart({0, -.58f - .19f * zoom, 0}, .067f, .28f + .19f * zoom, graphite);
+    roundPart({0, -.30f, 0}, .15f, .92f, linen, .75f);
+    for (float y : {-.26f, .08f, .56f}) roundPart({0, y, 0}, .156f, .067f, slate);
+    roundPart({0, .631f, 0}, .152f, .018f, ice);
+    roundPart({0, .652f, 0}, .143f, .019f, graphite);
+}
+
 void entrance(const Finishes& f) {
     // A timber screen separates the stair landing from the sleeping area.
     for (int i = 0; i < 24; i++) block({-2.30f, 1.57f, -2.76f + .218f * i}, {.148f, 3.14f, .104f}, walnut, f.wood);
@@ -254,14 +260,23 @@ void addPenthouseColliders(citylab::Context& ctx, const V& origin) {
     for (const Block& b : furniture) addBlockCollider(ctx, origin, b);
 }
 
-void drawPenthouse(const Finishes& f, const V& eye, float time) {
-    vista(f, eye, time, false);
-    vista(f, eye, time, true);
+void drawPenthouse(const Finishes& f, const V& eye, float time, float zoom) {
+    vista(f, eye, time, false, zoom);
+    vista(f, eye, time, true, 0);
     pool({bedX, .02f, -6.f}, 5.f, 1.7f, blueLight, .34f);
     pool({2.1f, .02f, 6.24f}, 3.41f, 1.36f, amber, .25f);
+    drawSign(f.south, 27, {-2.207f, 1.67f, -.36f}, 1.65f, 90);
     entrance(f);
     sleepingArea(f);
+    telescope(zoom);
     livingArea(f);
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glDepthMask(GL_FALSE);
+    quad(f.district, {-2.14f, .031f, -7.47f}, {9.55f, 0, 0}, {0, 0, 3.58f}, lilac, V{0}, 1, .72f);
+    quad(f.district, {7.46f, .032f, -7.39f}, {0, 0, 13.f}, {-2.86f, 0, 0}, lilac, V{0}, 1.18f, .64f, .47f);
+    glPopAttrib();
     plant();
 }
 }  // namespace team07

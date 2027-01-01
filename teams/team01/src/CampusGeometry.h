@@ -63,8 +63,9 @@ inline void stroke(float ax, float az, float bx, float bz, float y, float width)
 struct ArcWall {
     float outer, inner, gap, bottom, top;
     int segments;
+    float yaw = 0.0f;
 
-    float angle(int i) const { return gap + (2.0f * pi - 2.0f * gap) * i / segments; }
+    float angle(int i) const { return yaw + gap + (2.0f * pi - 2.0f * gap) * i / segments; }
 
     void draw() const {
         glBegin(GL_QUADS);
@@ -72,12 +73,13 @@ struct ArcWall {
             const float a = angle(i), b = angle(i + 1);
             const float ax = std::sin(a), az = std::cos(a);
             const float bx = std::sin(b), bz = std::cos(b);
-            glNormal3f(ax, 0.0f, az);
+            const float m = (a + b) * .5f;
+            glNormal3f(std::sin(m), 0.0f, std::cos(m));
             glVertex3f(outer * ax, bottom, outer * az);
             glVertex3f(outer * bx, bottom, outer * bz);
             glVertex3f(outer * bx, top, outer * bz);
             glVertex3f(outer * ax, top, outer * az);
-            glNormal3f(-ax, 0.0f, -az);
+            glNormal3f(-std::sin(m), 0.0f, -std::cos(m));
             glVertex3f(inner * bx, bottom, inner * bz);
             glVertex3f(inner * ax, bottom, inner * az);
             glVertex3f(inner * ax, top, inner * az);
@@ -114,6 +116,22 @@ struct ArcWall {
         }
     }
 };
+
+inline glm::vec3 faceNormal(glm::vec3 a, glm::vec3 b, glm::vec3 c) {
+    return glm::normalize(glm::cross(b - a, c - a));
+}
+
+inline void face(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
+    const auto n = faceNormal(a,b,c);
+    glNormal3fv(&n.x);
+    for (const auto& v : {a,b,c,d}) glVertex3fv(&v.x);
+}
+
+inline void normalLine(glm::vec3 p, glm::vec3 n, float length) {
+    const auto end = p + length*n;
+    glVertex3fv(&p.x);
+    glVertex3fv(&end.x);
+}
 
 inline void collider(citylab::Context& ctx, float x, float z, float w, float d,
                      float top, float bottom = 0.0f) {
