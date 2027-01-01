@@ -3,6 +3,7 @@
 // The whole plot: draws every structure and object from the SiteLayout, and
 // registers what visitors cannot walk through.
 
+#include "Animation.h"
 #include "Primitives.h"
 #include "SiteLayout.h"
 
@@ -14,7 +15,8 @@ struct SiteMeshes {
 };
 
 SiteMeshes buildMeshes();
-void drawSite(const SiteLayout& site, const SiteMeshes& meshes);
+void drawSiteStatic(const SiteLayout& site, const SiteMeshes& meshes);
+void drawSiteDynamic(const SiteLayout& site, const PlantAnimation& anim);
 void addColliders(citylab::Context& ctx, const SiteLayout& site);
 
 }  // namespace team29
