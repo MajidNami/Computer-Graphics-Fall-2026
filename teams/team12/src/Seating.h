@@ -18,9 +18,10 @@ RowSpans seatingSpans(const StadiumLayout& layout, int sector, glm::vec2 radii, 
 
 struct GrandstandSector {
     glm::vec3 origin;
-    std::array<Mesh,2> strips;
-    std::array<Mesh,2> lowerWalls;
-    Mesh fascia;
+    std::array<StripMesh,2> pans;
+    std::array<Mesh,2> risers;
+    std::array<QuadMesh,2> concreteWalls;
+    QuadMesh fascia;
     Mesh soffit;
     Mesh fasciaWords;
 };
@@ -32,9 +33,9 @@ struct GrandstandTier {
 
 struct SeatingBowl {
     std::array<GrandstandTier,3> grandstand;
-    Mesh stairs;
-    Mesh rails;
-    std::array<std::array<Mesh,8>,2> spectators;
+    QuadMesh stairs;
+    QuadMesh rails;
+    std::array<std::array<QuadMesh,8>,2> spectators;
     GLuint seatAtlas = 0;
     GLuint adverts = 0;
 };

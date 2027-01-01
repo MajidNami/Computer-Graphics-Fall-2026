@@ -7,6 +7,7 @@
 #include <array>
 #include <glm/gtc/constants.hpp>
 #include "Roof.h"
+#include "FlagArtwork.h"
 
 namespace team12 {
 namespace {
@@ -18,20 +19,32 @@ constexpr int atlasWidth = 2*signWidth;
 constexpr int atlasHeight = 1024;
 constexpr int signCount = static_cast<int>(Wayfinding::Count);
 static_assert((signCount + 1) / 2 * signHeight <= atlasHeight);
+struct FlagRegion { int x, y, width, height; };
+constexpr FlagRegion bayernFlag{0,640,flagArtwork::bayernWidth,flagArtwork::bayernHeight};
+constexpr FlagRegion germanyFlag{386,640,120,72};
+static_assert((signCount+1)/2*signHeight <= bayernFlag.y);
+static_assert(bayernFlag.y+bayernFlag.height <= atlasHeight);
+static_assert(germanyFlag.x+germanyFlag.width <= atlasWidth);
+static_assert([] {
+    int pixels = 0;
+    for (const auto run : flagArtwork::bayernRuns) pixels += run >> 4;
+    return pixels == bayernFlag.width*bayernFlag.height;
+}(), "Bayern flag data must fill its atlas rectangle");
+
 constexpr std::array<std::string_view, signCount> signs{{
     "ALLIANZ ARENA", "STADIUM", "TICKETS", "FAN SHOP", "PARKING",
     "01  EUR 25", "02  EUR 25", "HOME / AWAY", "SCARVES", "FOOTBALLS",
     "CHECKOUT", "ACCESSIBLE", "PARKING ENTRY", "PARKING EXIT", "TICKETS", "FC BAYERN FAN SHOP", "OPEN 10:00-20:00", "MATCHDAY COLLECTION",
     "EUR 89", "EUR 18", "EUR 24", "TICKET VALIDATION", "PAY HERE",
-    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "ARENA BROADCAST / VAR", "TECHNICAL BAY"
 }};
 
 glm::vec2 portalColumn(const StadiumLayout& layout, float side) {
     return layout.entrancePortal.center + glm::vec2{side * (layout.plot.gateWidth * 0.5f + 0.5f), 0};
 }
 
-glm::vec2 waitingBench(const StadiumLayout& layout, float index) {
-    return glm::vec2{-8.65f + 1.65f*index,48.65f}*(layout.outerSize.x/112.f);
+glm::vec2 ticketQueueBin(const StadiumLayout& layout) {
+    return glm::vec2{-8.65f,48.65f}*(layout.outerSize.x/112.f);
 }
 
 void fixtureCollider(citylab::Context& ctx, glm::vec2 center, glm::vec2 half, float height) {
@@ -147,7 +160,28 @@ GLuint makeWayfinding(citylab::Context& ctx) {
             }
         }
     }
+    const auto writeFlagPixel = [&](FlagRegion region,int x,int y,const unsigned char* color) {
+        auto* pixel = pixels.data()+4*((region.y+y)*atlasWidth+region.x+x);
+        std::copy_n(color,3,pixel);
+        pixel[3] = 255;
+    };
+    int offset = 0;
+    for (const auto run : flagArtwork::bayernRuns) {
+        for (int i = 0; i < (run >> 4); ++i, ++offset)
+            writeFlagPixel(bayernFlag,offset%bayernFlag.width,offset/bayernFlag.width,
+                           flagArtwork::bayernPalette[run & 15]);
+    }
+    constexpr unsigned char germany[3][3]{{255,206,0},{221,0,0},{0,0,0}};
+    for (int y = 0; y < germanyFlag.height; ++y)
+        for (int x = 0; x < germanyFlag.width; ++x)
+            writeFlagPixel(germanyFlag,x,y,germany[y*3/germanyFlag.height]);
     return ctx.createTexture(atlasWidth, atlasHeight, pixels.data(), {false, false, true});
+}
+
+glm::vec4 flagAtlasRegion(bool germany) {
+    const auto r = germany ? germanyFlag : bayernFlag;
+    return {(r.x+.5f)/atlasWidth,(r.y+.5f)/atlasHeight,
+            (r.x+r.width-.5f)/atlasWidth,(r.y+r.height-.5f)/atlasHeight};
 }
 
 void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height, bool backlit) {
@@ -195,20 +229,6 @@ void drawPlazaBench(GLuint wood) {
         drawBox({side*.69f,.22f,0},{.095f,.44f,.42f},graphite);
 }
 
-void drawPlazaPlanter() {
-    drawBox({0,.24f,0}, {1.08f,.48f,1.08f}, graphite);
-    drawBox({0,.46f,0}, {1.14f,.10f,1.14f}, metal);
-    Mesh shrub;
-    const glm::vec3 tip{0,.92f,0};
-    addTriangle(shrub, {-.48f,.51f,-.44f}, tip, {.48f,.51f,-.44f});
-    addTriangle(shrub, {.48f,.51f,-.44f}, tip, {.48f,.51f,.44f});
-    drawMesh(shrub, {.22f,.42f,.20f});
-    shrub.clear();
-    addTriangle(shrub, {.48f,.51f,.44f}, tip, {-.48f,.51f,.44f});
-    addTriangle(shrub, {-.48f,.51f,.44f}, tip, {-.48f,.51f,-.44f});
-    drawMesh(shrub, {.32f,.48f,.21f});
-}
-
 void drawPlazaBin() {
     drawBox({0,.4f,0}, {.36f,.80f,.37f}, graphite);
     drawBox({0,.80f,0}, {.41f,.10f,.40f}, metal);
@@ -218,7 +238,6 @@ void drawPlazaBin() {
 void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx) {
     for (float side : {-1.0f, 1.0f}) {
         fixtureCollider(ctx, portalColumn(layout, side), {.37f,.49f}, 8.54f);
-        fixtureCollider(ctx, waitingBench(layout, side), {.90f,.27f}, .98f);
     }
     fixtureCollider(ctx, layout.directory, {1.32f,.27f}, 2.64f);
 }
@@ -244,18 +263,9 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy
     for (float x = promenade.center.x-promenade.size.x*.5f+1; x < promenade.center.x+promenade.size.x*.5f; x += 2.2f) {
         drawPaving({{x,promenade.center.y},{.036f,promenade.size.y-.44f}}, .135f, graphite);
     }
-    for (float side : {-1.0f,1.0f}) {
-        const ScopedMatrix bench;
-        translateTo(waitingBench(layout,side));
-        glTranslatef(0,.122f,0);
-        glRotatef(180,0,1,0);
-        drawPlazaBench(wood);
-        glTranslatef(-side*1.45f,0,0);
-        drawPlazaPlanter();
-    }
     {
         const ScopedMatrix bin;
-        translateTo(waitingBench(layout,0));
+        translateTo(ticketQueueBin(layout));
         glTranslatef(0,.122f,0);
         drawPlazaBin();
     }

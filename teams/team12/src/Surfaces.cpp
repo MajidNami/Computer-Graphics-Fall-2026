@@ -46,22 +46,26 @@ void appendPatch(Canopy& canopy, const ControlNet& net, float textureOffset) {
                                        static_cast<float>(j) / canopySteps, textureOffset);
         }
     }
-    for (int i = 0; i < canopySteps; ++i) {
-        for (int j = 0; j < canopySteps; ++j) {
-            auto a = samples[i][j], b = samples[i + 1][j];
-            auto c = samples[i + 1][j + 1], d = samples[i][j + 1];
-            addSmoothTriangle(canopy.clothFront, a, b, c);
-            addSmoothTriangle(canopy.clothFront, a, c, d);
-            for (auto* vertex : {&a, &b, &c, &d}) vertex->normal = -vertex->normal;
-            addSmoothTriangle(canopy.clothBack, a, c, b);
-            addSmoothTriangle(canopy.clothBack, a, d, c);
+    for (int band = 0; band < canopySteps; ++band) {
+        for (int span = canopySteps; span >= 0; --span) {
+            canopy.clothFront.vertices.push_back(samples[span][band]);
+            canopy.clothFront.vertices.push_back(samples[span][band+1]);
+            // Transpose the bands so the underside reverses winding but keeps
+            // the same diagonal on every non-planar bicubic cell.
+            auto a = samples[band][span], b = samples[band+1][span];
+            a.normal = -a.normal;
+            b.normal = -b.normal;
+            canopy.clothBack.vertices.push_back(a);
+            canopy.clothBack.vertices.push_back(b);
         }
+        canopy.clothFront.endStrip();
+        canopy.clothBack.endStrip();
     }
 }
 
 }  // namespace
 
-Mesh makeFountainBasin() {
+StripMesh makeFountainBasin() {
     std::array<std::array<SurfaceVertex, basinProfile.size()>, basinSlices + 1> samples{};
     float profileLength = 0.0f;
     for (std::size_t row = 0; row < basinProfile.size(); ++row) {
@@ -80,15 +84,14 @@ Mesh makeFountainBasin() {
         samples.back()[row].uv.x = 10.0f;
     }
 
-    Mesh mesh;
-    mesh.reserve(2 * basinSlices * (basinProfile.size() - 1));
+    StripMesh mesh;
+    mesh.vertices.reserve(2*basinSlices*basinProfile.size());
     for (int col = 0; col < basinSlices; ++col) {
-        for (std::size_t row = 0; row + 1 < basinProfile.size(); ++row) {
-            const auto a = samples[col][row], b = samples[col][row + 1];
-            const auto c = samples[col + 1][row + 1], d = samples[col + 1][row];
-            addSmoothTriangle(mesh, a, b, c);
-            addSmoothTriangle(mesh, a, c, d);
+        for (std::size_t row = basinProfile.size(); row > 0; --row) {
+            mesh.vertices.push_back(samples[col][row-1]);
+            mesh.vertices.push_back(samples[col+1][row-1]);
         }
+        mesh.endStrip();
     }
     return mesh;
 }
@@ -110,8 +113,8 @@ Canopy makeEntranceCanopy(glm::vec2 size) {
     }
 
     Canopy canopy;
-    canopy.clothFront.reserve(4 * canopySteps * canopySteps);
-    canopy.clothBack.reserve(4 * canopySteps * canopySteps);
+    canopy.clothFront.vertices.reserve(4*canopySteps*(canopySteps+1));
+    canopy.clothBack.vertices.reserve(4*canopySteps*(canopySteps+1));
     appendPatch(canopy, left, 0.0f);
     appendPatch(canopy, right, 0.5f);
     canopy.midpoint = samplePatch(left, 0.5f, 0.5f, 0.0f).position;

@@ -25,11 +25,14 @@ struct StadiumTextures {
 StadiumTextures makeStadiumTextures(citylab::Context& ctx);
 void drawTexturedMesh(const Mesh& mesh, glm::vec3 fallbackColor, GLuint texture, glm::vec3 tint = glm::vec3{1.0f});
 
+void drawTexturedMesh(const StripMesh& mesh, glm::vec3 fallbackColor, GLuint texture, glm::vec3 tint = glm::vec3{1.f});
+void drawTexturedMesh(const StripMesh& strips, const Mesh& triangles, glm::vec3 fallbackColor, GLuint texture);
 void mapGroundUv(Mesh& mesh, float tileSize);
 void drawTiledGround(Footprint area, float y, glm::vec3 color, GLuint texture,
                     float tileSize = 2.0f, float spacing = 200.0f);
 void drawTexturedBox(glm::vec3 center, glm::vec3 size, glm::vec3 color, GLuint texture, float tileSize, glm::vec3 tint = glm::vec3{1.0f});
 void drawAdvert(const Mesh& mesh, GLuint texture, glm::vec3 color, bool textured = true);
+glm::vec2 facadePanelUv(glm::vec2 uv);
 glm::vec4 advertRegion(std::string_view text);
 
 template<class Point>

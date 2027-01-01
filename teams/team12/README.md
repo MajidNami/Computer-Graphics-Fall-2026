@@ -1,6 +1,6 @@
 # team12 · Football Stadium
 
-Amirabbas Entezari (40231006) and Mahan Zavari (40231027) built this football stadium on CityLab’s double plot SP-1 + SP-2 (160 × 100 m). The red-and-white shell surrounds three tiers of low-poly seat strips spelling **FC / BAYERN / MÜNCHEN**. The live scoreboard hangs from the east roof rim above the stands. Outside, the ticket office, football monument, walk-in fan shop and Operations Center frame the pedestrian approach. A blue hatchback uses the marked road and the parking entry arm.
+Amirabbas Entezari (40231006) and Mahan Zavari (40231027) built this football stadium on CityLab’s double plot SP-1 + SP-2 (160 × 100 m). The red-and-white shell surrounds three tiers of low-poly seat strips spelling **FC / BAYERN / MÜNCHEN**. The live scoreboard hangs from the east roof rim above the stands. Outside, the ticket office, football monument, walk-in fan shop and Arena Broadcast & VAR Control Center frame the pedestrian approach. A blue hatchback uses the marked road and the parking entry arm.
 
 ## Setup
 
@@ -22,15 +22,17 @@ The checker writes a JSON report and four screenshots under `build/check/`.
 
 | Grandstand in daylight | Grandstand at 20:30 |
 | --- | --- |
-| ![Three tiers of seat strips and the scoreboard suspended from the roof rim](report/phase3/stadium-bowl-day.jpg) | ![Pitch floodlights, illuminated fascia and the small east scoreboard at night](report/phase3/stadium-bowl-night.jpg) |
+| ![Current three tiers of seats and pitch](report/current/bowl-day.jpg) | ![Current floodlit pitch, goals and three seating tiers](report/current/bowl-night.jpg) |
 
 | Street approach | Spectator portal |
 | --- | --- |
-| ![Street approach to the entrance portal and ticket plaza](report/current/gate.jpg) | ![Open route to the pitch between the concrete stair and seat backing walls](report/current/spectator-portal.jpg) |
+| ![Current frontage with the entrance, ticket plaza and all four flags](report/current/frontage-flags.jpg) | ![North stairs, upper floors and open ground-level portal](report/current/north-portal.jpg) |
 
-| Fan shop at 20:30 | Operations Center apron |
+| Fan shop at 20:30 | Broadcast & VAR Center at 20:30 |
 | --- | --- |
-| ![Warm fan shop windows, open entrance and displays at night](report/current/fan-shop-night.jpg) | ![Paved apron in front of the Operations Center, open to pedestrians](report/current/operations-apron.jpg) |
+| ![Warm fan shop windows, open entrance and displays at night](report/current/fan-shop-night.jpg) | ![Glazed VAR room, illuminated fascia and technical bay](report/current/broadcast-night.jpg) |
+
+The frontage flags alternate between Germany and Bayern.
 
 The blue hatchback waits at the reader, crosses under the raised arm, and parks in the south row. It reverses into the aisle and leaves via the inner lane.
 
@@ -62,25 +64,25 @@ Team controls apply when SP-1 is the focused plot. Click to look around, use **W
 | **F9** / **F10** / **F11** | Cycle walk, fly, and orbit cameras, toggle the HUD, or toggle walking through objects. |
 | **F12** | Save the current frame to the repository’s `screenshots/` directory. |
 
-**F8** returns the match to kickoff, restores the score to **8–2** and the match clock to **88:00**, clears queued inputs, and restarts the automatic sequence. The car returns to the approach and the parking arm closes. The goalkeepers, turnstiles, ticket shutter, tunnel hood, flags and fountain return to their starting states, and the Spidercam returns to ball tracking. It also restores fine seating, projected shadows and the standard spotlight, with normal display and the curve overlay turned off. The viewer camera and city clock have separate controls.
+**F8** returns the match to kickoff, restores the score to **8–2** and the match clock to **88:00**, clears queued inputs, and restarts the automatic sequence. The car returns to the approach and the parking arm closes. The goalkeepers, turnstiles, ticket shutter, tunnel hood, flags and fountain return to their starting states. The Spidercam resumes ball tracking, and the satellite dish returns to zero azimuth and 59° tilt. It also restores fine seating, projected shadows and the standard spotlight, with normal display and the curve overlay turned off. The viewer camera and city clock have separate controls.
 
 ## Phase 1 report
 
 The phase reports below preserve the original captures and benchmark checkpoints. For the present build, see [Current scene](#current-scene) and [Controls](#controls).
 
-The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the requirements below. The [architecture note](ARCHITECTURE.md) records dimensions, paths and implementation checkpoints. The latest CityLab check passed with 90,545 of 100,000 vertices, an open 10 m gate, and zero failures or warnings. The lint check also passed.
+The [Phase 1 handout](../../docs/phases/phase1-build-the-plot.pdf) defines the requirements below. The [architecture note](ARCHITECTURE.md) records dimensions, paths and implementation checkpoints. The original frontage check measured 90,545 vertices. See [Current validation](#current-validation) for the integrated branch.
 
 ![Labeled plot plan showing the stadium, gate, ticket booth, billboard, monument, fan shop, and 12-space parking lot](report/plot-plan.jpg)
 
 | Phase 1 minimum | Current scene | Implementation |
 | --- | --- | --- |
-| Ground and paths | Ground covers 160 × 100 m. Paved routes reach the stadium, booth, fan shop and parking lot. A Phase 3 footprint sweep verified the 20 × 20 m empty-area limit. | [`drawLandscape`](src/Landscape.cpp), [`makeStadiumLayout`](src/StadiumLayout.cpp) |
-| Four main structures with at least eight components each, one taller than 8 m or with two storeys | The 24 m stadium, ticket office, fan shop and Operations Center each model at least eight components. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawTicketOffice` and `drawFanShop`](src/Facilities.cpp) |
+| Ground and paths | Ground covers 160 × 100 m. Paved routes reach the stadium, booth, fan shop and parking lot. The current footprint sweep found no empty 20 × 20 m windows. | [`drawLandscape`](src/Landscape.cpp), [`makeStadiumLayout`](src/StadiumLayout.cpp) |
+| Four main structures with at least eight components each, one taller than 8 m or with two storeys | The 24 m stadium, ticket office, fan shop and Broadcast & VAR Center each contain at least eight modeled components. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawTicketOffice` and `drawFanShop`](src/Facilities.cpp) |
 | Street-visible landmark at least 4 m tall, with at least five components | The football monument reaches 4.53 m above the plot and sits on a stepped plinth. | [`drawMonument`](src/Landscape.cpp) |
 | Translation, rotation and scaling, including at least three nonuniformly scaled parts and a non-Y rotation | Each roof support uses explicit width, height and length. The stadium and fixtures use local translations and rotations. The entrance canopy rotates about X and the football rotates about Z. | [`drawStadiumRoof`](src/Roof.cpp), [`drawMonument`](src/Landscape.cpp) |
 | Two rotations about off-center pivots | The entrance canopy rotates 12° about its X hinge. The Operations Center door rotates 65° about its Y hinge. | [`drawStadiumRoof`](src/Roof.cpp) |
-| Three reusable models with at least five placements each | 26 trees, at least ten lamps, nine benches and multiple bollards share their respective models. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
-| Two closed hand-built meshes, one with at least ten faces | The monument football has 32 polygon panels. Each closed tree crown has six bottom triangles, two bands of six quads, and six top triangles. | [`buildFootball` and `drawTree`](src/Landscape.cpp) |
+| Three reusable models with at least five placements each | Six trees, ten promenade and parking lamps, and seven benches reuse their geometry with data-driven placements and rotations or scales. `drawObjects` applies placement, yaw and scale from the layout data. | [`makeGrounds` and `drawObjects`](src/Landscape.cpp) |
+| Two closed hand-built meshes, one with at least ten faces | The monument football has 32 polygon panels. The dish closes its reflector with a back cone, using 128 triangles and a shared 16-step rim. | [`buildFootball`](src/Landscape.cpp), [`BroadcastDish::init`](src/Facilities.cpp) |
 | Three nested frames and at least 12 leaf components | Stadium → tier → sector. Three decks contain four sectors each, with eight seat strips per sector and separate fascia and soffits. | [`StadiumZone::draw`](src/MyZone.cpp), [`drawSeatingBowl`](src/SeatingBowl.cpp) |
 
 ### Math in code
@@ -160,7 +162,7 @@ Ahead of kickoff, the broadcast rig sweeps the sideline, the cable camera tracks
 
 | Handout minimum | Scene and implementation |
 | --- | --- |
-| Eight moving elements in at least three areas, with one visible from the gate | Nine moving geometric elements and one particle system span the plaza, parking road and stadium. The flags face the street. See the element list below. |
+| Eight moving elements in at least three areas, with one visible from the gate | At least eight distinct motions span the plaza, parking road, stadium and Broadcast Center. The four street flags count as one animation system. |
 | Three nested frames and at least two simultaneously moving joints, each with a 30° range or 1 m travel | Four camera-crane frames. The turret pans between both ends of the pitch and the boom lifts through a 40° range as the ball moves. The head independently aims at the ball. [`BroadcastCamera::draw`](src/BroadcastCamera.cpp) |
 | Two eased movements at least one second long, one keyed and one timed, including a 45° off-center rotation | The keyed shutter travels 70° and the timed entry barrier travels 90° in a 1.5-second eased lift. [`AnimatedFacilities::update`](src/AnimatedFacilities.cpp) |
 | Three or more cubic Bézier segments, length at least 30 m, C¹ at each join, tangent alignment and a debug key | Six closed cubic segments totaling 122.133 m, a carrier aligned to the analytic derivative, and curve and control polygons on `p`. [`BezierPath::build`](src/BezierPath.cpp) and [`Spidercam::draw`](src/Spidercam.cpp) |
@@ -321,12 +323,12 @@ At night the entrance plaza and football monument share a warm light, the fan sh
 | Phase 3 item | What to inspect | Implementation |
 | --- | --- | --- |
 | Normals | Flat outward face normals, smooth normals on curved surfaces and flags, reversed backs on thin cloth. **H** shows flat normals at face centers and smooth normals at the vertices. | [`drawMesh`, `addTriangle` and `addGrid`](src/Geometry.cpp), [`buildGrandstandSector`](src/SeatingBowl.cpp), [`AnimatedFlags::draw`](src/AnimatedFlags.cpp) |
-| Revolution | Nine profile points and 24 angular slices. The seam repeats the first position and normal exactly. | [`makeFountainBasin`](src/Surfaces.cpp) |
+| Revolution | Nine profile points and 24 angular slices on the fountain basin. The broadcast dish adds five radial samples and 16 slices. Both repeat the seam. | [`makeFountainBasin`](src/Surfaces.cpp), [`BroadcastDish::init`](src/Facilities.cpp) |
 | Bicubic Bézier | Two joined patches, each sampled on a 10 × 10 grid. Both faces are drawn with back-face culling and opposite normals. | [`makeEntranceCanopy` and `samplePatch`](src/Surfaces.cpp) |
 | Lights | Four at night, zero by day. Separate specular and ambient terms, distance attenuation, two spotlights and a moving parent. | [`applyStadiumLights`](src/Lighting.cpp) |
 | Materials | Matte, semi-gloss, polished and emissive finishes. Scoped lighting state keeps a finish local to its component. | [`ScopedMaterial`](src/Materials.cpp), [seats](src/SeatingBowl.cpp), [benches](src/Plaza.cpp), [cars and fixtures](src/Facilities.cpp) |
-| Shadows | The sun projects the stadium, buildings, trees, fixtures and moving parking car. At night the plaza lamp projects nearby objects and the floodlight projects onto the pitch. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
-| Textures | The plot uses 16 texture handles, including the 256 × 256 procedural exterior lawn. | [`makeStadiumTextures`](src/Textures.cpp) |
+| Shadows | The sun projects the stadium, buildings, trees, fixtures, moving parking car and turning rooftop dish. At night the plaza lamp projects nearby objects and the floodlight projects onto the pitch. Stencil limits blending to one application per light and pixel. | [`drawStadiumShadows` and `composite`](src/Shadows.cpp) |
+| Textures | The plot uses 16 textures. All four entrance flags and the broadcast signage share the 512 × 1024 wayfinding atlas. | [`makeStadiumTextures`](src/Textures.cpp) |
 
 The first Phase 3 budget check reported 78,379 vertices, 316 colliders and 7.3 MB after simplifying the seats, merging tread colliders and converting report images to JPEG. That build used 3 m seat strips. The current lower seat strips retain the four aisle cuts and player tunnel opening. A footprint sweep covered the 160 × 100 m plot with paths, gardens, buildings and an inset approximation of the stadium ellipse. It tested the full range of origins for axis-aligned 20 × 20 m squares and found that each square touches at least one designed footprint, excluding the base ground plane from the calculation.
 
@@ -336,7 +338,7 @@ All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient 
 
 | Light | Role | Half-distance | Quadratic coefficient | Mount |
 | --- | --- | ---: | ---: | --- |
-| `GL_LIGHT1` | Cool pitch floodlight, 72° cutoff and exponent 1.4 by default | 30 m | 1/900 | Stadium-local roof fixture aimed at midfield |
+| `GL_LIGHT1` | Cool pitch floodlight, 78° cutoff and exponent 0.65 by default | 48 m | 1/2304 | Stadium-local roof fixture aimed 4.32 m toward the near touchline from midfield |
 | `GL_LIGHT2` | Warm plaza light and night shadow caster | 16 m | 1/256 | Plot-local fixture at (18.5, 6.2, 32.2) m |
 | `GL_LIGHT3` | White Spidercam follow-spot, 32° cutoff and exponent 5 | 15 m | 1/225 | Lens-frame position and forward axis. A minimum downward component keeps its pool on the pitch. |
 | `GL_LIGHT4` | Amber fan shop entrance pool | 7 m | 1/49 | Plot-local, 2 m in front of the shop |
@@ -344,9 +346,9 @@ All four lights fade in as `daylight` falls from 0.26 to 0.04. Each has ambient 
 | Finish | Specular | Shininess | Examples |
 | --- | ---: | ---: | --- |
 | Matte | 0 | 0 | Paving, concrete panels, turf and cloth |
-| Semi-gloss | 0.35 | 12 | Seats and benches |
-| Polished | 0.85 | 80 | Car paint and the monument football |
-| Emissive | 0 | 0 | Entrance fixture, shop strips and roof lamp faces. Emission increases with night strength. |
+| Semi-gloss | 0.35 | 12 | Seats, benches and satellite reflector |
+| Polished | 0.85 | 80 | Car paint, glazing and the monument football |
+| Emissive | 0 | 0 | Entrance fixture, shop strips, roof lamp faces and broadcast displays. Emission increases with night strength. |
 
 For the first upper-tier backrest segment, $a=0$ and $b=\pi/26$. The edge along the row gives $T=(-0.375,0,4.038)$ and the rise across the backrest gives $R=(0.212,0.669,0)$. Their cross product is $(-2.700,0.857,-0.251)$, which normalizes to $(-0.9494,0.3014,-0.0883)$. The backrest faces up and into the bowl. The flat pan normal is $(0,1,0)$.
 
@@ -501,7 +503,7 @@ The eight-row build peaked at 87,493 vertices before the concrete base was added
 
 The 1,024 × 512 atlas wraps across the flat seat pans and slanted backrests. It still carries the aisle steps, vomitory doors and FC / BAYERN / MÜNCHEN lettering. The crowd uses 736 single-quad spectators. The street-facing stairs retain a 4.46 m landing and climbed a measured maximum riser of 0.29 m. The two higher seating decks sit above the walkable lower bowl. Two cables hang the smaller east scoreboard from the inner roof rim above the highest seat band. The curved display keeps its live clock, score and goal messages. Six hanging fixture bars replace the floodlight masts while the four OpenGL light positions stay fixed to their existing mounts and animation paths.
 
-The gate, player tunnel, parking routes and main concourse passed the walking tests. The current checker passed with zero failures, warnings or lint issues. It counted 326 colliders and 16 textures, and measured the team folder at 14.2 MB with the report images. The scene uses zero team lights by day and four at night. The two Bézier grids, 24-slice fountain basin and lamp-receiver subdivisions retain their previous resolution. The fountain renders all 160 particles as triangles.
+The gate, player tunnel, parking routes and main concourse passed the walking tests. The checker at that checkpoint passed with zero failures, warnings or lint issues. It counted 326 colliders and 16 textures, and measured the team folder at 14.2 MB with the report images. The scene uses zero team lights by day and four at night. The two Bézier grids, 24-slice fountain basin and lamp-receiver subdivisions retain their previous resolution. The fountain renders all 160 particles as triangles.
 
 [Daylight grandstand](report/phase3/stadium-bowl-day.jpg) · [Night grandstand](report/phase3/stadium-bowl-night.jpg) · [Current layout and hierarchy](ARCHITECTURE.md)
 
@@ -509,4 +511,58 @@ The gate, player tunnel, parking routes and main concourse passed the walking te
 
 Press **M** to dispatch the hatchback immediately or queue the next trip. **F8** returns the car to the eastbound approach and closes the arm. The car starts near plot (13.5, 44.4), outside the pedestrian gate, and takes the outer lane to the reader. It parks in south-row stall 3 using zero-based numbering, reverses into the aisle and takes the inner lane out. The car and arm share elapsed simulation time, and the car has no static collider. The parking regression checks the car's swept footprint against the reader, arm and parked cars, plus wheel travel, reverse motion, dispatch and reset. The full-day audit sampled eight points in the trip and peaked at 87,831 vertices. The measured outside-bowl count is 63,771. CityLab measured 85,403 vertices, 326 colliders and a 2.67 ms mean draw time.
 
-Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. Phase 3 member contributions, instructor feedback on the first two phases, and the submission date await team confirmation.
+Existing team credits and visual references appear in the earlier report. Phase 3 uses the CityLab SDK, the course constraints in the Phase 3 plan supplied by Mahan, and procedural texture pixels. OpenAI Codex assisted with C++ implementation, image conversion and capture, verification, and the report. The earlier contributions and Phase 1 review links are recorded with their phase sections. Confirm individual shares for the latest work and any additional instructor feedback before submission.
+
+## Arena Broadcast & VAR Control Center
+
+The 12 × 8 m building remains at plot `(59, −41.7)` on SP-1 + SP-2. The public door and the 19 × 3.2 m service lane retain their positions. A separate paved apron leads from the lane into the open technical bay. The parked van has a sloped hood, translucent cab glazing, two seats, a dashboard and a steering wheel. The control room is visible from the pedestrian approach through its glazed front.
+
+| Daylight exterior | Operator displays and van cabin |
+| --- | --- |
+| ![Broadcast Center in daylight with the rooftop dish](report/current/broadcast-day.jpg) | ![Close view of the tactical and score monitors and the van cabin](report/current/broadcast-cabin.jpg) |
+
+| Feature | Implementation |
+| --- | --- |
+| Control room and bay | [`drawOperationsCenter`, `drawBroadcastVan`, `makeFacilities`, and `drawFacilitiesGround`](src/Facilities.cpp) render the shell, desk, monitor housings, rack, van, and service apron. Wall, van, and furniture colliders preserve a walkable lane beside the van. |
+| Match data | [`StadiumZone::draw`](src/MyZone.cpp) passes the current ball, Spidercam lens position, Bayern and Barcelona scores, clock and celebration strength to [`drawBroadcastDisplays`](src/Facilities.cpp). The left screen plots a tactical view from simulation data. The right screen shares the stadium scoreboard’s score and clock and changes color during goals. |
+| Materials and texture reuse | Concrete panels and the metal roof reuse the building textures. The screen numerals reuse the score font. Broadcast labels and both flag designs use the wayfinding atlas. The [artwork note](assets/README.md) records provenance. |
+| Night rendering and shadows | Screens, room strip and title use emissive materials with daylight-dependent intensity. The broadcast center uses the existing four hardware lights. The translucent panes are drawn after opaque geometry with depth testing on and depth writes disabled. The roof and the dish cast daytime shadows. [`drawFacilityGlass`](src/Facilities.cpp) · [`drawStadiumShadows`](src/Shadows.cpp) |
+| Animation and reset | [`broadcastDishFrame` and `BroadcastDish`](src/Facilities.cpp) share the same pose for rendering and the projected rim proxy. The reflector is compiled once in its local frame. The zone updates elapsed time from `Frame::time` and resets it to zero on **F8**. |
+
+### Dish geometry and animation
+
+The frame hierarchy is **plot → building → mast pivot → yaw → local tilt → reflector and feed**. In assigned-plot metres the mast pivot is `(61.55, 4.86, −40.05)`. For elapsed seconds `t`, yaw is `48 sin(0.27t)°` and tilt about the yaw frame’s local X axis is `59 + 10 sin(0.41t)°`. Reset sets `t = 0`. The fixed public door retains its explicit 65° off-center hinge rotation.
+
+The reflector samples the profile `y = 0.29(r/1.02)²` at radii `0, 0.255, 0.510, 0.765, 1.020 m` and rotates it in 16 angular steps. Its smooth normal before normalization is `(−2·0.29 x/1.02², 1, −2·0.29 z/1.02²)`. The face has 112 triangles and the closing back cone has 16. The feed and mast use separate geometry. At reset the rim point `(1.02, 0.29, 0)` becomes approximately `(62.570, 5.009, −39.801)` in plot coordinates after local X tilt and mast translation. The projected shadow uses eight rim samples transformed by this same frame.
+
+Codex assisted with the building, van, flag atlas, validation harnesses, screenshot captures and documentation. The supplied Bayern image was used as authored; the German flag uses procedural black, red and gold bands. The previous phase screenshots and calculations remain in the archive.
+
+### Current comparison captures
+
+Each pair uses the same camera pose. The normal, mipmap and ambient comparisons use scratch renderer variants that change one setting per pair. The checked release build uses smooth reflector normals, mipmapped procedural paving and nonzero ambient for each custom light.
+
+| Comparison | First capture | Second capture |
+| --- | --- | --- |
+| Dish normals | [Face normals](report/current/dish-flat.jpg) | [Smooth vertex normals](report/current/dish-smooth.jpg) |
+| Oblique road and paving | [Mipmaps disabled](report/current/paving-no-mips.jpg) | [Mipmaps enabled](report/current/paving-mips.jpg) |
+| Nighttime custom ambient | [Team ambient disabled](report/current/ambient-off.jpg) | [Team ambient enabled](report/current/ambient-on.jpg) |
+| Sun shadows five city hours apart | [10:00](report/current/shadows-morning.jpg) | [15:00](report/current/shadows-afternoon.jpg) |
+| Broadcast Center day and night | [12:00](report/current/broadcast-day.jpg) | [20:30](report/current/broadcast-night.jpg) |
+
+The [current overhead view](report/current/plot-plan.jpg) complements the labeled Phase 1 plan. The [normal overlay](report/current/broadcast-normals.jpg) was captured in the viewer after pressing **H**. The [F8 frame](report/current/broadcast-reset.jpg) shows the dish at its reset pose after exercising the viewer controls. The original comparison archive stays above for its historical checkpoints. For live defense, use the current floodlight settings in the light table and repeat the landmark shadow-marker and three-material viewpoint demonstrations on the integrated build.
+
+## Current validation
+
+| Check on the integrated branch | Result |
+| --- | --- |
+| Official CityLab Release checker | PASS, zero failures, warnings or lint errors |
+| Official checker vertices and mean draw | 96,438 vertices, 5.16 ms mean in the final release check |
+| Full-day regression | 99,699 peak vertices at 18:54 with the tunnel hood, curve overlay and celebration active |
+| Lights, textures and colliders | 0 by day / 4 at night, 16 / 16 textures, 399 / 400 colliders |
+| Team folder including evidence | 14.9 MB of 15 MB |
+| Gate, bounds and moving geometry | Passed |
+| Walking | Four portals, both elevated north floors, player tunnel, ticket office, fan shop, parking and the route from the service lane into the technical bay |
+| Animation | Match outcomes, handoffs, score, net response and reset at 10, 60 and 125 Hz. Parking, crane and Spidercam regressions passed. |
+| 20 × 20 m footprint evidence | A conservative 0.25 m point sweep over the current stadium, lane and building reservations, paths, beds and walks found a designed point in every square. The uniform base lawn was excluded. |
+
+The full-day sweep is a sampled worst-case check. It leaves 301 vertices below the hard cap in the measured configuration. Rubric judgments such as realism, visual hierarchy, and original-work attribution remain subject to course review.

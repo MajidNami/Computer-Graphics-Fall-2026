@@ -11,24 +11,17 @@
 namespace team12 {
 namespace {
 
+using namespace matchTiming;
 constexpr float firstKickSeconds = 2.4f;
 constexpr float repeatWaitSeconds = 3.8f;
 constexpr unsigned passSeed = 1226;
-constexpr float firstPassSeconds = 1.35f;
-constexpr float secondPassSeconds = 1.65f;
-constexpr float shotStartSeconds = firstPassSeconds + secondPassSeconds;
-constexpr float flightSeconds = 1.2f;
-constexpr float impactSeconds = shotStartSeconds + flightSeconds;
 constexpr float arcHeight = 0.92f;
-constexpr float settleSeconds = 1.1f;
-constexpr float pauseSeconds = 0.9f;
-constexpr float returnSeconds = 6.5f;
 constexpr float netResponseSeconds = 1.05f;
 constexpr float netDamping = 4.6f;   // Per second.
 constexpr float netFrequency = 12.0f; // Radians per second.
 constexpr float netAmplitude = 0.44f; // Metres at the centre, before damping.
-constexpr float returnStartSeconds = impactSeconds + settleSeconds + pauseSeconds;
-constexpr float cycleSeconds = returnStartSeconds + returnSeconds;
+// Even a manual request queued during a goal waits until its celebration is over.
+static_assert(cycleSeconds > impactSeconds+goalCelebrationSeconds);
 constexpr std::array<glm::vec3,2> keeperShirts{{{.82f,.045f,.12f},{.12f,.27f,.82f}}};
 constexpr std::array<glm::vec3,2> keeperShorts{{{.92f,.91f,.88f},{.48f,.055f,.21f}}};
 
@@ -50,7 +43,8 @@ void makeKeeperLimb(Mesh& mesh) {
 
 }  // namespace
 
-void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch) {
+void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch, GLuint numberFont) {
+    outfield_.init(layout.pitch.size,numberFont);
     scale_ = std::min(pitch.halfLength / 35.0f, layout.pitch.size.y / 36.0f);
     radius_ = 0.14f * scale_;
     impactY_ = pitch.goalHeight * 0.34f;
@@ -74,7 +68,8 @@ void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch) 
 }
 
 void MatchAnimation::reset() {
-    waitSeconds_ = firstKickSeconds;
+    outfield_.reset();
+    waitSeconds_ = firstKickSeconds-preparationSeconds;
     shotSeconds_ = 0.0f;
     queuedShot_ = Shot::None;
     nextAutomaticShot_ = Shot::Bayern;
@@ -105,7 +100,7 @@ float MatchAnimation::flightTimeAt(float x) const {
 
 void MatchAnimation::beginShot(Shot request) {
     shot_ = request;
-    shotSeconds_ = 0;
+    shotSeconds_ = -preparationSeconds;
     netDeflection_ = 0;
     inPlay_ = true;
     side_ = request == Shot::Barcelona ? -1.0f : 1.0f;
@@ -134,6 +129,9 @@ void MatchAnimation::beginShot(Shot request) {
     if (request == Shot::Wide) {
         targetZ_ = shotWing * (goalWidth_ * 0.5f + 1.6f * scale_);
     }
+
+    choreography_.plan(outfield_.kickoff(),{side_,scale_,radius_,
+        {firstPassEnd_.x,firstPassEnd_.z},{secondPassEnd_.x,secondPassEnd_.z},{impactX_,targetZ_}});
 
     shotScorer_ = Scorer::None;
     const float fullCrossing = goalLine_ + pitchLineWidth*.5f + radius_;
@@ -183,7 +181,7 @@ GoalEvent MatchAnimation::update(float dt, Shot request) {
         // A queued shot can start as soon as the return reaches midfield.
         dt = next - cycleSeconds;
         inPlay_ = false;
-        waitSeconds_ = repeatWaitSeconds;
+        waitSeconds_ = repeatWaitSeconds-preparationSeconds;
     }
 }
 
@@ -194,7 +192,20 @@ glm::quat MatchAnimation::rollFrom(glm::quat orientation, glm::vec3 displacement
     return glm::normalize(glm::angleAxis(distance / radius_, axis / distance) * orientation);
 }
 
+MatchPhase MatchAnimation::phase() const {
+    if (!inPlay_) return MatchPhase::Initial;
+    if (shotSeconds_ < 0.f) return MatchPhase::Preparation;
+    if (shotSeconds_ < firstPassSeconds) return MatchPhase::FirstPass;
+    if (shotSeconds_ < shotStartSeconds) return MatchPhase::SecondPass;
+    if (shotSeconds_ < impactSeconds) return MatchPhase::Flight;
+    if (shotSeconds_ < returnStartSeconds) return MatchPhase::Result;
+    return MatchPhase::Recovery;
+}
+
 void MatchAnimation::sampleShot() {
+    const bool scored = shotScorer_ != Scorer::None;
+    const float reaction = shotSeconds_-(scored ? goalSeconds_ : impactSeconds);
+    outfield_.setPoses(choreography_.sample(shotSeconds_,reaction,scored));
     if (shotSeconds_ < firstPassSeconds) {
         const glm::vec3 kickoff{0.0f, radius_, 0.0f};
         ballPosition_ = glm::mix(kickoff, firstPassEnd_, smoothUnit(shotSeconds_ / firstPassSeconds));
@@ -282,12 +293,43 @@ void MatchAnimation::drawKeepers() const {
     glPopAttrib();
 }
 
-void MatchAnimation::draw(const StadiumLayout& layout, const PitchScene& pitch) const {
+void MatchAnimation::drawContactShadows() const {
+    if (showingNormals()) return;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    const auto softContact = [](glm::vec3 center,glm::vec2 axes,float height,float yaw,float opacity) {
+        const ScopedMatrix frame;
+        glTranslatef(center.x,height,center.z);
+        glRotatef(yaw,0.f,1.f,0.f);
+        glBegin(GL_TRIANGLE_FAN);
+        glColor4f(.028f,.034f,.037f,opacity);
+        glVertex3f(0,0,0);
+        glColor4f(.028f,.034f,.037f,0.f);
+        for (int i = 0; i <= 8; ++i) {
+            const auto p = ovalPoint(axes,-glm::two_pi<float>()*(i%8)/8.f);
+            glVertex3f(p.x,0,p.y);
+        }
+        glEnd();
+    };
+    for (const auto& pose : outfield_.poses())
+        softContact(pose.position,{.34f,.42f},.014f,pose.heading,.22f);
+    const float lift = glm::smoothstep(0.f,1.35f,ballPosition_.y-radius_);
+    softContact(ballPosition_,glm::vec2{radius_*(1.16f+.28f*lift)},pitchMarkingY+.004f,0.f,.40f-.29f*lift);
+    glPopAttrib();
+}
+
+void MatchAnimation::draw(const StadiumLayout& layout, const PitchScene& pitch, bool contactShadows) const {
     const ScopedMatrix pitchFrame;
     applyPitchTransform(layout);
+    if (contactShadows) drawContactShadows();
     drawResponsiveGoalNet(pitch, 1.0f, side_ > 0 ? netDeflection_ : 0);
     drawResponsiveGoalNet(pitch, -1.0f, side_ < 0 ? netDeflection_ : 0);
     drawKeepers();
+    outfield_.draw();
 
     const ScopedMatrix ballFrame;
     const auto position = ballPosition();

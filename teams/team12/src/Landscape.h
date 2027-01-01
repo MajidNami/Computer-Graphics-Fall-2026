@@ -18,12 +18,19 @@ struct LandscapeTree {
     float crownBase;
     float trunkDiameter;
     float yaw;
+    float ground = .10f;
+};
+
+struct PlantingMeshes {
+    Mesh walk, edging, mulch, meadow, shrubs, sedges;
 };
 
 struct StadiumGrounds {
     Footprint plazaApron;
     Footprint entranceBenchBay;
-    std::vector<Footprint> gardens;
+    PlantingMeshes planting;
+    std::vector<std::array<glm::vec2,4>> gardens, walkway;
+    std::vector<LandscapeObject> pathLights, bins;
     std::vector<LandscapeTree> trees;
     std::vector<LandscapeObject> lamps;
     std::vector<LandscapeObject> benches;

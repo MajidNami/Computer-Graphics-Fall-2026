@@ -13,9 +13,9 @@ Plot origin is at ground center. +Y is up, +Z faces the street. The SDK reports 
 | Pitch | Stadium (0, 0), yaw 0° | 70 × 36. Goal lines at x = ±35 and sidelines at z = ±18 |
 | Goal and sideline reservations | Stadium-local | 3 m behind each goal line and 10 m wide around z = 0. 2 m runoff beside both sidelines within the ends of the pitch |
 | Lower deck | Inner ellipse plus 0.16–6.30 m | Seat strips rise from 0.58 to 4.52 m. Four aisle cuts and the tunnel split the visible strips. |
-| Middle deck | Inner ellipse plus 2.35–7.15 m | Seat strips rise from 6.50 to 11.40 m. Blue fascia and a soffit cover the cantilever. |
-| Upper deck | Inner ellipse plus 3.15–7.62 m | Seat strips rise from 12.70 to 18.05 m. Blue fascia sits below the front edge. |
-| Spectator portals | Four cardinal points of the outer ellipse | 4.8 m nominal opening width. Main +Z portal 4 m high, others 3.5 m. Interior aisles 4 m wide. Stair runs occupy one side |
+| Middle deck | Inner ellipse plus 1.50–6.30 m | Seat strips rise from 6.50 to 11.40 m. Blue fascia and a soffit cover the cantilever. |
+| Upper deck | Inner ellipse plus 1.83–6.30 m | Seat strips rise from 12.70 to 18.05 m. Blue fascia sits below the front edge. |
+| Spectator portals | Four cardinal points of the outer ellipse | 4.8 m nominal opening width. Main +Z portal 4 m high, others 3.5 m. Interior aisles 4 m wide. Paired half-width flights flank the central passage |
 | Player tunnel | Stadium z = -18, plot z = -23 | 3 m wide, 3.2 m high shell opening. Reserved stadium x = 36 to about 49.32. Exterior route continues to plot x = 47 |
 | Parking lot | Plot (57, -23) | 20 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
 | Ticket office | Plot (−14, 45.5), beside the gate | 5.2 × 3.4 in local coordinates. Windows face +X after the building rotates. |
@@ -29,7 +29,7 @@ The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at it
 
 The stadium frame parents three vertically translated deck frames. Each deck parents four sector frames, giving 12 sectors with eight strips each. A flat pan and slanted backrest form each row, and the atlas stays continuous across their seam. The raised sectors also own their blue fascia, fascia lettering, and underside mesh. The 1,024 × 512 seat atlas replaces the old mask and contains three padded strips for the seats, aisle steps, vomitory doors and deck lettering. **O** switches between fine and coarse angular tessellation and selects matching crowd positions. **F8** selects fine.
 
-The lower walking floor retains the two original tread groups and the independent stepped collision boxes. The street-facing stair reaches the 4.46 m landing. Aisle access on the other side remains at ground level. The two high decks cantilever above that envelope and have no public walking route. The lower tunnel retains its cut. The goal and runoff reservations still clip the stair and tread colliders.
+The lower walking floor retains the two original tread groups and the independent stepped collision boxes. The street-facing stair reaches the 4.46 m landing. A clear center lane remains at all four portals. At the north portal, paired pitch-facing stairs and level guarded floors serve the 6.50 m middle deck and 12.70 m upper deck. Concrete walls screen the exposed seating structure at the stair opening. The lower tunnel retains its cut. The goal and runoff reservations still clip the stair and tread colliders.
 
 Two cables suspend the curved scoreboard below the east edge of the roof opening. The screen is about 9.6 m wide and 3.1 m high, with its bottom at 19 m in stadium coordinates, above the upper deck. Its geometry and club names are static, with the match score, timer and goal text drawn per frame. The red radial ribs and inner rim replace the old roof truss set. Six hanging fixture bars share the existing floodlight placement and warm up with the night strength. The blue fascia reuses the pitch advertisement atlas. The six-sided tree crowns, parking bend receivers and triangular spray keep their existing placements and animations.
 
@@ -80,10 +80,18 @@ The Phase 1 checklist above records the earlier implementation. Phase 2 added an
 | --- | --- | --- |
 | Plot | Operations Center centered at (59, −41.7), 12 × 8 m. Service apron at (59, −34), 19 × 3.2 m. | [Layout](src/StadiumLayout.cpp), [Facilities](src/Facilities.cpp) |
 | Plot | Turnstile at (−7.7, 40.5), outside the main gate. Fountain at (27, 44), radius 2.45 m. | [Animated facilities](src/AnimatedFacilities.cpp), [Particles](src/Particles.cpp) |
-| Plot | Inner flag poles at (±11.8, 43.6) and outer poles at (±16.6, 46). Each flies away from the gate. | [Animated flags](src/AnimatedFlags.cpp) |
+| Plot | Four flag poles stand at x = −28, −21, 14 and 22 m and z = 48 m on the assigned plot. They alternate between Germany and Bayern and fly away from the gate. | [Animated flags](src/AnimatedFlags.cpp) |
 | Stadium | Crane base at (10, 0.012, 24.75) inside the south pitch apron. Spidercam travels at y = 12. | [Crane](src/BroadcastCamera.cpp), [Spidercam](src/Spidercam.cpp) |
 | Pitch | Ball moves along the center of the positive-X goal and excites its rear net. | [Match](src/MatchAnimation.cpp), [Pitch](src/Pitch.cpp) |
 
 [`StadiumZone`](src/MyZone.cpp) owns all animation modules. The key handler queues requests and `update` consumes those requests along with `Frame::dt` and `Frame::time`. The match module emits an impact event for the fountain. `draw` reads the resulting poses in plot, stadium and pitch frames. `reset` clears the queue and restores every module's starting state, including the fountain's seed and staggered particle ages.
 
 The scene retains its static lists. The crane, Spidercam, cart, fountain basin and match ball also compile geometry in their local frames. In Phase 2 the seating renderer batched the original compact meshes by row. Each seat's rigid transform is applied to its local vertices before submission while the section and row transforms stay on the matrix stack. This keeps all seat placements and checker-counted vertices. Flags, particles, live cables and the rear net submit small dynamic batches.
+
+## Broadcast & VAR integration
+
+The Operations Center reservation is now the Arena Broadcast & VAR Control Center. Its shell, desk, rack, van, and apron are compiled with the existing facilities and ground lists. The translucent van and room panes draw after opaque geometry. The parking row has six static cars plus the animated hatchback. The redesigned facility keeps the original office door hinge and service lane.
+
+The dish hierarchy is `plot → building → mast → azimuth → local-X tilt → reflector/feed`. `BroadcastDish::init` builds and compiles the local reflector. `broadcastDishFrame` supplies the current pose to both the draw call and the projected rim in `drawStadiumShadows`. `StadiumZone::update` stores elapsed seconds, and reset returns that value to zero. The room screens read the same match, scoreboard and camera state as the stadium, with no new textures or light slots.
+
+See the [current report](README.md#arena-broadcast--var-control-center) for the geometry math, screenshots, and validation metrics. The earlier checkpoints above describe their respective builds.

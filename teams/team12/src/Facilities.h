@@ -27,13 +27,30 @@ private:
     std::array<DisplayList,2> lenses_;
 };
 
+class BroadcastDish {
+public:
+    void init();
+    void draw(const glm::mat4& frame) const;
+
+private:
+    Mesh reflector_;
+    DisplayList reflectorList_;
+};
+
+inline constexpr float broadcastDishRadius = 1.02f;
+inline constexpr float broadcastDishRim = .29f;
+glm::mat4 broadcastDishFrame(const Footprint& operations, float seconds);
+void drawBroadcastDisplays(const Footprint& operations, GLuint signs, GLuint font,
+                           glm::vec2 ball, glm::vec2 camera, int home, int away,
+                           int clockSeconds, float goal, float night);
+
 struct StadiumFacilities {
     GLuint wayfinding;
     GLuint entranceBillboardImage;
     Canopy entranceCanopy;
 };
 
-std::array<Footprint, 9> parkedCarFootprints(const StadiumLayout& layout);
+std::array<Footprint, 6> parkedCarFootprints(const StadiumLayout& layout);
 StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& ctx);
 void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities, GLuint asphalt, GLuint concrete);
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,

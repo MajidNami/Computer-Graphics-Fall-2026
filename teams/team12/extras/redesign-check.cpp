@@ -73,13 +73,67 @@ void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
     }
 }
 
+void checkPortalStairs(const TestContext& ctx,const team12::StadiumLayout& layout) {
+    const auto moveTo = [&](glm::vec3& feet,glm::vec2 local,float height) {
+        const glm::vec2 target = local+glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
+        const auto displacement = target-glm::vec2{feet.x,feet.z};
+        const int steps = std::max(1,int(std::ceil(glm::length(displacement)/.04f)));
+        for (int i = 0; i < steps; ++i) feet = ctx.world.move(feet,displacement/float(steps));
+        if (glm::distance(glm::vec2{feet.x,feet.z},target) > .12f || std::abs(feet.y-height) > .12f) {
+            std::cerr << "Stair walk toward " << local.x << ',' << height << ',' << local.y
+                      << " stopped at " << feet.x-layout.stadiumCenter.x << ',' << feet.y << ','
+                      << feet.z-layout.stadiumCenter.z << std::endl;
+            throw std::runtime_error("portal stairs");
+        }
+    };
+    const auto inner = layout.innerSize*.5f;
+    for (glm::vec2 outward : {glm::vec2{1,0},glm::vec2{0,1},glm::vec2{-1,0},glm::vec2{0,-1}}) {
+        const glm::vec2 across{-outward.y,outward.x};
+        const glm::vec2 foot = outward*inner;
+        const bool north = outward.y < 0.f;
+        glm::vec3 feet = layout.stadiumCenter+glm::vec3{foot.x+8.5f*outward.x,0,foot.y+8.5f*outward.y};
+        moveTo(feet,foot-outward*(north ? 8.1f : 1.8f),0.f);
+        for (float side : {-1.58f,1.58f}) {
+            if (north) {
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot+5.9f*outward+side*across,6.5f);
+                moveTo(feet,foot+5.9f*outward,6.5f);
+                moveTo(feet,foot+1.86f*outward,6.5f);
+                moveTo(feet,foot+1.86f*outward+side*across,6.5f);
+                moveTo(feet,foot+5.9f*outward+side*across,12.7f);
+                moveTo(feet,foot+5.9f*outward,12.7f);
+                moveTo(feet,foot+1.86f*outward,12.7f);
+                moveTo(feet,foot+1.86f*outward+side*across,12.7f);
+                moveTo(feet,foot+1.86f*outward,12.7f);
+                moveTo(feet,foot+5.9f*outward,12.7f);
+                moveTo(feet,foot+5.9f*outward+side*across,12.7f);
+                moveTo(feet,foot+1.86f*outward+side*across,6.5f);
+                moveTo(feet,foot+1.86f*outward,6.5f);
+                moveTo(feet,foot+5.9f*outward,6.5f);
+                moveTo(feet,foot+5.9f*outward+side*across,6.5f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot-.7f*outward,0.f);
+            } else {
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot+6.1f*outward+side*across,4.46f);
+                moveTo(feet,foot-.7f*outward+side*across,0.f);
+                moveTo(feet,foot-.7f*outward,0.f);
+            }
+        }
+    }
+    std::cout << "Four clear portals, both flanking flights at each portal and the walkable middle and upper floors pass."
+              << std::endl;
+}
+
 float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebration,
            team12::Shot attempt, team12::Scorer expected, float dt) {
     float first = -1;
-    const int steps = static_cast<int>(std::ceil(13.0f/dt));
+    bool netMoved = false;
+    const int steps = static_cast<int>(std::ceil((team12::matchTiming::cycleSeconds+team12::matchTiming::preparationSeconds+.2f)/dt));
     for (int i = 0; i < steps; ++i) {
         const auto event = match.update(dt,i == 0 ? attempt : team12::Shot::None);
         celebration.update(dt,event);
+        netMoved |= std::abs(match.netDeflection()) > .002f;
         if (event.scorer != team12::Scorer::None) {
             require(first < 0 && event.scorer == expected,"wrong scorer or duplicate score event");
             first = (i+1)*dt-event.age;
@@ -87,6 +141,7 @@ float shot(team12::MatchAnimation& match, team12::StadiumCelebration& celebratio
         }
     }
     require((first >= 0) == (expected != team12::Scorer::None),"incorrect goal classification");
+    require(netMoved == (expected != team12::Scorer::None),"goal-net response did not match the outcome");
     require(!celebration.active() && celebration.strength() == 0,"did not restore normal state");
     require(std::abs(match.ballPosition().x) < .001f && std::abs(match.ballPosition().z) < .001f,
             "ball did not return to midfield");
@@ -98,15 +153,26 @@ void checkShotHandoff(team12::MatchAnimation& match, float dt, bool queueBayern)
     using team12::Shot;
     match.reset();
     const auto kickoff = match.ballPosition();
+    const auto formation = match.playerPoses();
     auto last = kickoff;
     std::vector<Scorer> scorers;
+    team12::StadiumCelebration celebration;
+    auto previousPhase = match.phase();
     float secondGoal = 0.0f;
     const int requestStep = static_cast<int>(std::ceil(8.0f / dt));
-    const int steps = static_cast<int>(std::ceil(22.0f / dt));
+    const int steps = static_cast<int>(std::ceil(24.0f / dt));
     for (int i = 0; i < steps; ++i) {
         Shot request = i == 0 ? Shot::Barcelona : Shot::None;
+        // An older queued miss must yield to the later manual Bayern request.
+        if (queueBayern && i == requestStep-2) request = Shot::Wide;
         if (queueBayern && i == requestStep) request = Shot::Bayern;
         const auto event = match.update(dt, request);
+        celebration.update(dt,event);
+        if (previousPhase != team12::MatchPhase::Preparation &&
+            match.phase() == team12::MatchPhase::Preparation && !scorers.empty()) {
+            require(celebration.strength() == 0.f,"new buildup interrupted a celebration");
+        }
+        previousPhase = match.phase();
         const auto position = match.ballPosition();
         require(glm::distance(position, last) <= 32.0f * dt, "ball jumped between frames");
         last = position;
@@ -116,13 +182,18 @@ void checkShotHandoff(team12::MatchAnimation& match, float dt, bool queueBayern)
         }
     }
     require(scorers == std::vector<Scorer>{Scorer::Barcelona, Scorer::Bayern}, "wrong shot handoff");
-    require((secondGoal < 19.0f) == queueBayern, "queued shot did not bypass the automatic wait");
+    require((secondGoal < 19.0f+team12::matchTiming::preparationSeconds) == queueBayern, "queued shot did not bypass the automatic wait");
 
     match.reset();
     match.update(dt, Shot::Bayern);
     match.update(dt, Shot::Barcelona);
     match.reset();
     require(match.ballPosition() == kickoff, "reset did not restore the kickoff position");
+    for (std::size_t i = 0; i < formation.size(); ++i) {
+        const auto& pose = match.playerPoses()[i];
+        require(pose.position == formation[i].position && pose.heading == formation[i].heading &&
+                pose.legs[0].hip == formation[i].legs[0].hip,"reset did not restore an outfield player");
+    }
     require(match.update(1.0f, Shot::None).scorer == Scorer::None && match.ballPosition() == kickoff,
             "reset did not clear the queued shot");
 }
@@ -172,6 +243,72 @@ void checkAutomaticPlay(team12::MatchAnimation& match, float dt) {
     }
     require(scorers == std::vector<Scorer>{Scorer::Bayern, Scorer::Barcelona, Scorer::Bayern, Scorer::Barcelona},
             "automatic goals did not alternate teams");
+}
+
+
+void checkChoreography(team12::MatchAnimation& match, const team12::StadiumLayout& layout) {
+    using namespace team12;
+    using namespace matchTiming;
+    const auto flat = [](glm::vec3 p) { return glm::vec2{p.x,p.z}; };
+    const std::array<Shot,5> outcomes{Shot::Bayern,Shot::Barcelona,Shot::Post,Shot::Crossbar,Shot::Wide};
+    const std::array<float,3> releases{0.f,firstPassSeconds,shotStartSeconds};
+    const auto half = layout.pitch.size*.5f;
+    float minPlayers = 100.f, minBall = 100.f, peakSpeed = 0.f;
+    float minToe = 100.f, maxContact = 0.f, minContact = 100.f;
+    match.reset();
+    const auto kickoff = match.playerPoses();
+    for (int attack = 0; attack < 60; ++attack) {
+        const auto shot = outcomes[attack%outcomes.size()];
+        const std::array<std::size_t,3> active = shot == Shot::Barcelona
+            ? std::array<std::size_t,3>{3,5,4} : std::array<std::size_t,3>{1,2,0};
+        match.update(0.f,shot);
+        require(match.phase() == MatchPhase::Preparation,"manual shot must start with anticipation");
+        auto last = match.playerPoses();
+        int contact = 0;
+        constexpr float sampleSeconds = .0125f;
+        const int maxSteps = static_cast<int>(std::ceil((preparationSeconds+cycleSeconds)/sampleSeconds))+8;
+        for (int step = 0; step < maxSteps && match.phase() != MatchPhase::Initial; ++step) {
+            const float now = match.sequenceSeconds();
+            float dt = sampleSeconds;
+            if (contact < 3 && now+dt >= releases[contact])
+                dt = releases[contact]-now;
+            match.update(dt,Shot::None);
+            const auto poses = match.playerPoses();
+            const auto ball = match.ballPosition();
+            for (std::size_t i = 0; i < poses.size(); ++i) {
+                const auto p = flat(poses[i].position);
+                require(std::abs(p.x) < half.x-2.f && std::abs(p.y) < half.y-2.f,"outfield left play");
+                minBall = std::min(minBall,glm::distance(p,flat(ball)));
+                const float toe = glm::distance(OutfieldPlayers::rightToe(poses[i],i),ball);
+                minToe = std::min(minToe,toe);
+                if (dt > .0001f) peakSpeed = std::max(peakSpeed,glm::distance(p,flat(last[i].position))/dt);
+                for (std::size_t j = i+1; j < poses.size(); ++j)
+                    minPlayers = std::min(minPlayers,glm::distance(p,flat(poses[j].position)));
+            }
+            if (contact < 3 && match.sequenceSeconds() >= releases[contact]-1e-6f) {
+                const auto player = active[contact];
+                const float d = glm::distance(OutfieldPlayers::rightToe(poses[player],player),ball);
+                maxContact = std::max(maxContact,d);
+                minContact = std::min(minContact,d);
+                ++contact;
+            }
+            last = poses;
+        }
+        require(contact == 3,"missed player release event");
+        require(match.phase() == MatchPhase::Initial,"the sequence did not finish");
+        for (std::size_t i = 0; i < kickoff.size(); ++i)
+            require(glm::distance(match.playerPoses()[i].position,kickoff[i].position)<.001f,
+                    "recovery did not end at formation");
+    }
+    constexpr float matchBallRadius = .14f;
+    require(minPlayers > 1.f && minBall > .38f,"player or ball spacing");
+    require(minToe >= matchBallRadius-.003f,"boot penetrated the ball");
+    require(minContact >= matchBallRadius && maxContact <= matchBallRadius+.012f,
+            "release and kicking toe are out of sync");
+    require(peakSpeed < 9.f,"outfield sprint speed");
+    std::cout << "60 sequences: minimum player gap " << minPlayers << " m, ball-root gap " << minBall
+              << " m, toe distance at release " << minContact << ".." << maxContact
+              << " m, peak speed " << peakSpeed << " m/s\n";
 }
 
 void checkCameraTracking(team12::MatchAnimation& match, team12::StadiumLayout layout, float dt) {
@@ -264,10 +401,11 @@ int main() try {
     const auto pitch = team12::makePitch(layout);
     team12::MatchAnimation match;
     match.init(layout,pitch);
+    checkChoreography(match,layout);
     using team12::Scorer;
     using team12::Shot;
     float previous = 0;
-    for (float dt : {.1f,.008f}) {
+    for (float dt : {.1f,1.f/60.f,.008f}) {
         team12::StadiumCelebration celebration;
         match.reset();
         const float first = shot(match,celebration,Shot::Bayern,Scorer::Bayern,dt);
@@ -285,27 +423,20 @@ int main() try {
         checkCameraTracking(match, layout, dt);
     }
     std::cout << "Alternating goals, randomized passes, misses, midfield return, shot handoffs and reset pass"
-                 " (dt=0.1 and 0.008 s)\n";
-    std::cout << "Both cameras track the ball, Spidercam follows play and cruise holds 2 m/s at both timesteps\n";
+                 " (10, 60 and 125 Hz)\n";
+    std::cout << "Both cameras track the ball, Spidercam follows play and cruise holds 2 m/s at all three timesteps\n";
 
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
-    // Climb the stair side of the street-facing aisle from the apron.
-    glm::vec3 feet = layout.stadiumCenter + glm::vec3{-1.10f,0.f,28.30f};
-    float landingHeight = 0.f;
-    for (int step = 0; step < 103; ++step) {
-        const auto next = ctx.world.move(feet,{0,.079f});
-        require(next.y-feet.y <= citylab::CollisionWorld::kStepHeight,"grandstand riser");
-        feet = next;
-        landingHeight = std::max(landingHeight,feet.y);
-    }
-    require(std::abs(landingHeight-4.46f) < .02f,"grandstand stair landing");
+    checkPortalStairs(ctx,layout);
     walk(ctx,{{-3,54},{-3,37.55f},{-18,37.55f},{-18,23}});
     walk(ctx,{{-3,42},{-3,36},{59,36},{59,28},{57.5f,28}});
     walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});
     walk(ctx,{{43,-23},{43,-37},{54.9f,-37},{54.9f,-39}});
     walk(ctx,{{43,-23},{18.5f,-23}});
+    // Reach the open technical bay from the service lane beside the parked van.
+    walk(ctx,{{63.15f,-34.f},{63.15f,-38.4f}});
     for (float z : {44.285f,46.715f}) walk(ctx,{{-3,z},{-11.7f,z}});
     team12::ParkingTrip parking;
     parking.init(layout);

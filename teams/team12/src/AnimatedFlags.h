@@ -6,7 +6,7 @@ namespace team12 {
 
 class AnimatedFlags {
 public:
-    void init(const StadiumLayout& layout);
+    void init(const StadiumLayout& layout, GLuint atlas);
     void update(double time);
     void reset() { update(0.0); }
     void draw() const;
@@ -23,9 +23,10 @@ private:
         glm::vec2 origin;
         float outward;
         std::array<Column, columns + 1> wave;
-        Mesh primary, secondary;
+        Mesh cloth;
     };
     std::array<Flag, 4> flags_{};
+    GLuint atlas_ = 0;
     float motion_ = 0.0f;
     float scale_ = 1.0f;
     DisplayList poleList_;

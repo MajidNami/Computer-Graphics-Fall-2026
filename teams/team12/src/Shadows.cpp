@@ -196,6 +196,8 @@ std::vector<Receiver> pavingReceivers(const StadiumLayout& layout, const Stadium
         const auto j = (i+1)%inner.size();
         result.push_back(receiver({inner[i], outer[i], outer[j], inner[j]}));
     }
+    if (!raised) for (const auto& patch : grounds.walkway)
+        result.push_back(receiver(Polygon(patch.begin(),patch.end())));
     // Clip the three bends against their asphalt bands, leaving the curbs outside.
     const auto bend = [&](glm::vec2 center, float r, float start) {
         const auto point = [&](int i, float radius) {
@@ -241,12 +243,12 @@ std::vector<Polygon> clipToPaving(const std::vector<Polygon>& shadows,
 
 void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& grounds, const citylab::Frame& frame,
                         const ParkingCarPose& car, const std::array<glm::vec3,2>& entryArm,
-                        glm::vec3 craneHead, float night, bool hasStencil) {
+                        glm::vec3 craneHead, const glm::mat4& dish, float night, bool hasStencil) {
     const float scale = layout.outerSize.x / 112.0f;
     const auto pavement = pavingReceivers(layout, grounds, true);
     const auto concourse = pavingReceivers(layout, grounds, false);
     std::vector<Receiver> gardens;
-    for (const auto& garden : grounds.gardens) gardens.push_back(receiver(corners(garden)));
+    for (const auto& garden : grounds.gardens) gardens.push_back(receiver(Polygon(garden.begin(),garden.end())));
     const auto monument = layout.monument.center;
     const auto marker = glm::vec3{monument.x, 4.53f, monument.y};
     const auto cast = [&](glm::vec4 light, float height) {
@@ -278,8 +280,8 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         for (float x : {21.f,24.5f,28.f}) round({x*scale,33.65f*scale},.095f*scale,6,.94f,.12f);
         for (const auto& tree : grounds.trees) {
             if (positional && glm::length(tree.position-glm::vec2{light.x,light.z}) > 14.0f) continue;
-            round(tree.position, tree.trunkDiameter*.55f, 4, tree.crownBase+.16f, .10f);
-            round(tree.position, tree.crownWidth*.38f, 5, tree.height-.17f, tree.crownBase+.55f);
+            round(tree.position, tree.trunkDiameter*.55f, 4, tree.crownBase+tree.ground+.06f, tree.ground);
+            round(tree.position, tree.crownWidth*.38f, 5, tree.height+tree.ground-.27f, tree.crownBase+tree.ground+.45f);
         }
         if (positional) return shadows;
 
@@ -292,7 +294,13 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         for (auto& p : shell) p = stadiumPoint(p);
         addProxy(shadows, shell, layout.roofHeight, 0.0f, matrix, layout, light);
         box(layout.fanShop, 4.2f*scale);
-        box(layout.operationsCenter, 4.0f*scale);
+        box(layout.operationsCenter,4.0f*scale);
+        Polygon reflector;
+        for (int i = 0; i < 8; ++i) {
+            const auto p = ovalPoint(glm::vec2{broadcastDishRadius},glm::two_pi<float>()*i/8);
+            reflector.push_back(project(matrix,glm::vec3(dish*glm::vec4{p.x,broadcastDishRim,p.y,1})));
+        }
+        addSilhouette(shadows,std::move(reflector),layout,light);
         box(layout.ticketOffice, 3.0f*scale);
         for (float side : {-1.f,1.f}) {
             const auto p = layout.entrancePortal.center + glm::vec2{side*(layout.plot.gateWidth*.5f+.5f),0};
