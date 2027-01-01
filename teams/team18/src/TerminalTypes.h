@@ -49,6 +49,14 @@ constexpr float kLandmarkZ = 32.5f;
 constexpr float kBarrierX = 26.2f;
 constexpr float kBarrierZ = 14.0f;
 
+// Decorative plaza fountain (East Arrival Plaza, clear of Central Walkway & Waiting Pavilion).
+constexpr float kFountainX = 8.8f;
+constexpr float kFountainZ = 29.8f;
+constexpr float kFountainOuterRadius = 1.95f;
+constexpr float kFountainPoolRadius = 1.56f;
+constexpr float kFountainWaterLocalY = 0.42f;
+constexpr float kFountainNozzleLocalY = 1.48f;
+
 // Gate vehicle access & collector road geometry (metres, plot-local).
 constexpr float kGateRoadHalfW = 3.90f;
 constexpr float kGateSidewalkOuterX = 5.25f;
@@ -211,14 +219,12 @@ constexpr BenchPlacement kWaitingBenches[5] = {
     {17.8f, kPlazaY, kWaitPavilionZ, 0.0f, 0.95f},
 };
 
-// 6 waiting seat bench rows (3 seats each) in the east waiting lounge, facing -z.
-constexpr BenchPlacement kInteriorBenchRows[6] = {
-    {6.2f, kInteriorFloorY, -3.2f, 180.0f, 1.00f},
-    {10.2f, kInteriorFloorY, -3.2f, 180.0f, 1.00f},
-    {6.2f, kInteriorFloorY, -0.2f, 180.0f, 1.00f},
-    {10.2f, kInteriorFloorY, -0.2f, 180.0f, 1.00f},
-    {6.2f, kInteriorFloorY, 2.8f, 180.0f, 1.00f},
-    {10.2f, kInteriorFloorY, 2.8f, 180.0f, 1.00f},
+// 4 waiting seat bench rows (3 seats each) in the east waiting lounge, facing -z.
+constexpr BenchPlacement kInteriorBenchRows[4] = {
+    {6.6f, kInteriorFloorY, -2.2f, 180.0f, 1.00f},
+    {10.4f, kInteriorFloorY, -2.2f, 180.0f, 1.00f},
+    {6.6f, kInteriorFloorY, 1.8f, 180.0f, 1.00f},
+    {10.4f, kInteriorFloorY, 1.8f, 180.0f, 1.00f},
 };
 
 // 2 static coach buses parked at Boarding Bays 1 and 2.
@@ -226,5 +232,154 @@ constexpr BusPlacement kStaticBuses[2] = {
     {-10.0f, kAsphaltY, -17.5f, 0.0f, {0.93f, 0.94f, 0.96f}, kTransitBlue},
     {10.0f, kAsphaltY, -17.5f, 0.0f, {0.94f, 0.93f, 0.90f}, kTransitOrange},
 };
+
+// ---------------------------------------------------------------------------
+// Phase 3: Curved Surface Placements, Lighting Constants & Named Materials
+// ---------------------------------------------------------------------------
+
+// Dual C1-continuous bicubic Bezier welcome canopy spanning the Central Walkway entrance.
+constexpr float kWelcomeCanopyCenterZ = 33.9f;
+constexpr float kWelcomeCanopyBaseY = 4.25f;
+constexpr float kWelcomeCanopyThickness = 0.20f;
+
+// East Arrival Plaza cool-cyan floodlight mast (side-lights sculpted fountain & casts night shadow).
+constexpr float kFountainLightX = 6.20f;
+constexpr float kFountainLightY = 3.85f;
+constexpr float kFountainLightZ = 32.40f;
+
+// Day/night threshold derived strictly from CityLab frame.daylight (0 lights on in day).
+constexpr float kNightLightDaylightThreshold = 0.72f;
+constexpr float kNightLightFullDaylight = 0.18f;
+
+struct LightSpec {
+    float pos[4];
+    float ambient[4];
+    float diffuse[4];
+    float specular[4];
+    float constAtten;
+    float linearAtten;
+    float quadAtten;
+};
+
+// GL_LIGHT1: Warm golden point light beneath the Welcome Bezier Canopy (Arrival Plaza & Landmark).
+// Half-intensity distance (1 + 0.045d + 0.008d^2 = 2) -> d = 8.72 m.
+constexpr LightSpec kLightArrivalCanopy{
+    {0.0f, 4.10f, kWelcomeCanopyCenterZ, 1.0f},
+    {0.09f, 0.08f, 0.06f, 1.0f},
+    {0.95f, 0.84f, 0.62f, 1.0f},
+    {0.85f, 0.76f, 0.58f, 1.0f},
+    1.0f, 0.045f, 0.008f,
+};
+
+// GL_LIGHT2: Crisp cool-cyan point light illuminating the East Plaza Fountain & Waiting Pavilion.
+// Half-intensity distance (1 + 0.060d + 0.012d^2 = 2) -> d = 6.96 m.
+constexpr LightSpec kLightFountainCool{
+    {kFountainLightX, kFountainLightY, kFountainLightZ, 1.0f},
+    {0.08f, 0.10f, 0.12f, 1.0f},
+    {0.76f, 0.88f, 1.00f, 1.0f},
+    {0.82f, 0.90f, 1.00f, 1.0f},
+    1.0f, 0.060f, 0.012f,
+};
+
+// GL_LIGHT3: Moving Coach Bus #2 headlight SPOTLIGHT (Bonus #3).
+// Local attachment on bus front bumper: (0.0, 0.88, 5.65), aimed forward & slightly downward.
+// Half-intensity distance (1 + 0.035d + 0.004d^2 = 2) -> d = 12.03 m.
+constexpr float kBusHeadlightLocalX = 0.0f;
+constexpr float kBusHeadlightLocalY = 0.88f;
+constexpr float kBusHeadlightLocalZ = 5.65f;
+constexpr float kBusSpotCutoffDeg = 28.0f;
+constexpr float kBusSpotExponent = 14.0f;
+constexpr float kBusSpotPitchDown = -0.14f;
+constexpr LightSpec kLightBusHeadlight{
+    {0.0f, 0.88f, 5.65f, 1.0f},
+    {0.07f, 0.07f, 0.06f, 1.0f},
+    {1.00f, 0.95f, 0.82f, 1.0f},
+    {1.00f, 0.96f, 0.86f, 1.0f},
+    1.0f, 0.035f, 0.004f,
+};
+
+// GL_LIGHT4: Warm amber-white interior concourse point light (spills through front/rear glass at night).
+// Half-intensity distance (1 + 0.050d + 0.008d^2 = 2) -> d = 8.48 m.
+constexpr LightSpec kLightTerminalInterior{
+    {0.0f, kTerminalPlinthY + 3.30f, kTerminalCenterZ, 1.0f},
+    {0.10f, 0.09f, 0.07f, 1.0f},
+    {0.92f, 0.82f, 0.66f, 1.0f},
+    {0.72f, 0.65f, 0.54f, 1.0f},
+    1.0f, 0.050f, 0.008f,
+};
+
+// Named material categories (Phase 3 Section 4).
+// Matte:      specular = 0.0, shininess = 0.0
+// Semi-gloss: specular in [0.2, 0.5], shininess in [4, 16]
+// Polished:   specular >= 0.8, shininess >= 64
+// Emissive:   non-zero emission scaled by nightFactor
+struct MaterialSpec {
+    float specular;
+    float shininess;
+};
+
+// Category 1: Matte materials (diffuse concrete 0.86 vs asphalt 0.21 -> >4x ratio >= 2x required).
+constexpr MaterialSpec kMatMatte{0.0f, 0.0f};
+constexpr MaterialSpec kMatAsphalt{0.0f, 0.0f};
+constexpr MaterialSpec kMatConcrete{0.0f, 0.0f};
+constexpr MaterialSpec kMatGrass{0.0f, 0.0f};
+
+// Category 2: Semi-gloss materials (wood, tiles, plastic, curved canopy membrane).
+constexpr MaterialSpec kMatWood{0.30f, 8.0f};
+constexpr MaterialSpec kMatTile{0.42f, 12.0f};
+constexpr MaterialSpec kMatPlastic{0.38f, 10.0f};
+constexpr MaterialSpec kMatCanopyMembrane{0.46f, 14.0f};
+
+// Category 3: Polished materials (structural steel, bus coachwork, brass fountain nozzle, architectural glass).
+constexpr MaterialSpec kMatSteel{0.88f, 76.0f};
+constexpr MaterialSpec kMatBusBody{0.92f, 96.0f};
+constexpr MaterialSpec kMatBrass{0.95f, 84.0f};
+constexpr MaterialSpec kMatGlass{0.84f, 72.0f};
+constexpr Rgb kGlassPaneTint{0.62f, 0.78f, 0.88f};
+constexpr float kGlassPaneAlpha = 0.28f;
+
+// Category 4: Emissive helper tint values (applied dynamically using nightFactor).
+constexpr Rgb kEmitLampWarm{0.96f, 0.86f, 0.58f};
+constexpr Rgb kEmitWindowWarm{0.72f, 0.62f, 0.42f};
+constexpr Rgb kEmitBeaconAmber{0.98f, 0.72f, 0.28f};
+constexpr Rgb kEmitHeadlight{1.00f, 0.96f, 0.82f};
+constexpr Rgb kEmitTaillight{0.95f, 0.16f, 0.12f};
+
+inline float computeNightFactor(float daylight) {
+    if (daylight >= kNightLightDaylightThreshold) {
+        return 0.0f;
+    }
+    const float span = kNightLightDaylightThreshold - kNightLightFullDaylight;
+    const float raw = (kNightLightDaylightThreshold - daylight) / (span > 1e-4f ? span : 1.0f);
+    if (raw <= 0.0f) return 0.0f;
+    if (raw >= 1.0f) return 1.0f;
+    return raw;
+}
+
+inline void applyMaterialSpec(const MaterialSpec& mat) {
+    const GLfloat spec[4] = {mat.specular, mat.specular, mat.specular, 1.0f};
+    glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, spec);
+    glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, mat.shininess);
+}
+
+inline void applyMatteColor(const Rgb& c) {
+    setColor(c);
+    applyMaterialSpec(kMatMatte);
+}
+
+inline void setEmissionRgb(float r, float g, float b) {
+    const GLfloat e[4] = {r, g, b, 1.0f};
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, e);
+}
+
+inline void clearMaterialEmission() {
+    const GLfloat e[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, e);
+}
+
+inline void resetMaterialDefaults() {
+    applyMaterialSpec(kMatMatte);
+    clearMaterialEmission();
+}
 
 }  // namespace team18
