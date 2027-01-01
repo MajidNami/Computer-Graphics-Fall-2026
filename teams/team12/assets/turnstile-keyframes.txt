@@ -1,0 +1,5 @@
+# Seconds from admission, rotor angle in degrees
+0.0   0.0
+0.3   15.0
+1.0   105.0
+1.4   120.0

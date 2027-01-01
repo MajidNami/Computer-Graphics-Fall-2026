@@ -1,0 +1,17 @@
+# Gantry crane keyframes (read by FreightYard::init, no rebuild needed).
+# time_s   trolley   hoist_m   grip
+#   trolley: 0 = above the wagon, 1 = above the ground pad
+#   hoist_m: metres of cable paid out (0 = spreader raised)
+#   grip:    1 = the spreader holds the container from this row on
+# Values are eased (smoothstep) between two rows. The first row must be at 0 s.
+# One run swaps the container wagon -> pad; the next run does it back.
+0.0    0.5   0.0   0
+2.0    0.0   0.0   0
+5.0    0.0   2.4   0
+6.0    0.0   2.4   1
+9.0    0.0   0.0   1
+13.0   1.0   0.0   1
+16.0   1.0   2.4   1
+17.0   1.0   2.4   0
+20.0   1.0   0.0   0
+24.0   0.5   0.0   0

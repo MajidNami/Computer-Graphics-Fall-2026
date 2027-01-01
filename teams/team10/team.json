@@ -1,0 +1,17 @@
+{
+  "id": "team10",
+  "title": "خیابان کافه‌ها",
+  "title_en": "Café Street",
+  "members": [
+    {
+      "name": "Armita Farahnak",
+      "student_id": "40333051",
+      "github": "Armita06"
+    },
+    {
+      "name": "Fatemeh Bahmanzadegan",
+      "student_id": "40331009",
+      "github": "Bahmanzadeganfatima"
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "team": "team11",
+  "plot": "CO-5",
+  "result": "pass",
+  "failures": 0,
+  "warnings": 1,
+  "checks": [
+    {
+      "id": "folder",
+      "title": "folder size",
+      "status": "PASS",
+      "detail": "10.7 MB in 57 files (limit 15 MB)"
+    },
+    {
+      "id": "start",
+      "title": "starts and runs",
+      "status": "PASS",
+      "detail": "90 frames without exceptions"
+    },
+    {
+      "id": "speed",
+      "title": "fast enough",
+      "status": "WARN",
+      "detail": "draw() 6.04 ms on average, 25.81 ms at most (use display lists for static parts)"
+    },
+    {
+      "id": "budget",
+      "title": "vertex budget",
+      "status": "PASS",
+      "detail": "78 582 of 100 000 vertices per frame"
+    },
+    {
+      "id": "bounds",
+      "title": "stays inside the plot",
+      "status": "PASS",
+      "detail": "every vertex is inside 80 x 100 m, up to 40 m"
+    },
+    {
+      "id": "animation",
+      "title": "moving geometry",
+      "status": "INFO",
+      "detail": "geometry moves over time"
+    },
+    {
+      "id": "lights",
+      "title": "lights",
+      "status": "PASS",
+      "detail": "0 own lights by day, 0 at night"
+    },
+    {
+      "id": "textures",
+      "title": "textures",
+      "status": "PASS",
+      "detail": "0 of 16 textures, 103 colliders"
+    },
+    {
+      "id": "gate",
+      "title": "the gate is open",
+      "status": "PASS",
+      "detail": "a visitor can walk in through the 10 m gate"
+    },
+    {
+      "id": "host",
+      "title": "OpenGL usage",
+      "status": "PASS",
+      "detail": "balanced glBegin/glEnd, push/pop and display lists"
+    }
+  ],
+  "metrics": {
+    "folder_bytes": 11230708,
+    "files": 57,
+    "draw_ms_avg": 6.042584,
+    "draw_ms_max": 25.808206,
+    "update_ms_avg": 0.00347806667,
+    "vertices": 78582,
+    "primitives": 26290,
+    "moving_geometry": true,
+    "lights_day": 0,
+    "lights_night": 0
+  },
+  "screenshots": [
+    "build/check/team11/front.png",
+    "build/check/team11/aerial.png",
+    "build/check/team11/street.png",
+    "build/check/team11/night.png"
+  ]
+}

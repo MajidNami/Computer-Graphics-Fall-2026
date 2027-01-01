@@ -22,6 +22,3 @@ __pycache__/
 
 # The viewer's own settings (mouse, field of view, speeds)
 /settings.json
-
-.agents
-.Graphify-env
