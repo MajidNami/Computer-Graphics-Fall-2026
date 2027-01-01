@@ -22,6 +22,7 @@ enum class Wayfinding {
 };
 
 GLuint makeWayfinding(citylab::Context& ctx);
+glm::vec4 flagAtlasRegion(bool germany);
 void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height, bool backlit = true);
 void drawPaving(Footprint area, float height, glm::vec3 paint);
 void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx);

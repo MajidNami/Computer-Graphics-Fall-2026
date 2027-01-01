@@ -2,6 +2,8 @@
 #include "Pitch.h"
 #include <citylab/Shapes.h>
 #include "AnimatedFlags.h"
+#include "Plaza.h"
+#include "Textures.h"
 
 #include <cmath>
 #include <glm/gtc/constants.hpp>
@@ -18,7 +20,9 @@ constexpr double rate = glm::two_pi<double>() / 2.45;
 
 constexpr glm::vec3 red{0.78f, 0.045f, 0.11f};
 constexpr glm::vec3 white{0.93f, 0.94f, 0.94f};
-constexpr glm::vec3 blue{0.06f, 0.34f, 0.66f};
+bool usesArtwork(std::size_t index) {
+    return index == 1 || index == 2;
+}
 
 void drawPole() {
     drawBox({0.0f, 0.15f, 0.0f}, {0.52f, 0.30f, 0.52f}, palette::concrete);
@@ -34,7 +38,8 @@ void drawPole() {
 
 }  // namespace
 
-void AnimatedFlags::init(const StadiumLayout& layout) {
+void AnimatedFlags::init(const StadiumLayout& layout, GLuint atlas) {
+    atlas_ = atlas;
     scale_ = layout.pitch.size.x / 70.0f;
     const float front = layout.plot.depth * 0.5f;
     flags_[0].origin = {-28*scale_,front-2*scale_};
@@ -63,11 +68,15 @@ void AnimatedFlags::update(double time) {
             flag.wave[col] = {amplitude * u * sine,
                               glm::normalize(glm::vec3{-flag.outward * slope, 0.0f, 1.0f})};
         }
+        const auto region = flagAtlasRegion(i == 2);
         const auto vertex = [&](int c, int r, float side) {
             const auto& column = flag.wave[c];
             const float x = flag.outward * width * c / columns;
             const float y = top - height * r / rows;
-            return SurfaceVertex{{x, y, column.offset}, side * column.normal};
+            const float u = (flag.outward*side > 0.f) ? float(c)/columns : 1.f-float(c)/columns;
+            const float v = 1.f-float(r)/rows;
+            return SurfaceVertex{{x,y,column.offset},side*column.normal,
+                                 {glm::mix(region.x,region.z,u),glm::mix(region.y,region.w,v)}};
         };
         const int right = flag.outward > 0.0f ? 1 : 0;
         const int left = 1 - right;
@@ -80,15 +89,13 @@ void AnimatedFlags::update(double time) {
                     const auto b = vertex(col + left, row + 1, side);
                     const auto c = vertex(col + right, row + 1, side);
                     const auto d = vertex(col + right, row, side);
-                    const bool diagonal = i == 1 || i == 2;
-                    auto& first = (!diagonal && row == 1) ? flag.secondary : flag.primary;
-                    auto& second = (diagonal || row == 1) ? flag.secondary : flag.primary;
+                    auto& cloth = !usesArtwork(i) && row == 1 ? flag.secondary : flag.primary;
                     if (side > 0.0f) {
-                        addSmoothTriangle(first, a, b, c);
-                        addSmoothTriangle(second, a, c, d);
+                        addSmoothTriangle(cloth, a, b, c);
+                        addSmoothTriangle(cloth, a, c, d);
                     } else {
-                        addSmoothTriangle(first, a, c, b);
-                        addSmoothTriangle(second, a, d, c);
+                        addSmoothTriangle(cloth, a, c, b);
+                        addSmoothTriangle(cloth, a, d, c);
                     }
                 }
             }
@@ -109,8 +116,11 @@ void AnimatedFlags::draw() const {
         glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_BIT);
         glEnable(GL_CULL_FACE);
         glCullFace(GL_BACK);
-        drawMesh(flag.primary, i == 1 ? blue : red);
-        drawMesh(flag.secondary, white);
+        if (usesArtwork(i)) drawTexturedMesh(flag.primary,white,atlas_);
+        else {
+            drawMesh(flag.primary,red);
+            drawMesh(flag.secondary,white);
+        }
         glPopAttrib();
     }
 }

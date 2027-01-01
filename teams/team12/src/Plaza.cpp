@@ -7,6 +7,7 @@
 #include <array>
 #include <glm/gtc/constants.hpp>
 #include "Roof.h"
+#include "FlagArtwork.h"
 
 namespace team12 {
 namespace {
@@ -18,6 +19,18 @@ constexpr int atlasWidth = 2*signWidth;
 constexpr int atlasHeight = 1024;
 constexpr int signCount = static_cast<int>(Wayfinding::Count);
 static_assert((signCount + 1) / 2 * signHeight <= atlasHeight);
+struct FlagRegion { int x, y, width, height; };
+constexpr FlagRegion bayernFlag{0,640,flagArtwork::bayernWidth,flagArtwork::bayernHeight};
+constexpr FlagRegion germanyFlag{386,640,120,72};
+static_assert((signCount+1)/2*signHeight <= bayernFlag.y);
+static_assert(bayernFlag.y+bayernFlag.height <= atlasHeight);
+static_assert(germanyFlag.x+germanyFlag.width <= atlasWidth);
+static_assert([] {
+    int pixels = 0;
+    for (const auto run : flagArtwork::bayernRuns) pixels += run >> 4;
+    return pixels == bayernFlag.width*bayernFlag.height;
+}(), "Bayern flag data must fill its atlas rectangle");
+
 constexpr std::array<std::string_view, signCount> signs{{
     "ALLIANZ ARENA", "STADIUM", "TICKETS", "FAN SHOP", "PARKING",
     "01  EUR 25", "02  EUR 25", "HOME / AWAY", "SCARVES", "FOOTBALLS",
@@ -147,7 +160,28 @@ GLuint makeWayfinding(citylab::Context& ctx) {
             }
         }
     }
+    const auto writeFlagPixel = [&](FlagRegion region,int x,int y,const unsigned char* color) {
+        auto* pixel = pixels.data()+4*((region.y+y)*atlasWidth+region.x+x);
+        std::copy_n(color,3,pixel);
+        pixel[3] = 255;
+    };
+    int offset = 0;
+    for (const auto run : flagArtwork::bayernRuns) {
+        for (int i = 0; i < (run >> 4); ++i, ++offset)
+            writeFlagPixel(bayernFlag,offset%bayernFlag.width,offset/bayernFlag.width,
+                           flagArtwork::bayernPalette[run & 15]);
+    }
+    constexpr unsigned char germany[3][3]{{255,206,0},{221,0,0},{0,0,0}};
+    for (int y = 0; y < germanyFlag.height; ++y)
+        for (int x = 0; x < germanyFlag.width; ++x)
+            writeFlagPixel(germanyFlag,x,y,germany[y*3/germanyFlag.height]);
     return ctx.createTexture(atlasWidth, atlasHeight, pixels.data(), {false, false, true});
+}
+
+glm::vec4 flagAtlasRegion(bool germany) {
+    const auto r = germany ? germanyFlag : bayernFlag;
+    return {(r.x+.5f)/atlasWidth,(r.y+.5f)/atlasHeight,
+            (r.x+r.width-.5f)/atlasWidth,(r.y+r.height-.5f)/atlasHeight};
 }
 
 void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height, bool backlit) {

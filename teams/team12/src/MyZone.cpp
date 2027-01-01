@@ -34,7 +34,7 @@ public:
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
         animatedFacilities_.init(ctx, layout_);
-        flags_.init(layout_);
+        flags_.init(layout_,facilities_.wayfinding);
         match_.init(layout_, pitch_, roof_.scoreFont);
         const auto ball = pitchPointInStadium(layout_, match_.ballPosition());
         crane_.init(layout_, ball);
