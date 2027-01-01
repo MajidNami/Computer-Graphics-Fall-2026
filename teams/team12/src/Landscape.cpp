@@ -462,16 +462,14 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     for (const float z : {-18.0f,-3.0f,13.0f,27.0f}) {
         grounds.lamps.push_back({glm::vec2{45.8f,z} * scale, -90.0f, 0.92f * scale});
     }
-    for (const float x : {-21.f,21.f,32.f,49.f}) {
+    for (const float x : {21.f,32.f,49.f}) {
         grounds.benches.push_back({glm::vec2{x,39.05f} * scale, 180.0f, scale,.09f});
     }
-    const glm::vec2 benchPosition{-22.9f*scale,40.2f*scale};
+    const glm::vec2 bayAnchor{-22.9f*scale,40.2f*scale};
     const float promenadeEdge = apron.center.y + apron.size.y*.5f;
-    const float bayEnd = benchPosition.y + 1.20f*scale;
-    grounds.entranceBenchBay = {{benchPosition.x,(promenadeEdge+bayEnd)*.5f},
+    const float bayEnd = bayAnchor.y + 1.20f*scale;
+    grounds.entranceBenchBay = {{bayAnchor.x,(promenadeEdge+bayEnd)*.5f},
                                  {2.7f*scale,bayEnd-promenadeEdge}};
-    constexpr float benchPavingHeight = .121f;
-    grounds.benches.push_back({benchPosition,180.0f,scale,benchPavingHeight});
     for (float x : {18.f,31.f}) {
         grounds.benches.push_back({{x*scale,29.f*scale},x < 19 ? 90.f : -90.f,scale,.12f});
     }
