@@ -27,7 +27,6 @@ void drawPaving(Footprint area, float height, glm::vec3 paint);
 void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx);
 void drawPlaza(const StadiumLayout& layout, GLuint signs, const Canopy& canopy, GLuint cloth, GLuint wood);
 void drawPlazaBench(GLuint wood = 0);
-void drawPlazaPlanter();
 void drawPlazaBin();
 
 }  // namespace team12

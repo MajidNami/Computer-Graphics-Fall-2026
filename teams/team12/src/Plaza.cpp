@@ -30,8 +30,8 @@ glm::vec2 portalColumn(const StadiumLayout& layout, float side) {
     return layout.entrancePortal.center + glm::vec2{side * (layout.plot.gateWidth * 0.5f + 0.5f), 0};
 }
 
-glm::vec2 waitingBench(const StadiumLayout& layout, float index) {
-    return glm::vec2{-8.65f + 1.65f*index,48.65f}*(layout.outerSize.x/112.f);
+glm::vec2 ticketQueueBin(const StadiumLayout& layout) {
+    return glm::vec2{-8.65f,48.65f}*(layout.outerSize.x/112.f);
 }
 
 void fixtureCollider(citylab::Context& ctx, glm::vec2 center, glm::vec2 half, float height) {
@@ -195,20 +195,6 @@ void drawPlazaBench(GLuint wood) {
         drawBox({side*.69f,.22f,0},{.095f,.44f,.42f},graphite);
 }
 
-void drawPlazaPlanter() {
-    drawBox({0,.24f,0}, {1.08f,.48f,1.08f}, graphite);
-    drawBox({0,.46f,0}, {1.14f,.10f,1.14f}, metal);
-    Mesh shrub;
-    const glm::vec3 tip{0,.92f,0};
-    addTriangle(shrub, {-.48f,.51f,-.44f}, tip, {.48f,.51f,-.44f});
-    addTriangle(shrub, {.48f,.51f,-.44f}, tip, {.48f,.51f,.44f});
-    drawMesh(shrub, {.22f,.42f,.20f});
-    shrub.clear();
-    addTriangle(shrub, {.48f,.51f,.44f}, tip, {-.48f,.51f,.44f});
-    addTriangle(shrub, {-.48f,.51f,.44f}, tip, {-.48f,.51f,-.44f});
-    drawMesh(shrub, {.32f,.48f,.21f});
-}
-
 void drawPlazaBin() {
     drawBox({0,.4f,0}, {.36f,.80f,.37f}, graphite);
     drawBox({0,.80f,0}, {.41f,.10f,.40f}, metal);
@@ -218,7 +204,6 @@ void drawPlazaBin() {
 void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx) {
     for (float side : {-1.0f, 1.0f}) {
         fixtureCollider(ctx, portalColumn(layout, side), {.37f,.49f}, 8.54f);
-        fixtureCollider(ctx, waitingBench(layout, side), {.90f,.27f}, .98f);
     }
     fixtureCollider(ctx, layout.directory, {1.32f,.27f}, 2.64f);
 }
@@ -244,18 +229,9 @@ void drawPlaza(const StadiumLayout& layout, GLuint texture, const Canopy& canopy
     for (float x = promenade.center.x-promenade.size.x*.5f+1; x < promenade.center.x+promenade.size.x*.5f; x += 2.2f) {
         drawPaving({{x,promenade.center.y},{.036f,promenade.size.y-.44f}}, .135f, graphite);
     }
-    for (float side : {-1.0f,1.0f}) {
-        const ScopedMatrix bench;
-        translateTo(waitingBench(layout,side));
-        glTranslatef(0,.122f,0);
-        glRotatef(180,0,1,0);
-        drawPlazaBench(wood);
-        glTranslatef(-side*1.45f,0,0);
-        drawPlazaPlanter();
-    }
     {
         const ScopedMatrix bin;
-        translateTo(waitingBench(layout,0));
+        translateTo(ticketQueueBin(layout));
         glTranslatef(0,.122f,0);
         drawPlazaBin();
     }
