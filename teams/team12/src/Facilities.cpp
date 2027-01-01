@@ -500,7 +500,7 @@ constexpr CarModel carModels[]{
 
 constexpr ParkedCar parkedCars[]{
     {-1,1,1,blue}, {-1,3,3,red}, {-1,5,0,white},
-    {1,0,1,white}, {1,1,0,{.23f,.25f,.31f}},
+    {1,0,1,white},
     {1,4,0,{.45f,.48f,.53f}}, {1,5,3,{.82f,.55f,.13f}},
 };
 
@@ -1105,7 +1105,7 @@ void MovingParkingCar::draw(const ParkingCarPose& pose, float night) const {
     }
 }
 
-std::array<Footprint, 7> parkedCarFootprints(const StadiumLayout& layout) {
+std::array<Footprint, 6> parkedCarFootprints(const StadiumLayout& layout) {
     std::array<Footprint, std::size(parkedCars)> footprints{};
     const float scale = layout.parking.size.x / 20.0f;
     for (std::size_t i = 0; i < footprints.size(); ++i) {
