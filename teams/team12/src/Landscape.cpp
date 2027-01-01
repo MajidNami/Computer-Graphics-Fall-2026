@@ -578,14 +578,6 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
         drawBox({0,.29f,0},{.16f,.58f,.16f},palette::steel);
     });
     const float scale = layout.outerSize.x / 112.0f;
-    // Low clipped planting frames the two courts without narrowing the walk.
-    for (float x : {18.f,31.f}) {
-        for (float z : {25.6f,32.4f}) {
-            if (x < 20 && z < 29) continue;  // Keep the curved approach open.
-            drawBox({x*scale,.255f,z*scale},{1.4f*scale,.27f,2.4f*scale},palette::steel);
-            drawBox({x*scale,.55f,z*scale},{1.27f*scale,.32f,2.27f*scale},foliage);
-        }
-    }
     drawObjects(grounds.lamps, drawLamp);
     drawObjects(grounds.benches, [&] { drawPlazaBench(timber); });
     drawObjects(grounds.bollards, drawBollard);
