@@ -119,9 +119,145 @@ void drawMonument(const StadiumLayout& layout, const StadiumGrounds& grounds, GL
     drawMesh(grounds.blackBallPanels, {0.08f, 0.09f, 0.10f});
 }
 
+// A cross-section runs from the walk towards the lawn. Successive stations
+// define the paving, planting and shadow receivers from the same boundaries.
+struct Station {
+    glm::vec2 inner, outward;
+    float depth;
+    glm::vec2 at(float distance) const { return inner + distance*outward; }
+};
+
+void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
+    const float scale = layout.outerSize.x/112.f;
+    const auto point = [scale](glm::vec2 p,float y) { return glm::vec3{p.x*scale,y,p.y*scale}; };
+    auto& beds = grounds.planting;
+    const auto tree = [&](glm::vec2 p) {
+        const auto index = grounds.trees.size();
+        const float growth = scale*(.94f + .055f*float((index*7)%3));
+        grounds.trees.push_back({p*scale,4.85f*growth,3.55f*growth,1.85f*growth,
+            .23f*growth,float(index*137%360)});
+    };
+    const auto border = [&](glm::vec2 a,glm::vec2 b,glm::vec2 c,glm::vec2 d) {
+        addQuad(beds.edging,point(a,.012f),point(b,.012f),point(c,.10f),point(d,.10f));
+    };
+    const auto plant = [&](int count,int groups,bool keepTrees,bool walk,const auto& station) {
+        for (int i=0; i<count; ++i) {
+            const auto a = station(float(i)/count), b = station(float(i+1)/count);
+            const auto band = [&](Mesh& mesh,float l,float r,float y,float top) {
+                addQuad(mesh,point(a.at(l),y),point(b.at(l),y),point(b.at(r),top),point(a.at(r),top));
+            };
+            const auto outerA = a.at(a.depth), outerB = b.at(b.depth);
+            border(a.at(-.15f),b.at(-.15f),b.inner,a.inner);
+            border(b.at(b.depth+.15f),a.at(a.depth+.15f),outerA,outerB);
+            if (i == 0) border(a.at(a.depth+.15f),a.at(-.15f),a.inner,outerA);
+            if (i+1 == count) border(b.at(-.15f),b.at(b.depth+.15f),outerB,b.inner);
+            // A bark strip borders the meadow.
+            band(beds.mulch,0,1.12f,.10f,.10f);
+            addQuad(beds.meadow,point(a.at(1.12f),.10f),point(b.at(1.12f),.10f),
+                    point(outerB,.10f),point(outerA,.10f));
+            grounds.gardens.push_back({a.inner*scale,outerA*scale,outerB*scale,b.inner*scale});
+            for (int j=0;j<3;++j) {
+                const float fraction = (j+.5f)/3.f;
+                const Station s{glm::mix(a.inner,b.inner,fraction),
+                                glm::normalize(glm::mix(a.outward,b.outward,fraction)),0};
+                const auto base = point(s.at(.24f),.10f);
+                const glm::vec3 lateral{s.outward.y*scale,0,-s.outward.x*scale};
+                const glm::vec3 across{s.outward.x*scale,0,s.outward.y*scale};
+                for (int k=-1;k<=1;++k) {
+                    const auto tip = base + lateral*(k*.27f) - across*(k ? .09f : .02f) + glm::vec3{0,k ? .27f : .38f,0};
+                    addTriangle(beds.sedges,base+lateral*.105f,base-lateral*.105f,tip);
+                }
+            }
+            if (walk) {
+                const auto left = a.at(a.depth+.19f), right = b.at(b.depth+.19f);
+                const auto farA = a.at(a.depth+2.85f), farB = b.at(b.depth+2.85f);
+                addQuad(beds.walk,point(left,.106f),point(right,.106f),point(farB,.106f),point(farA,.106f));
+                grounds.walkway.push_back({left*scale,farA*scale,farB*scale,right*scale});
+            }
+        }
+        for (int i=0;i<groups;++i) {
+            const auto s = station((i+.65f)/(groups+.3f));
+            if (keepTrees) tree(s.at(1.12f+(s.depth-1.12f)*.53f));
+            if (i == 0 || i+1 == groups) continue;
+            // Small understorey groups on the meadow side of the bed.
+            for (int j : {-1,1}) {
+                const auto offset = glm::vec2{-s.outward.y,s.outward.x}*(j*.58f);
+                const auto p = point(s.at(s.depth-.91f)+offset,.10f);
+                const float radius = scale*(j<0 ? .61f : .48f);
+                const auto edge = [&](int k) {
+                    const auto v = ovalPoint({radius,radius},glm::two_pi<float>()*(k%5)/5.f);
+                    return p+glm::vec3{v.x,.22f,v.y};
+                };
+                for (int k=0;k<5;++k) {
+                    const auto l = edge(k), r = edge(k+1);
+                    addTriangle(beds.shrubs,l,p+glm::vec3{0,radius,0},r);
+                    const auto foot = [&](glm::vec3 v) {
+                        return p+glm::vec3{v.x-p.x,0,v.z-p.z}*.78f;
+                    };
+                    addQuad(beds.shrubs,l,r,foot(r),foot(l));
+                }
+            }
+        }
+    };
+    const glm::vec2 center{layout.stadiumCenter.x,layout.stadiumCenter.z};
+    const auto innerEdge = layout.outerSize*.5f/scale + glm::vec2{4.90f};
+    const auto arc = [&](float start,float end,float width,int count,int trees,bool walk) {
+        const auto station = [&](float t) {
+            const float angle = glm::radians(glm::mix(start,end,t));
+            const auto unit = ovalPoint({1,1},angle);
+            return Station{center/scale + innerEdge*unit,unit,
+                           1.45f+width*std::sin(glm::pi<float>()*t)};
+        };
+        plant(count,trees,false,walk,station);
+        for (int i=0;i<count;i+=3) {
+            const auto s = station((i+.5f)/count);
+            grounds.pathLights.push_back({s.at(-.72f)*scale,0,scale,.106f});
+        }
+        if (walk) {
+            for (float t : {.10f,.25f,.48f,.62f,.88f}) {
+                const auto s = station(t);
+                grounds.pathLights.push_back({s.at(s.depth+.40f)*scale,0,scale,.106f});
+            }
+            for (float t : {.32f,.69f}) {
+                const auto s = station(t);
+                const auto ahead = station(t+.001f);
+                const auto p = s.at(s.depth+2.27f);
+                const auto tangent = glm::normalize(ahead.at(ahead.depth+2.27f)-p);
+                const float yaw = glm::degrees(std::atan2(-tangent.y,tangent.x));
+                grounds.benches.push_back({p*scale,yaw,scale,.106f});
+                grounds.bins.push_back({(p+tangent*1.4f)*scale,yaw,scale,.106f});
+            }
+            // Flare the ends of the garden walk into the main concourse.
+            for (float t : {0.f,1.f}) {
+                const auto s = station(t);
+                const auto e = station(t+(t ? .075f : -.075f));
+                const auto a = s.at(s.depth+.19f), b = s.at(s.depth+2.85f);
+                const auto c = e.at(-1.15f), d = e.at(-3.7f);
+                if (t) addQuad(beds.walk,point(a,.106f),point(d,.102f),point(c,.102f),point(b,.106f));
+                else addQuad(beds.walk,point(d,.102f),point(a,.106f),point(b,.106f),point(c,.102f));
+            }
+        }
+    };
+    arc(100,153,6.5f,16,7,true);
+    arc(203,248,5.8f,9,5,false);
+    arc(292,328,5.2f,8,4,false);
+    arc(22,38,3.8f,6,2,false);
+    // Two matching bow-shaped groves beside the parking and shop walks.
+    for (float z : {-6.9f,7.f}) {
+        plant(9,3,true,false,[=](float t) {
+            const float bow = std::sin(glm::pi<float>()*t);
+            return Station{{66.25f-19.8f*t,z-1.55f*bow},{0,1},1.55f+(z<0?3.25f:6.5f)*bow};
+        });
+    }
+    mapGroundUv(beds.meadow,4.f);
+    mapGroundUv(beds.mulch,.82f);
+    mapGroundUv(beds.walk,2.f);
+    mapGroundUv(beds.edging,1.25f);
+}
+
 void drawTree(const LandscapeTree& tree, const citylab::PlotInfo& plot) {
     const ScopedMatrix frame;
-    glTranslatef(tree.position.x,.10f,tree.position.y);
+    glTranslatef(tree.position.x,tree.ground,tree.position.y);
     glRotatef(tree.yaw,0,1,0);
 
     constexpr int sides = 6;
@@ -309,44 +445,16 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     const float scale = layout.outerSize.x / 112.0f;
     const auto apron = layout.paths[1];
     grounds.plazaApron = {{19*scale,39.05f*scale},{86*scale,1.5f*scale}};
-    const auto garden = [&](glm::vec2 center, glm::vec2 size) {
-        grounds.gardens.push_back({center * scale, size * scale});
-    };
-    garden({-18,-48.65f}, {116,2});
-    garden({-77,-31}, {4,29});
-    garden({-77,23.5f}, {4,17});
-    garden({76,-36.5f}, {5,16});
-    garden({78.6f,18}, {2,40});
-    garden({-51,40}, {51,14});
-    garden({48,48}, {42,2.8f});
-    garden({32,-36}, {14,12});
-    garden({-64,-36}, {11,6});
-    garden({-68,26}, {9,5});
-    garden({58.5f,-4.5f}, {22,7});
-    garden({57,12}, {19,15});
-
-    struct TreeSize { float height, width, base, trunk; };
-    constexpr TreeSize decorative[]{
-        {3.8f,1.75f,1.54f,.19f}, {4.25f,1.95f,1.77f,.22f}, {4.6f,2.18f,1.86f,.24f},
-    };
-    constexpr TreeSize perimeter[]{
-        {5.4f,2.25f,2.23f,.27f}, {6.1f,2.63f,2.48f,.32f}, {5.75f,2.46f,2.34f,.29f},
-    };
-    const auto plant = [&](glm::vec2 center, const TreeSize (&sizes)[3]) {
-        const auto index = grounds.trees.size();
-        const auto& size = sizes[index%3];
-        grounds.trees.push_back({center*scale,size.height*scale,size.width*scale,
-                                  size.base*scale,size.trunk*scale,static_cast<float>((index*53)%360)});
-    };
-    for (const float x : {-71.0f,-51.0f,-31.0f,-11.0f,9.0f,29.0f}) {
-        plant({x,-48.65f},perimeter);
+    plantGardens(grounds,layout);
+    for (const auto& tree : grounds.trees) {
+        const auto p = tree.position;
+        const float r = tree.trunkDiameter*.5f;
+        ctx.addCollider({p.x-r,0,p.y-r},{p.x+r,tree.crownBase,p.y+r});
     }
-    for (float z : {-38.f,-22.f,22.f,29.f}) plant({-77,z},perimeter);
-    for (float z : {-37.f,-30.f}) plant({76,z},perimeter);
-    for (const glm::vec2 position : {glm::vec2{-66,40}, {-54,40}, {-43,40}, {-33,40},
-                                    {36,48}, {32,-36}, {-64,-36}, {-68,26}, {52,-4.5f}, {66,-4.5f},
-                                    {52,12}, {64,12}, {49,48}, {61,48}}) {
-        plant(position,decorative);
+    for (const auto& bin : grounds.bins) {
+        const auto p = bin.position;
+        const float r = .24f*scale;
+        ctx.addCollider({p.x-r,0,p.y-r},{p.x+r,bin.ground+.85f*scale,p.y+r});
     }
     for (const float x : {-23.f,-8.f,17.f,36.f,46.f,61.f}) {
         grounds.lamps.push_back({glm::vec2{x,38.8f} * scale, 180.0f, (x < 0 ? 1.0f : 0.88f) * scale,.09f});
@@ -354,21 +462,20 @@ StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx) {
     for (const float z : {-18.0f,-3.0f,13.0f,27.0f}) {
         grounds.lamps.push_back({glm::vec2{45.8f,z} * scale, -90.0f, 0.92f * scale});
     }
-    for (const float x : {-21.f,21.f,32.f,49.f}) {
+    for (const float x : {21.f,32.f,49.f}) {
         grounds.benches.push_back({glm::vec2{x,39.05f} * scale, 180.0f, scale,.09f});
     }
-    const glm::vec2 benchPosition{-22.9f*scale,40.2f*scale};
+    const glm::vec2 bayAnchor{-22.9f*scale,40.2f*scale};
     const float promenadeEdge = apron.center.y + apron.size.y*.5f;
-    const float bayEnd = benchPosition.y + 1.20f*scale;
-    grounds.entranceBenchBay = {{benchPosition.x,(promenadeEdge+bayEnd)*.5f},
+    const float bayEnd = bayAnchor.y + 1.20f*scale;
+    grounds.entranceBenchBay = {{bayAnchor.x,(promenadeEdge+bayEnd)*.5f},
                                  {2.7f*scale,bayEnd-promenadeEdge}};
-    constexpr float benchPavingHeight = .121f;
-    grounds.benches.push_back({benchPosition,180.0f,scale,benchPavingHeight});
     for (float x : {18.f,31.f}) {
         grounds.benches.push_back({{x*scale,29.f*scale},x < 19 ? 90.f : -90.f,scale,.12f});
     }
     for (const auto& bench : grounds.benches) {
-        const auto half = (bench.yaw == 180.f ? glm::vec2{.9f,.27f} : glm::vec2{.27f,.9f})*scale;
+        const auto axis = glm::abs(ovalPoint({1,1},glm::radians(bench.yaw)));
+        const auto half = (axis*.90f + glm::vec2{axis.y,axis.x}*.27f)*scale;
         const auto p = bench.position;
         ctx.addCollider({p.x-half.x,0,p.y-half.y},{p.x+half.x,1,p.y+half.y});
     }
@@ -390,16 +497,17 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     const auto groundPatch = [&](float left, float right, float back, float front, float step) {
         addGrid(grass, {left,.010f,front}, {right-left,0,0}, {0,0,back-front}, step);
     };
-    groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 9.5f);
-    groundPatch(-halfWidth, splitX, splitZ, halfDepth, 9.5f);
-    groundPatch(splitX, halfWidth, splitZ, halfDepth, 5.75f);
+    groundPatch(-halfWidth, halfWidth, -halfDepth, splitZ, 18.f);
+    groundPatch(-halfWidth, splitX, splitZ, halfDepth, 15.f);
+    groundPatch(splitX, halfWidth, splitZ, halfDepth, 8.f);
     for (auto& vertex : grass.vertices)
         vertex.uv = {vertex.position.x/4.f,-vertex.position.z/4.f};
     drawTexturedMesh(grass, palette::ground, lawnTexture);
-    for (const auto& garden : grounds.gardens) {
-        drawPaving({garden.center,garden.size+glm::vec2{.34f}}, .092f, plazaPalette::metal);
-        drawPaving(garden, .10f, lawn);
-    }
+    const auto& beds = grounds.planting;
+    drawTexturedMesh(beds.walk,palette::paving,pavingTexture,{.89f,.89f,.87f});
+    drawTexturedMesh(beds.edging,palette::concrete,concrete,{.76f,.73f,.68f});
+    drawTexturedMesh(beds.meadow,lawn,lawnTexture,{1.09f,1.16f,.98f});
+    drawTexturedMesh(beds.mulch,wood,lawnTexture,{.89f,.44f,.42f});
     for (std::size_t i = 0; i < layout.paths.size(); ++i) {
         const auto& path = layout.paths[i];
         const auto height = .12f + .0006f * static_cast<float>(i);
@@ -460,32 +568,18 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
     drawPaving({bikeCourt, glm::vec2{6.5f, 1.45f} * scale}, .12f, palette::paving);
 }
 
-void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood, GLuint stone) {
-    for (const auto& tree : grounds.trees) {
-        for (const auto& path : layout.paths) {
-            const auto d = glm::abs(tree.position-path.center);
-            const float margin = .46f;
-            if (d.x+margin < path.size.x*.5f && d.y+margin < path.size.y*.5f) {
-                const ScopedMatrix treePit;
-                glTranslatef(tree.position.x,.127f,tree.position.y);
-                glColor3f(.32f,.26f,.20f);
-                citylab::shapes::disk(margin,12);
-                break;
-            }
-        }
-        drawTree(tree, layout.plot);
-    }
+void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint timber, GLuint stone) {
+    const auto& beds = grounds.planting;
+    drawMesh(beds.shrubs,{.27f,.43f,.17f});
+    drawMesh(beds.sedges,{.44f,.56f,.22f});
+    for (const auto& tree : grounds.trees) drawTree(tree, layout.plot);
+    drawObjects(grounds.bins,drawPlazaBin);
+    drawObjects(grounds.pathLights,[] {
+        drawBox({0,.29f,0},{.16f,.58f,.16f},palette::steel);
+    });
     const float scale = layout.outerSize.x / 112.0f;
-    // Low clipped planting frames the two courts without narrowing the walk.
-    for (float x : {18.f,31.f}) {
-        for (float z : {25.6f,32.4f}) {
-            if (x < 20 && z < 29) continue;  // Keep the curved approach open.
-            drawBox({x*scale,.255f,z*scale},{1.4f*scale,.27f,2.4f*scale},palette::steel);
-            drawBox({x*scale,.55f,z*scale},{1.27f*scale,.32f,2.27f*scale},foliage);
-        }
-    }
     drawObjects(grounds.lamps, drawLamp);
-    drawObjects(grounds.benches, [&] { drawPlazaBench(wood); });
+    drawObjects(grounds.benches, [&] { drawPlazaBench(timber); });
     drawObjects(grounds.bollards, drawBollard);
     const auto bikeCourt = layout.fanShop.center + glm::vec2{-4.8f, 11.05f} * scale;
     for (float x : {-2.25f,-.75f,.75f,2.25f}) {
@@ -543,6 +637,12 @@ void drawLandscapeLights(const StadiumLayout& layout, const StadiumGrounds& grou
         // The promenade apron and the shop-side walkway have different surface heights.
         const float paving = lamp.ground >= .09f ? .09f : .109f;
         drawLampPool({p.x,paving+.004f,p.y},2.6f*scale,night);
+    }
+    for (const auto& lamp : grounds.pathLights)
+        drawLampPool({lamp.position.x,.113f,lamp.position.y},1.55f*scale,night);
+    {
+        const ScopedMaterial diffuser{emissive,glm::vec3{.89f,.58f,.27f}*night};
+        drawObjects(grounds.pathLights,[] { drawBox({0,.635f,0},{.145f,.11f,.145f},ivory); });
     }
     const ScopedMaterial glow{emissive, glm::vec3{.48f, .32f, .16f} * night};
     drawObjects(grounds.lamps, [] { drawBox({0,2.76f,.36f}, {.20f,.07f,.26f}, ivory); });

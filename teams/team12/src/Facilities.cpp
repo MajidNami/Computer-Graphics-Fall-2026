@@ -8,11 +8,13 @@
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 #include <citylab/Shapes.h>
 
 #include "Geometry.h"
 #include "Plaza.h"
 #include "Landscape.h"
+#include "Roof.h"
 
 namespace team12 {
 namespace {
@@ -52,9 +54,25 @@ constexpr std::array<SolidBox, 8> operationsObstacles{{
     {{-5.575f, 1.97f, 3.84f}, {0.85f, 3.70f, 0.32f}, palette::facadeWhite},
     {{-1.325f, 1.97f, 3.84f}, {3.25f, 3.70f, 0.32f}, palette::facadeWhite},
     {{5.40f, 1.97f, 3.84f}, {1.20f, 3.70f, 0.32f}, palette::facadeWhite},
-    {{-0.8f, 1.04f, -2.95f}, {3.00f, 1.84f, 0.82f}, palette::steel},
-    {{4.45f, 0.53f, -2.60f}, {1.45f, 0.82f, 1.22f}, palette::facadeRed},
+    {{-1.75f, .56f, -1.65f}, {3.50f, .88f, .92f}, graphite},
+    {{-.55f, 1.22f, -3.20f}, {1.55f, 2.20f, .74f}, graphite},
 }};
+
+constexpr SolidBox broadcastVan{{2.55f,1.08f,.08f},{2.23f,1.92f,5.03f},palette::facadeWhite};
+using VanPane = std::array<glm::vec3,4>;
+
+// Glass and frame share these corners in van-local coordinates.
+constexpr std::array<VanPane,3> vanPanes{{
+    {{{-.91f,1.12f,1.68f},{.91f,1.12f,1.68f},{.85f,1.94f,1.03f},{-.85f,1.94f,1.03f}}},
+    {{{.99f,1.12f,1.68f},{.99f,1.12f,-.20f},{.91f,1.94f,-.20f},{.91f,1.94f,1.03f}}},
+    {{{-.99f,1.12f,-.20f},{-.99f,1.12f,1.68f},{-.91f,1.94f,1.03f},{-.91f,1.94f,-.20f}}},
+}};
+
+void placeOperations(const Footprint& operations) {
+    glTranslatef(operations.center.x,0,operations.center.y);
+    const float scale = operations.size.x/operationsCenterSize.x;
+    glScalef(scale,scale,scale);
+}
 
 constexpr glm::vec3 operationsDoorPivot{-5.12f, 0.0f, 3.78f};
 constexpr float operationsDoorAngle = 65.0f;
@@ -489,8 +507,8 @@ constexpr CarModel carModels[]{
 };
 
 constexpr ParkedCar parkedCars[]{
-    {-1,2,2,{.66f,.69f,.72f}}, {-1,1,1,blue}, {-1,3,3,red}, {-1,5,0,white},
-    {1,0,1,white}, {1,1,0,{.23f,.25f,.31f}}, {1,2,2,deepRed},
+    {-1,1,1,blue}, {-1,3,3,red}, {-1,5,0,white},
+    {1,0,1,white},
     {1,4,0,{.45f,.48f,.53f}}, {1,5,3,{.82f,.55f,.13f}},
 };
 
@@ -875,40 +893,134 @@ void drawParking(const Footprint& parking, GLuint signs) {
     drawWayfinding(signs,Wayfinding::Accessible,{accessible.x,1.47f,accessible.y+.045f},1.48f,.32f,false);
 }
 
-void drawOperationsCenter(const Footprint& operations, const StadiumTextures& textures) {
+void drawBroadcastVan(GLuint signs) {
+    const ScopedMatrix frame;
+    glTranslatef(broadcastVan.center.x,0,broadcastVan.center.z);
+    constexpr auto paint = palette::facadeWhite;
+
+    drawBox({0,.64f,-.02f},{1.98f,.64f,4.89f},paint);
+    drawBox({0,1.48f,-1.32f},{1.98f,1.04f,2.24f},paint);
+    drawBox({0,1.97f,.415f},{1.82f,.06f,1.23f},paint);
+
+    QuadMesh panels;
+    addQuad(panels,{-.99f,.96f,2.43f},{.99f,.96f,2.43f},
+            {.99f,1.12f,1.68f},{-.99f,1.12f,1.68f});
+    addQuad(panels,{-.99f,1.12f,1.68f},{.99f,1.12f,1.68f},
+            {.99f,1.12f,-.20f},{-.99f,1.12f,-.20f});
+    Mesh hoodCheeks;
+    addTriangle(hoodCheeks,{.99f,.96f,1.68f},{.99f,1.12f,1.68f},{.99f,.96f,2.43f});
+    addTriangle(hoodCheeks,{-.99f,.96f,2.43f},{-.99f,1.12f,1.68f},{-.99f,.96f,1.68f});
+    drawMesh(hoodCheeks,paint);
+    for (int i : {1,2}) {
+        const auto& pane = vanPanes[i];
+        addQuad(panels,pane[0]-glm::vec3{0,.16f,0},pane[1]-glm::vec3{0,.16f,0},pane[1],pane[0]);
+    }
+    drawMesh(panels,paint);
+
+    drawBox({0,.39f,2.44f},{1.99f,.15f,.15f},graphite);
+    drawVerticalPanel({0,.71f,2.427f},.94f,.19f,graphite);
+    drawVerticalPanel({0,.73f,2.429f},.79f,.025f,metal);
+    drawWayfinding(signs,Wayfinding::TechnicalBay,{0,.45f,2.517f},.83f,.13f,false);
+
+    QuadMesh pillars;
+    for (float side : {-1.f,1.f}) {
+        const auto column = [&](float x, float y, float z) { return glm::vec3{side*x,y,z}; };
+        const auto a = column(.91f,1.12f,1.681f), b = column(.99f,1.12f,1.681f);
+        const auto c = column(.91f,1.94f,1.031f), d = column(.85f,1.94f,1.031f);
+        if (side > 0) addQuad(pillars,a,b,c,d);
+        else addQuad(pillars,b,a,d,c);
+        drawBox(column(1.04f,1.28f,1.30f),{.16f,.15f,.20f},graphite);
+        drawVerticalPanel(column(.73f,.76f,2.428f),.35f,.15f,{.84f,.88f,.88f});
+        drawBox(column(1.0f,1.25f,-1.32f),{.018f,.21f,2.08f},palette::facadeRed);
+        for (float z : {-1.64f,1.56f}) drawWheel(1.06f*side,z,side);
+
+        const float seat = side*.46f;
+        drawBox({seat,1.18f,.17f},{.55f,.11f,.48f},graphite);
+        drawBox({seat,1.41f,-.035f},{.55f,.49f,.10f},graphite);
+    }
+    drawMesh(pillars,paint);
+
+    drawBox({0,1.18f,1.23f},{1.73f,.14f,.38f},graphite);
+    const ScopedMatrix wheel;
+    glTranslatef(-.46f,1.36f,1.04f);
+    glRotatef(-24.f,1,0,0);
+    if (!showingNormals()) {
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+        glDisable(GL_LIGHTING);
+        glColor3fv(&graphite.x);
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < 12; ++i) {
+            const auto p = ovalPoint({.16f,.16f},glm::two_pi<float>()*i/12);
+            glVertex3f(p.x,p.y,0);
+        }
+        glEnd();
+        glBegin(GL_LINES);
+        glVertex3f(-.13f,0,0); glVertex3f(.13f,0,0);
+        glVertex3f(0,-.13f,0); glVertex3f(0,0,.18f);
+        glEnd();
+        glPopAttrib();
+    }
+}
+
+void drawBroadcastVanGlass(glm::vec3 eye) {
+    const ScopedMatrix frame;
+    const glm::vec3 origin{broadcastVan.center.x,0,broadcastVan.center.z};
+    glTranslatef(origin.x,0,origin.z);
+    eye -= origin;
+    auto sorted = vanPanes;
+    const auto distance = [&](const VanPane& pane) {
+        const auto delta = (pane[0]+pane[2])*.5f-eye;
+        return glm::dot(delta,delta);
+    };
+    std::sort(sorted.begin(),sorted.end(),[&](const auto& a,const auto& b) {
+        return distance(a) > distance(b);
+    });
+    glColor4f(.29f,.46f,.58f,.24f);
+    glBegin(GL_QUADS);
+    for (const auto& pane : sorted) {
+        auto normal = glm::normalize(glm::cross(pane[1]-pane[0],pane[3]-pane[0]));
+        if (glm::dot(normal,eye-pane[0]) < 0.f) normal = -normal;
+        glNormal3fv(&normal.x);
+        for (const auto& p : pane) glVertex3fv(&p.x);
+    }
+    glEnd();
+}
+
+void drawOperationsCenter(const Footprint& operations, const StadiumTextures& textures, GLuint signs) {
     const ScopedMatrix building;
     const float scale = operations.size.x / operationsCenterSize.x;
-    glTranslatef(operations.center.x, 0.0f, operations.center.y);
-    glScalef(scale, scale, scale);
-
-    drawClerestories(6,4,2.55f);
-    drawBox({0, 0.06f, 0}, {12.0f, 0.12f, 8.0f}, palette::concrete);
+    placeOperations(operations);
+    drawBox({0,.06f,0},{12,.12f,8},palette::concrete);
     for (std::size_t i = 0; i < operationsObstacles.size(); ++i) {
         const auto& box = operationsObstacles[i];
-        if (i < 6) drawBuildingWall(box, scale, textures.concrete);
-        else drawBox(box.center, box.size, box.color);
+        if (i == 4) {
+            // The original full-height collider also represents the glazing.
+            drawBuildingWall({{-1.325f,.63f,3.84f},{3.25f,1.02f,.32f},box.color},scale,textures.concrete);
+        } else if (i < 6) drawBuildingWall(box,scale,textures.concrete);
+        else drawBox(box.center,box.size,box.color);
     }
-    drawSheetRoof({0, 3.88f, 0.06f}, {12.38f, 0.23f, 8.30f}, scale, textures.roof);
-    drawBox({0, 3.58f, 4.00f}, {12.34f, 0.55f, 0.30f}, palette::facadeRed);
-    drawBox({0, 3.23f, 4.05f}, {12.33f, 0.12f, 0.41f}, palette::facadeWhite);
-    drawBox({-4.05f, 2.93f, 3.84f}, {2.30f, 0.64f, 0.32f}, palette::facadeWhite);
-    for (float x : {0.30f, 4.80f}) {
-        drawBox({x, 1.61f, 4.03f}, {0.18f, 2.97f, 0.36f}, palette::steel);
-    }
+    drawSheetRoof({0,3.88f,.06f},{12.38f,.23f,8.30f},scale,textures.roof);
+    drawBox({0,3.58f,4.00f},{12.34f,.55f,.30f},palette::facadeRed);
+    drawBox({0,3.23f,4.05f},{12.33f,.12f,.41f},palette::facadeWhite);
+    drawBox({-4.05f,2.93f,3.84f},{2.30f,.64f,.32f},palette::facadeWhite);
+    for (float x : {-2.92f,-1.31f,.30f,4.80f})
+        drawBox({x,2.16f,3.92f},{.10f,2.06f,.23f},palette::steel);
+    drawWayfinding(signs,Wayfinding::TechnicalBay,{2.56f,2.93f,3.99f},3.55f,.33f,false);
 
-    // Glazing above a closed service bay, beside the open pedestrian entrance.
-    drawBox({2.56f, 1.42f, 3.83f}, {4.36f, 2.60f, 0.19f}, palette::steel);
-    for (int slat = 0; slat < 6; ++slat) {
-        drawBox({2.56f, 0.28f + slat * 0.36f, 3.94f}, {4.28f, 0.045f, 0.026f}, palette::concrete);
-    }
-    {
-        const ScopedMaterial finish{polished};
-        for (float x : {1.20f, 2.56f, 3.92f})
-            drawBox({x, 2.95f, 3.89f}, {1.24f, 0.37f, 0.125f}, windowGlass);
-    }
-    drawBox({-1.35f, 2.00f, 4.015f}, {2.30f, 1.04f, 0.09f}, palette::steel);
-    { const ScopedMaterial finish{polished}; drawBox({-1.35f, 2.00f, 4.070f}, {2.14f, 0.88f, 0.03f}, windowGlass); }
-    drawBox({-1.35f, 2.00f, 4.093f}, {0.06f, 0.90f, 0.035f}, palette::facadeWhite);
+    drawBox({2.55f,4.40f,1.65f},{.25f,.82f,.25f},palette::steel);
+
+    // The shutter is parked overhead, leaving the vehicle and kit visible.
+    drawBox({2.56f,3.07f,3.31f},{4.34f,.22f,1.19f},palette::steel);
+    drawBroadcastVan(signs);
+    drawBox({4.48f,.64f,-2.46f},{.98f,1.04f,.97f},graphite);
+    drawVerticalPanel({4.48f,.66f,-1.972f},.83f,.09f,metal);
+
+    // Operator displays and the equipment rack are visible through the front wall.
+    for (float x : {-2.66f,-.84f})
+        drawBox({x,1.35f,-1.65f},{1.48f,.64f,.13f},graphite);
+    drawVerticalPanel({-1.75f,2.38f,-3.651f},3.0f,.88f,graphite);
+    for (float y : {.68f,1.05f,1.42f,1.79f})
+        drawVerticalPanel({-.55f,y,-2.826f},1.33f,.09f,metal);
 
     {
         const ScopedMatrix door;
@@ -923,6 +1035,121 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
 }
 
 }  // namespace
+
+glm::mat4 broadcastDishFrame(const Footprint& operations, float seconds) {
+    const float scale = operations.size.x/operationsCenterSize.x;
+    glm::mat4 frame{1.f};
+    frame = glm::translate(frame,{operations.center.x,0,operations.center.y});
+    frame = glm::scale(frame,glm::vec3{scale});
+    frame = glm::translate(frame,{2.55f,4.86f,1.65f});
+    frame = glm::rotate(frame,glm::radians(48.f*std::sin(seconds*.27f)),{0,1,0});
+    return glm::rotate(frame,glm::radians(59.f+10.f*std::sin(seconds*.41f)),{1,0,0});
+}
+
+void BroadcastDish::init() {
+    constexpr int slices = 16, radialSteps = 4;
+    const auto point = [](int ring, int slice) -> SurfaceVertex {
+        const float u = float(ring)/radialSteps;
+        const auto radial = ovalPoint({1,1},glm::two_pi<float>()*(slice%slices)/slices);
+        const float slope = 2.f*broadcastDishRim*u/broadcastDishRadius;
+        return {{radial.x*u*broadcastDishRadius,broadcastDishRim*u*u,radial.y*u*broadcastDishRadius},
+                glm::normalize(glm::vec3{-slope*radial.x,1,-slope*radial.y})};
+    };
+    for (int i = 0; i < slices; ++i) {
+        addSmoothTriangle(reflector_,point(0,i),point(1,i+1),point(1,i));
+        for (int ring = 1; ring < radialSteps; ++ring) {
+            const auto a = point(ring,i), b = point(ring,i+1);
+            const auto c = point(ring+1,i+1), d = point(ring+1,i);
+            addSmoothTriangle(reflector_,a,b,c);
+            addSmoothTriangle(reflector_,a,c,d);
+        }
+        addTriangle(reflector_,{0,-.14f,0},point(radialSteps,i).position,point(radialSteps,i+1).position);
+    }
+    reflectorList_.compile([&] { drawMesh(reflector_,palette::facadeWhite); });
+}
+
+void BroadcastDish::draw(const glm::mat4& pose) const {
+    const ScopedMatrix frame;
+    glMultMatrixf(&pose[0][0]);
+    const ScopedMaterial finish{semiGloss};
+    if (showingNormals()) drawMesh(reflector_,palette::facadeWhite);
+    else reflectorList_.draw([&] { drawMesh(reflector_,palette::facadeWhite); });
+    drawBox({0,.28f,0},{.05f,.58f,.05f},palette::steel);
+    drawBox({0,.59f,0},{.13f,.12f,.13f},graphite);
+}
+
+void drawBroadcastDisplays(const Footprint& operations, GLuint signs, GLuint font,
+                           glm::vec2 ball, glm::vec2 camera, int home, int away,
+                           int clockSeconds, float goal, float night) {
+    if (showingNormals()) return;
+    const ScopedMatrix frame;
+    placeOperations(operations);
+    {
+        const ScopedMaterial face{emissive,glm::vec3{.52f,.49f,.48f}*night};
+        drawWayfinding(signs,Wayfinding::Broadcast,{-.55f,3.59f,4.158f},8.15f,.47f,false);
+    }
+    {
+        const ScopedMaterial room{emissive,glm::vec3{.34f,.26f,.17f}*night};
+        drawVerticalPanel({-1.75f,3.34f,-2.7f},3.0f,.08f,{.77f,.69f,.54f});
+    }
+    const ScopedMaterial screen{emissive,glm::vec3{.58f,.66f,.72f}*(.24f+.45f*night)};
+    drawVerticalPanel({-2.66f,1.35f,-1.579f},1.35f,.53f,{.04f,.16f,.13f});
+    drawVerticalPanel({-.84f,1.35f,-1.579f},1.35f,.53f,
+                      glm::mix(glm::vec3{.045f,.11f,.17f},glm::vec3{.44f,.045f,.09f},goal));
+    drawWayfinding(signs,goal > .1f ? Wayfinding::Matchday : Wayfinding::Broadcast,
+                   {-1.75f,2.38f,-3.644f},2.9f,.72f,false);
+
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    const auto field = [](glm::vec2 uv) {
+        uv = glm::clamp(uv,glm::vec2{-1},glm::vec2{1});
+        return glm::vec3{-2.66f+uv.x*.55f,1.35f+uv.y*.19f,-1.572f};
+    };
+    const auto vertex = [&](glm::vec2 p) { const auto v = field(p); glVertex3fv(&v.x); };
+    glColor3f(.44f,.74f,.66f);
+    glBegin(GL_LINE_LOOP);
+    for (glm::vec2 p : {glm::vec2{-1,-1},{1,-1},{1,1},{-1,1}}) vertex(p);
+    glEnd();
+    glBegin(GL_LINES);
+    vertex({0,-1}); vertex({0,1});
+    glColor3f(.42f,.81f,.99f);
+    vertex(camera); vertex(ball);
+    glEnd();
+    const auto marker = field(ball);
+    glColor3f(1,.91f,.46f);
+    glBegin(GL_QUADS);
+    for (glm::vec2 d : {glm::vec2{-.025f,-.025f},{.025f,-.025f},{.025f,.025f},{-.025f,.025f}})
+        glVertex3f(marker.x+d.x,marker.y+d.y,marker.z+.001f);
+    glEnd();
+
+    if (font) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D,font);
+        glEnable(GL_ALPHA_TEST);
+        glAlphaFunc(GL_GREATER,.5f);
+        glColor3f(.88f,.94f,1.f);
+        const auto digit = [](int n) { return char('0'+n%10); };
+        const int minutes = 88+clockSeconds/60, seconds = clockSeconds%60;
+        const char score[]{digit(home/10),digit(home),'-',digit(away/10),digit(away)};
+        const char clock[]{digit(minutes/10),digit(minutes),':',digit(seconds/10),digit(seconds)};
+        const auto text = [](const char (&line)[5],float y) {
+            float x = -1.31f;
+            for (char c : line) {
+                const auto uv = stadiumGlyphRegion(c);
+                glTexCoord2f(uv.x,uv.y); glVertex3f(x,y,-1.57f);
+                glTexCoord2f(uv.z,uv.y); glVertex3f(x+.15f,y,-1.57f);
+                glTexCoord2f(uv.z,uv.w); glVertex3f(x+.15f,y+.16f,-1.57f);
+                glTexCoord2f(uv.x,uv.w); glVertex3f(x,y+.16f,-1.57f);
+                x += .20f;
+            }
+        };
+        glBegin(GL_QUADS);
+        text(score,1.36f);
+        text(clock,1.14f);
+        glEnd();
+    }
+    glPopAttrib();
+}
 
 MovingCarShadow movingCarShadow(const ParkingCarPose& pose) {
     const auto model = carModels[movingCarModel];
@@ -971,7 +1198,7 @@ void MovingParkingCar::draw(const ParkingCarPose& pose, float night) const {
     }
 }
 
-std::array<Footprint, 9> parkedCarFootprints(const StadiumLayout& layout) {
+std::array<Footprint, 6> parkedCarFootprints(const StadiumLayout& layout) {
     std::array<Footprint, std::size(parkedCars)> footprints{};
     const float scale = layout.parking.size.x / 20.0f;
     for (std::size_t i = 0; i < footprints.size(); ++i) {
@@ -1028,7 +1255,7 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
         addBoxCollider(ctx, operationsOrigin, operationsScale, box);
     }
     addBoxCollider(ctx, operationsOrigin, operationsScale,
-                   {{2.55f, 1.58f, 3.84f}, {4.50f, 2.92f, 0.32f}, palette::steel});
+                   broadcastVan);
     const float doorAngle = glm::radians(operationsDoorAngle);
     const glm::vec3 doorDirection{std::cos(doorAngle), 0.0f, -std::sin(doorAngle)};
     const auto doorSegment = glm::abs(doorDirection * (operationsDoorWidth / 3.0f)) +
@@ -1061,12 +1288,19 @@ void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& 
     drawParkingGround(layout.parking, facilities.wayfinding, asphalt);
     drawAccessRoad(facilities.wayfinding, layout.outerSize.x / 112.0f, asphalt);
     drawTiledGround(layout.serviceLane,.122f,palette::concrete,concrete,3.f);
+    const auto& operations = layout.operationsCenter;
+    const float scale = operations.size.x/operationsCenterSize.x;
+    const float bayFront = operations.center.y+operations.size.y*.5f;
+    const float laneEdge = layout.serviceLane.center.y-layout.serviceLane.size.y*.5f;
+    drawTiledGround({{operations.center.x+2.56f*scale,(bayFront+laneEdge)*.5f},
+                     {4.34f*scale,laneEdge-bayFront}},
+                    .122f,palette::concrete,concrete,3.f,200.f);
 }
 
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,
                     const StadiumTextures& textures) {
     drawParking(layout.parking, facilities.wayfinding);
-    drawOperationsCenter(layout.operationsCenter, textures);
+    drawOperationsCenter(layout.operationsCenter, textures, facilities.wayfinding);
     drawFanShop(layout.fanShop, facilities.wayfinding, textures);
     drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood, textures.concrete);
     drawPlaza(layout, facilities.wayfinding, facilities.entranceCanopy, textures.cloth, textures.wood);
@@ -1079,6 +1313,28 @@ void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facili
 
 void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
     if (showingNormals()) return;
+    {
+        const ScopedMatrix frame;
+        placeOperations(layout.operationsCenter);
+        const ScopedMaterial finish{polished};
+        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        const auto& operations = layout.operationsCenter;
+        const float scale = operations.size.x/operationsCenterSize.x;
+        const float front = operations.center.y+3.985f*scale;
+        drawBroadcastVanGlass((camera-glm::vec3{operations.center.x,0,operations.center.y})/scale);
+        glColor4f(.63f,.75f,.84f,.16f);
+        glNormal3f(0,0,camera.z >= front ? 1.f : -1.f);
+        glBegin(GL_QUADS);
+        glVertex3f(-2.92f,1.14f,3.985f);
+        glVertex3f(.30f,1.14f,3.985f);
+        glVertex3f(.30f,3.20f,3.985f);
+        glVertex3f(-2.92f,3.20f,3.985f);
+        glEnd();
+        glPopAttrib();
+    }
     const auto& shop = layout.fanShop;
     const float scale = shop.size.x / fanShopSize.x;
     const glm::vec3 origin{shop.center.x, 0, shop.center.y};
@@ -1136,9 +1392,9 @@ void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
 void drawParkingLenses(const Footprint& parking, bool rear, bool active) {
     const float scale = parking.size.x / 20.0f;
     Mesh lenses;
-    for (std::size_t i = 0; i < std::size(parkedCars); ++i) {
-        if ((i == 1 || i == 7) != active) continue;
-        const auto& car = parkedCars[i];
+    for (const auto& car : parkedCars) {
+        const bool lightsOn = car.row < 0 ? car.stall == 1 : car.stall == 4;
+        if (lightsOn != active) continue;
         const auto center = parkingStallCenter(parking, car.row, car.stall);
         const auto model = carModels[car.model];
         const float yaw = car.row > 0 ? 1.f : -1.f;
@@ -1166,7 +1422,6 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
             drawClerestories(halfWidth,halfDepth,2.55f,false,true);
         };
         clerestoryGlow(shop,8,5);
-        clerestoryGlow(layout.operationsCenter,6,4);
         const auto& office = layout.ticketOffice;
         const ScopedMatrix booth;
         glTranslatef(office.center.x,0,office.center.y);

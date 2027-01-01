@@ -30,10 +30,11 @@ public:
         roof_ = makeStadiumRoof(layout_, ctx, textures_.membrane);
         interior_ = makeStadiumInterior(layout_, textures_.adverts);
         bowl_ = makeSeatingBowl(layout_, ctx, textures_.adverts);
+        broadcastDish_.init();
         grounds_ = makeGrounds(layout_, ctx);
         facilities_ = makeFacilities(layout_, ctx);
         animatedFacilities_.init(ctx, layout_);
-        flags_.init(layout_);
+        flags_.init(layout_,facilities_.wayfinding);
         match_.init(layout_, pitch_, roof_.scoreFont);
         const auto ball = pitchPointInStadium(layout_, match_.ballPosition());
         crane_.init(layout_, ball);
@@ -68,6 +69,7 @@ public:
         flags_.update(frame.time);
         if (commands_.hood) tunnelHood_.toggle(1.0f);
         tunnelHood_.update(frame.dt);
+        broadcastSeconds_ = static_cast<float>(frame.time);
         animationPhase_ = static_cast<float>(std::fmod(frame.time, 120.0));
         const int seconds = static_cast<int>(std::fmod(frame.time, 121.0));
         if (seconds != clockSeconds_) {
@@ -93,6 +95,7 @@ public:
         coarseStrips_ = false;
         tunnelHood_ = {};
         animationPhase_ = 0;
+        broadcastSeconds_ = 0;
         clockSeconds_ = 0;
         updateScoreClock(roof_, 0);
         spotlightStudy_ = 0;
@@ -136,12 +139,20 @@ public:
         const ScopedMaterial base{matte};
         setShowingNormals(showNormals_);
         pavementList_.draw([&] { drawPavement(); });
+        const auto dish = broadcastDishFrame(layout_.operationsCenter,broadcastSeconds_);
         if (showShadows_) {
             drawStadiumShadows(layout_, grounds_, ctx.frame(), animatedFacilities_.parkingCar(),
                                animatedFacilities_.entryArm(layout_), glm::vec3(crane_.lensFrame()[3]),
-                               nightLight, hasStencil_);
+                               dish, nightLight, hasStencil_);
         }
         groundsList_.draw([&] { drawGrounds(); });
+        broadcastDish_.draw(dish);
+        const auto ball = match_.ballPosition();
+        const auto lens = glm::vec3(spidercam_.lensFrame()[3]);
+        const auto halfPitch = layout_.pitch.size*.5f;
+        drawBroadcastDisplays(layout_.operationsCenter,facilities_.wayfinding,roof_.scoreFont,
+                              glm::vec2{ball.x,ball.z}/halfPitch,glm::vec2{lens.x,lens.z}/halfPitch,
+                              celebration_.bayern(),celebration_.barcelona(),clockSeconds_,strength,nightLight);
         animatedFacilities_.draw(layout_, nightLight);
         flags_.draw();
         fountain_.draw();
@@ -231,6 +242,8 @@ private:
     SeatingBowl bowl_;
     StadiumGrounds grounds_;
     StadiumFacilities facilities_{};
+    BroadcastDish broadcastDish_;
+    float broadcastSeconds_ = 0.f;
     AnimatedFacilities animatedFacilities_;
     BroadcastCamera crane_;
     Spidercam spidercam_;

@@ -435,6 +435,8 @@ int main() try {
     walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});
     walk(ctx,{{43,-23},{43,-37},{54.9f,-37},{54.9f,-39}});
     walk(ctx,{{43,-23},{18.5f,-23}});
+    // Reach the open technical bay from the service lane beside the parked van.
+    walk(ctx,{{63.15f,-34.f},{63.15f,-38.4f}});
     for (float z : {44.285f,46.715f}) walk(ctx,{{-3,z},{-11.7f,z}});
     team12::ParkingTrip parking;
     parking.init(layout);
