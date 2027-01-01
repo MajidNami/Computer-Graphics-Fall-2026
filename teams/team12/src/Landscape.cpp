@@ -131,21 +131,16 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
     const float scale = layout.outerSize.x/112.f;
     const auto point = [scale](glm::vec2 p,float y) { return glm::vec3{p.x*scale,y,p.y*scale}; };
     auto& beds = grounds.planting;
-    const auto tree = [&](glm::vec2 p,bool tall,float ground = .10f) {
+    const auto tree = [&](glm::vec2 p) {
         const auto index = grounds.trees.size();
         const float growth = scale*(.94f + .055f*float((index*7)%3));
-        grounds.trees.push_back({p*scale,(tall ? 6.45f : 4.85f)*growth,
-            (tall ? 4.35f : 3.55f)*growth,(tall ? 2.35f : 1.85f)*growth,
-            (tall ? .30f : .23f)*growth,float(index*137%360),ground});
+        grounds.trees.push_back({p*scale,4.85f*growth,3.55f*growth,1.85f*growth,
+            .23f*growth,float(index*137%360)});
     };
     const auto border = [&](glm::vec2 a,glm::vec2 b,glm::vec2 c,glm::vec2 d) {
         addQuad(beds.edging,point(a,.012f),point(b,.012f),point(c,.10f),point(d,.10f));
     };
-    // A row of smaller street trees frames the drive without screening the entrance.
-    for (float x : {31.f,41.f,51.f,61.f}) {
-        tree({x,47.68f},false,.01f);
-    }
-    const auto plant = [&](int count,int trees,bool tall,bool walk,const auto& station) {
+    const auto plant = [&](int count,int groups,bool keepTrees,bool walk,const auto& station) {
         for (int i=0; i<count; ++i) {
             const auto a = station(float(i)/count), b = station(float(i+1)/count);
             const auto band = [&](Mesh& mesh,float l,float r,float y,float top) {
@@ -156,23 +151,11 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
             border(b.at(b.depth+.15f),a.at(a.depth+.15f),outerA,outerB);
             if (i == 0) border(a.at(a.depth+.15f),a.at(-.15f),a.inner,outerA);
             if (i+1 == count) border(b.at(-.15f),b.at(b.depth+.15f),outerB,b.inner);
-            // Dark bark under the clipped hedge, with a broad meadow behind.
+            // A bark strip borders the meadow.
             band(beds.mulch,0,1.12f,.10f,.10f);
             addQuad(beds.meadow,point(a.at(1.12f),.10f),point(b.at(1.12f),.10f),
                     point(outerB,.10f),point(outerA,.10f));
             grounds.gardens.push_back({a.inner*scale,outerA*scale,outerB*scale,b.inner*scale});
-            band(beds.hedge,.45f,.53f,.10f,.58f);
-            band(beds.hedge,.53f,.94f,.58f,.58f);
-            band(beds.hedge,.94f,1.02f,.58f,.10f);
-            const auto endCap = [&](const Station& s,bool first) {
-                const auto a0 = point(s.at(.45f),.10f), a1 = point(s.at(.53f),.58f);
-                const auto b0 = point(s.at(1.02f),.10f), b1 = point(s.at(.94f),.58f);
-                if (first) addQuad(beds.hedge,b0,a0,a1,b1);
-                else addQuad(beds.hedge,a0,b0,b1,a1);
-            };
-            if (!i) endCap(a,true);
-            if (i+1 == count) endCap(b,false);
-            // Tufts alternate with drifts of white and carmine perennials.
             for (int j=0;j<3;++j) {
                 const float fraction = (j+.5f)/3.f;
                 const Station s{glm::mix(a.inner,b.inner,fraction),
@@ -184,17 +167,6 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
                     const auto tip = base + lateral*(k*.27f) - across*(k ? .09f : .02f) + glm::vec3{0,k ? .27f : .38f,0};
                     addTriangle(beds.sedges,base+lateral*.105f,base-lateral*.105f,tip);
                 }
-                if (j==1) continue;
-                auto& flowers = (i/2)%2 ? beds.white : beds.red;
-                const auto head = base + glm::vec3{0,.32f,0};
-                const auto peak = head + glm::vec3{0,.09f,0};
-                const auto left = head-lateral*.16f, right = head+lateral*.16f;
-                const auto lip = head-across*.16f-glm::vec3{0,.075f,0};
-                addTriangle(flowers,left,lip,peak);
-                addTriangle(flowers,lip,right,peak);
-                const auto back = head+across*.12f;
-                addTriangle(flowers,right,back,peak);
-                addTriangle(flowers,back,left,peak);
             }
             if (walk) {
                 const auto left = a.at(a.depth+.19f), right = b.at(b.depth+.19f);
@@ -203,11 +175,11 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
                 grounds.walkway.push_back({left*scale,farA*scale,farB*scale,right*scale});
             }
         }
-        for (int i=0;i<trees;++i) {
-            const auto s = station((i+.65f)/(trees+.3f));
-            tree(s.at(1.12f+(s.depth-1.12f)*.53f),tall);
-            if (i == 0 || i+1 == trees) continue;
-            // Small understorey groups on the grass side of the trunk line.
+        for (int i=0;i<groups;++i) {
+            const auto s = station((i+.65f)/(groups+.3f));
+            if (keepTrees) tree(s.at(1.12f+(s.depth-1.12f)*.53f));
+            if (i == 0 || i+1 == groups) continue;
+            // Small understorey groups on the meadow side of the bed.
             for (int j : {-1,1}) {
                 const auto offset = glm::vec2{-s.outward.y,s.outward.x}*(j*.58f);
                 const auto p = point(s.at(s.depth-.91f)+offset,.10f);
@@ -236,7 +208,7 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
             return Station{center/scale + innerEdge*unit,unit,
                            1.45f+width*std::sin(glm::pi<float>()*t)};
         };
-        plant(count,trees,true,walk,station);
+        plant(count,trees,false,walk,station);
         for (int i=0;i<count;i+=3) {
             const auto s = station((i+.5f)/count);
             grounds.pathLights.push_back({s.at(-.72f)*scale,0,scale,.106f});
@@ -272,15 +244,10 @@ void plantGardens(StadiumGrounds& grounds, const StadiumLayout& layout) {
     arc(22,38,3.8f,6,2,false);
     // Two matching bow-shaped groves beside the parking and shop walks.
     for (float z : {-6.9f,7.f}) {
-        plant(9,3,false,false,[=](float t) {
+        plant(9,3,true,false,[=](float t) {
             const float bow = std::sin(glm::pi<float>()*t);
             return Station{{66.25f-19.8f*t,z-1.55f*bow},{0,1},1.55f+(z<0?3.25f:6.5f)*bow};
         });
-    }
-    // Include height in the UVs so the vertical hedge faces also carry leaf detail.
-    for (auto& face : beds.hedge) for (auto& v : face.vertices) {
-        const auto p = v.position;
-        v.uv = glm::vec2{p.x+p.y,p.z-p.y}/1.2f;
     }
     mapGroundUv(beds.meadow,4.f);
     mapGroundUv(beds.mulch,.82f);
@@ -539,7 +506,6 @@ void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grou
         vertex.uv = {vertex.position.x/4.f,-vertex.position.z/4.f};
     drawTexturedMesh(grass, palette::ground, lawnTexture);
     const auto& beds = grounds.planting;
-    drawTexturedMesh(beds.hedge,foliage,lawnTexture,{.60f,.86f,.67f});
     drawTexturedMesh(beds.walk,palette::paving,pavingTexture,{.89f,.89f,.87f});
     drawTexturedMesh(beds.edging,palette::concrete,concrete,{.76f,.73f,.68f});
     drawTexturedMesh(beds.meadow,lawn,lawnTexture,{1.09f,1.16f,.98f});
@@ -608,8 +574,6 @@ void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, G
     const auto& beds = grounds.planting;
     drawMesh(beds.shrubs,{.27f,.43f,.17f});
     drawMesh(beds.sedges,{.44f,.56f,.22f});
-    drawMesh(beds.red,{.81f,.065f,.105f});
-    drawMesh(beds.white,ivory);
     for (const auto& tree : grounds.trees) drawTree(tree, layout.plot);
     drawObjects(grounds.bins,drawPlazaBin);
     drawObjects(grounds.pathLights,[] {

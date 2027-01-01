@@ -22,7 +22,7 @@ struct LandscapeTree {
 };
 
 struct PlantingMeshes {
-    Mesh walk, edging, mulch, meadow, hedge, shrubs, sedges, red, white;
+    Mesh walk, edging, mulch, meadow, shrubs, sedges;
 };
 
 struct StadiumGrounds {
