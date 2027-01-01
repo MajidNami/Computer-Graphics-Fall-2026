@@ -33,7 +33,7 @@ struct StadiumFacilities {
     Canopy entranceCanopy;
 };
 
-std::array<Footprint, 9> parkedCarFootprints(const StadiumLayout& layout);
+std::array<Footprint, 7> parkedCarFootprints(const StadiumLayout& layout);
 StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& ctx);
 void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& facilities, GLuint asphalt, GLuint concrete);
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,
