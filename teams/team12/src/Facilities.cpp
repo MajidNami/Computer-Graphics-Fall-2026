@@ -8,11 +8,13 @@
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 #include <citylab/Shapes.h>
 
 #include "Geometry.h"
 #include "Plaza.h"
 #include "Landscape.h"
+#include "Roof.h"
 
 namespace team12 {
 namespace {
@@ -902,8 +904,9 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
     drawBox({-4.05f,2.93f,3.84f},{2.30f,.64f,.32f},palette::facadeWhite);
     for (float x : {-2.92f,-1.31f,.30f,4.80f})
         drawBox({x,2.16f,3.92f},{.10f,2.06f,.23f},palette::steel);
-    drawWayfinding(signs,Wayfinding::Broadcast,{-.55f,3.59f,4.158f},8.15f,.47f,false);
     drawWayfinding(signs,Wayfinding::TechnicalBay,{2.56f,2.93f,3.99f},3.55f,.33f,false);
+
+    drawBox({2.55f,4.40f,1.65f},{.25f,.82f,.25f},palette::steel);
 
     // The shutter is parked overhead, leaving the vehicle and kit visible.
     drawBox({2.56f,3.07f,3.31f},{4.34f,.22f,1.19f},palette::steel);
@@ -911,6 +914,9 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
     drawVerticalPanel({2.55f,1.48f,2.598f},1.81f,.48f,windowGlass);
     drawVerticalPanel({2.55f,.77f,2.599f},1.92f,.20f,palette::facadeRed);
     drawWayfinding(signs,Wayfinding::TechnicalBay,{2.55f,.78f,2.600f},1.32f,.17f,false);
+    drawVerticalPanel({2.55f,.38f,2.598f},1.87f,.15f,graphite);
+    for (float x : {1.79f,3.31f})
+        drawVerticalPanel({x,.56f,2.598f},.32f,.14f,palette::facadeWhite);
     for (float x : {1.47f,3.63f}) for (float z : {-1.55f,1.57f})
         drawBox({x,.30f,z},{.23f,.42f,.53f},graphite);
     drawBox({4.48f,.64f,-2.46f},{.98f,1.04f,.97f},graphite);
@@ -936,6 +942,121 @@ void drawOperationsCenter(const Footprint& operations, const StadiumTextures& te
 }
 
 }  // namespace
+
+glm::mat4 broadcastDishFrame(const Footprint& operations, float seconds) {
+    const float scale = operations.size.x/operationsCenterSize.x;
+    glm::mat4 frame{1.f};
+    frame = glm::translate(frame,{operations.center.x,0,operations.center.y});
+    frame = glm::scale(frame,glm::vec3{scale});
+    frame = glm::translate(frame,{2.55f,4.86f,1.65f});
+    frame = glm::rotate(frame,glm::radians(48.f*std::sin(seconds*.27f)),{0,1,0});
+    return glm::rotate(frame,glm::radians(59.f+10.f*std::sin(seconds*.41f)),{1,0,0});
+}
+
+void BroadcastDish::init() {
+    constexpr int slices = 16, radialSteps = 4;
+    const auto point = [](int ring, int slice) -> SurfaceVertex {
+        const float u = float(ring)/radialSteps;
+        const auto radial = ovalPoint({1,1},glm::two_pi<float>()*(slice%slices)/slices);
+        const float slope = 2.f*broadcastDishRim*u/broadcastDishRadius;
+        return {{radial.x*u*broadcastDishRadius,broadcastDishRim*u*u,radial.y*u*broadcastDishRadius},
+                glm::normalize(glm::vec3{-slope*radial.x,1,-slope*radial.y})};
+    };
+    for (int i = 0; i < slices; ++i) {
+        addSmoothTriangle(reflector_,point(0,i),point(1,i+1),point(1,i));
+        for (int ring = 1; ring < radialSteps; ++ring) {
+            const auto a = point(ring,i), b = point(ring,i+1);
+            const auto c = point(ring+1,i+1), d = point(ring+1,i);
+            addSmoothTriangle(reflector_,a,b,c);
+            addSmoothTriangle(reflector_,a,c,d);
+        }
+        addTriangle(reflector_,{0,-.14f,0},point(radialSteps,i).position,point(radialSteps,i+1).position);
+    }
+    reflectorList_.compile([&] { drawMesh(reflector_,palette::facadeWhite); });
+}
+
+void BroadcastDish::draw(const glm::mat4& pose) const {
+    const ScopedMatrix frame;
+    glMultMatrixf(&pose[0][0]);
+    const ScopedMaterial finish{semiGloss};
+    if (showingNormals()) drawMesh(reflector_,palette::facadeWhite);
+    else reflectorList_.draw([&] { drawMesh(reflector_,palette::facadeWhite); });
+    drawBox({0,.28f,0},{.05f,.58f,.05f},palette::steel);
+    drawBox({0,.59f,0},{.13f,.12f,.13f},graphite);
+}
+
+void drawBroadcastDisplays(const Footprint& operations, GLuint signs, GLuint font,
+                           glm::vec2 ball, glm::vec2 camera, int home, int away,
+                           int clockSeconds, float goal, float night) {
+    if (showingNormals()) return;
+    const ScopedMatrix frame;
+    placeOperations(operations);
+    {
+        const ScopedMaterial face{emissive,glm::vec3{.52f,.49f,.48f}*night};
+        drawWayfinding(signs,Wayfinding::Broadcast,{-.55f,3.59f,4.158f},8.15f,.47f,false);
+    }
+    {
+        const ScopedMaterial room{emissive,glm::vec3{.34f,.26f,.17f}*night};
+        drawVerticalPanel({-1.75f,3.34f,-2.7f},3.0f,.08f,{.77f,.69f,.54f});
+    }
+    const ScopedMaterial screen{emissive,glm::vec3{.58f,.66f,.72f}*(.24f+.45f*night)};
+    drawVerticalPanel({-2.66f,1.35f,-1.579f},1.35f,.53f,{.04f,.16f,.13f});
+    drawVerticalPanel({-.84f,1.35f,-1.579f},1.35f,.53f,
+                      glm::mix(glm::vec3{.045f,.11f,.17f},glm::vec3{.44f,.045f,.09f},goal));
+    drawWayfinding(signs,goal > .1f ? Wayfinding::Matchday : Wayfinding::Broadcast,
+                   {-1.75f,2.38f,-3.644f},2.9f,.72f,false);
+
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT);
+    glDisable(GL_LIGHTING);
+    const auto field = [](glm::vec2 uv) {
+        uv = glm::clamp(uv,glm::vec2{-1},glm::vec2{1});
+        return glm::vec3{-2.66f+uv.x*.55f,1.35f+uv.y*.19f,-1.572f};
+    };
+    const auto vertex = [&](glm::vec2 p) { const auto v = field(p); glVertex3fv(&v.x); };
+    glColor3f(.44f,.74f,.66f);
+    glBegin(GL_LINE_LOOP);
+    for (glm::vec2 p : {glm::vec2{-1,-1},{1,-1},{1,1},{-1,1}}) vertex(p);
+    glEnd();
+    glBegin(GL_LINES);
+    vertex({0,-1}); vertex({0,1});
+    glColor3f(.42f,.81f,.99f);
+    vertex(camera); vertex(ball);
+    glEnd();
+    const auto marker = field(ball);
+    glColor3f(1,.91f,.46f);
+    glBegin(GL_QUADS);
+    for (glm::vec2 d : {glm::vec2{-.025f,-.025f},{.025f,-.025f},{.025f,.025f},{-.025f,.025f}})
+        glVertex3f(marker.x+d.x,marker.y+d.y,marker.z+.001f);
+    glEnd();
+
+    if (font) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D,font);
+        glEnable(GL_ALPHA_TEST);
+        glAlphaFunc(GL_GREATER,.5f);
+        glColor3f(.88f,.94f,1.f);
+        const auto digit = [](int n) { return char('0'+n%10); };
+        const int minutes = 88+clockSeconds/60, seconds = clockSeconds%60;
+        const char score[]{digit(home/10),digit(home),'-',digit(away/10),digit(away)};
+        const char clock[]{digit(minutes/10),digit(minutes),':',digit(seconds/10),digit(seconds)};
+        const auto text = [](const char (&line)[5],float y) {
+            float x = -1.31f;
+            for (char c : line) {
+                const auto uv = stadiumGlyphRegion(c);
+                glTexCoord2f(uv.x,uv.y); glVertex3f(x,y,-1.57f);
+                glTexCoord2f(uv.z,uv.y); glVertex3f(x+.15f,y,-1.57f);
+                glTexCoord2f(uv.z,uv.w); glVertex3f(x+.15f,y+.16f,-1.57f);
+                glTexCoord2f(uv.x,uv.w); glVertex3f(x,y+.16f,-1.57f);
+                x += .20f;
+            }
+        };
+        glBegin(GL_QUADS);
+        text(score,1.36f);
+        text(clock,1.14f);
+        glEnd();
+    }
+    glPopAttrib();
+}
 
 MovingCarShadow movingCarShadow(const ParkingCarPose& pose) {
     const auto model = carModels[movingCarModel];
@@ -1074,6 +1195,13 @@ void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& 
     drawParkingGround(layout.parking, facilities.wayfinding, asphalt);
     drawAccessRoad(facilities.wayfinding, layout.outerSize.x / 112.0f, asphalt);
     drawTiledGround(layout.serviceLane,.122f,palette::concrete,concrete,3.f);
+    const auto& operations = layout.operationsCenter;
+    const float scale = operations.size.x/operationsCenterSize.x;
+    const float bayFront = operations.center.y+operations.size.y*.5f;
+    const float laneEdge = layout.serviceLane.center.y-layout.serviceLane.size.y*.5f;
+    drawTiledGround({{operations.center.x+2.56f*scale,(bayFront+laneEdge)*.5f},
+                     {4.34f*scale,laneEdge-bayFront}},
+                    .122f,palette::concrete,concrete,3.f,200.f);
 }
 
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,

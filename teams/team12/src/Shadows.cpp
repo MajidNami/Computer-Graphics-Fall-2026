@@ -243,7 +243,7 @@ std::vector<Polygon> clipToPaving(const std::vector<Polygon>& shadows,
 
 void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& grounds, const citylab::Frame& frame,
                         const ParkingCarPose& car, const std::array<glm::vec3,2>& entryArm,
-                        glm::vec3 craneHead, float night, bool hasStencil) {
+                        glm::vec3 craneHead, const glm::mat4& dish, float night, bool hasStencil) {
     const float scale = layout.outerSize.x / 112.0f;
     const auto pavement = pavingReceivers(layout, grounds, true);
     const auto concourse = pavingReceivers(layout, grounds, false);
@@ -294,7 +294,13 @@ void drawStadiumShadows(const StadiumLayout& layout, const StadiumGrounds& groun
         for (auto& p : shell) p = stadiumPoint(p);
         addProxy(shadows, shell, layout.roofHeight, 0.0f, matrix, layout, light);
         box(layout.fanShop, 4.2f*scale);
-        box(layout.operationsCenter, 4.0f*scale);
+        box(layout.operationsCenter,4.0f*scale);
+        Polygon reflector;
+        for (int i = 0; i < 8; ++i) {
+            const auto p = ovalPoint(glm::vec2{broadcastDishRadius},glm::two_pi<float>()*i/8);
+            reflector.push_back(project(matrix,glm::vec3(dish*glm::vec4{p.x,broadcastDishRim,p.y,1})));
+        }
+        addSilhouette(shadows,std::move(reflector),layout,light);
         box(layout.ticketOffice, 3.0f*scale);
         for (float side : {-1.f,1.f}) {
             const auto p = layout.entrancePortal.center + glm::vec2{side*(layout.plot.gateWidth*.5f+.5f),0};
