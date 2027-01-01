@@ -22,18 +22,18 @@ Each pair uses the same fixed camera and time in CityLab. Match views were captu
 
 | View | Before | After |
 | --- | --- | --- |
-| Street-level gate | [Before](before-street.png) | [After](after-street.png) |
-| Entrance plaza | [Before](before-plaza.png) | [After](after-plaza.png) |
-| Ticket office and queues | [Before](before-tickets.png) | [After](after-tickets.png) |
-| Ticket waiting court | [Before](before-waiting.png) | [After](after-waiting.png) |
-| Fan shop interior | [Before](before-shop-interior.png) | [After](after-shop-interior.png) |
-| Fan shop storefront | [Before](before-storefront.png) | [After](after-storefront.png) |
-| Parking | [Before](before-parking.png) | [After](after-parking.png) |
-| Exterior aerial | [Before](before-aerial.png) | [After](after-aerial.png) |
-| Exterior during a goal | [Before](before-aerial-goal.png) | [After](after-aerial-goal.png) |
-| Stadium before the goal | [Before](before-match-before.png) | [After](after-match-before.png) |
-| Stadium during the goal | [Before](before-match-goal.png) | [After](after-match-goal.png) |
-| Stadium after recovery | [Before](before-match-recovered.png) | [After](after-match-recovered.png) |
+| Street-level gate | [Before](before-street.jpg) | [After](after-street.jpg) |
+| Entrance plaza | [Before](before-plaza.jpg) | [After](after-plaza.jpg) |
+| Ticket office and queues | [Before](before-tickets.jpg) | [After](after-tickets.jpg) |
+| Ticket waiting court | [Before](before-waiting.jpg) | [After](after-waiting.jpg) |
+| Fan shop interior | [Before](before-shop-interior.jpg) | [After](after-shop-interior.jpg) |
+| Fan shop storefront | [Before](before-storefront.jpg) | [After](after-storefront.jpg) |
+| Parking | [Before](before-parking.jpg) | [After](after-parking.jpg) |
+| Exterior aerial | [Before](before-aerial.jpg) | [After](after-aerial.jpg) |
+| Exterior during a goal | [Before](before-aerial-goal.jpg) | [After](after-aerial-goal.jpg) |
+| Stadium before the goal | [Before](before-match-before.jpg) | [After](after-match-before.jpg) |
+| Stadium during the goal | [Before](before-match-goal.jpg) | [After](after-match-goal.jpg) |
+| Stadium after recovery | [Before](before-match-recovered.jpg) | [After](after-match-recovered.jpg) |
 
 ## Verification
 

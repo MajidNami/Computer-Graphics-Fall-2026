@@ -1,3 +1,5 @@
+#include "Materials.h"
+#include <citylab/Shapes.h>
 #include "BroadcastCamera.h"
 
 #include <cmath>
@@ -47,9 +49,16 @@ void drawBoom() {
 
 void drawHead() {
     drawBox({0.0f, 0.0f, 0.0f}, {0.74f, 0.34f, 0.48f}, dark);
-    drawBox({0.47f, 0.0f, 0.0f}, {0.32f, 0.27f, 0.32f}, dark);
-    drawBox({0.638f, 0.0f, 0.0f}, {0.018f, 0.19f, 0.21f}, {0.16f, 0.57f, 0.73f});
-    drawBox({-0.18f, 0.22f, 0.06f}, {0.16f, 0.12f, 0.16f}, {1.0f, 0.14f, 0.14f});
+    drawBox({.44f,0,0}, {.18f,.29f,.33f}, dark);
+    const ScopedMatrix lens;
+    glTranslatef(.51f,0,0);
+    glRotatef(-90,0,0,1);
+    glColor3fv(&dark.x);
+    citylab::shapes::cylinder(.113f,.12f,10,false);
+    glTranslatef(0,.121f,0);
+    const ScopedMaterial finish{polished};
+    glColor3f(.16f,.49f,.67f);
+    citylab::shapes::disk(.11f,10);
 }
 
 }  // namespace
@@ -93,7 +102,7 @@ glm::mat4 BroadcastCamera::lensFrame() const {
     return lensParentFrame() * head_;
 }
 
-void BroadcastCamera::draw() const {
+void BroadcastCamera::draw(float night) const {
     const ScopedMatrix base;
     glTranslatef(origin_.x, origin_.y, origin_.z);
     glScalef(scale_, scale_, scale_);
@@ -111,6 +120,8 @@ void BroadcastCamera::draw() const {
     glTranslatef(headPivot.x, headPivot.y, headPivot.z);
     glMultMatrixf(glm::value_ptr(head_));
     headList_.draw(drawHead);
+    const ScopedMaterial tally{emissive, glm::vec3{.85f,.033f,.022f} * night};
+    drawBox({-.18f,.22f,.06f}, {.16f,.12f,.16f}, {1,.14f,.14f});
 }
 
 }  // namespace team12

@@ -10,7 +10,7 @@ public:
     void init(const StadiumLayout& layout, glm::vec3 ballPosition);
     void update(float dt, glm::vec3 ballPosition, bool toggleCruise = false);
     void reset(glm::vec3 ballPosition);
-    void draw(bool showCurve) const;
+    void draw(bool showCurve, float night) const;
 
     float pathLength() const { return path_.length(); }
     const glm::mat4& lensFrame() const { return lensFrame_; }

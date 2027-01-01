@@ -1,5 +1,6 @@
 #include <citylab/CityLab.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <utility>
@@ -11,6 +12,14 @@
 #include "Structures.h"
 #include "Mechanisms.h"
 #include "Bonus.h"
+#include "TurbineMotion.h"
+#include "SiteMotion.h"
+#include "InspectionPath.h"
+#include "WindParticles.h"
+#include "Bird.h"
+#include "GateWorks.h"
+#include "BuildingDoors.h"
+#include "En1Solar.h"
 
 namespace team26 {
 using namespace citylab;
@@ -119,7 +128,8 @@ public:
         buildFurnitureLayout();
         buildTurbineLayout();
         bladeExhibit_ = {{gateWidth_ * 0.5f + 7.0f, 0.0f, halfDepth_ * 0.62f}, 0.0f, 1.0f};
-        solarRoot_ = {{gateWidth_ * 0.5f + 7.0f, kSolarRootHeight, 9.0f}, 0.0f, 1.0f};
+        solarRoot_ = {{10.0f, 0.0f, 9.2f}, 0.0f, 1.0f};
+        surfaces_.push_back({{10.1f, 0.02f, 9.2f}, {9.6f, 7.8f}, {0.56f, 0.51f, 0.39f}});
         solarSupports_ = prepareSolarSupports();
         vertexMarker_ = glm::vec3(placementMatrix(solarRoot_) * glm::vec4(kHandCalculatedVertex, 1.0f));
         buildFeatureLayout();
@@ -131,12 +141,64 @@ public:
                                    placementMatrix(Placement{turbine.position, turbine.yaw, 1.0f});
             beacons_.push_back(glm::vec3(root * glm::vec4(aviationBeaconLocal(turbine), 1.0f)));
         }
+        turbineMotion_.capture(turbines_);
+        siteMotion_.reset();
+        initInspectionPath(path_, halfWidth_, halfDepth_, gateWidth_);
+        loadCameraKeyframes(path_, ctx);
+        initWindParticles(particles_, halfWidth_, halfDepth_);
+        bird_.reset(turbines_[0]);
+        gate_.init(halfDepth_, buildings_[3].root.position);
+        doors_.init(buildings_[0].root.position, buildings_[2].root.position);
+        applyMotion();
+        refreshBeacons();
         registerColliders(ctx);
-        // Bonus 1: everything that never changes is recorded once.
+        // Static parts only. Anything that moves is drawn after the list.
         staticList_ = glGenLists(1);
         glNewList(staticList_, GL_COMPILE);
         drawStaticScene();
         glEndList();
+    }
+
+    void update(const Frame& frame) override {
+        turbineMotion_.advance(frame.dt, turbines_);
+        siteMotion_.advance(frame.dt, frame.time);
+        for (auto& turbine : turbines_) turbine.hatchAngle = siteMotion_.hatch.value;
+        updateInspectionPath(path_, frame);
+        updateWindParticles(particles_, frame, turbineMotion_.nacelle.value);
+        bird_.advance(frame.dt, turbines_[0], frame.daylight);
+        gate_.advance(frame.dt);
+        doors_.advance(frame.dt);
+        camera_ = frame.cameraPosition;
+        officeFan_ += 32.0f * frame.dt;
+        if (officeFan_ > 360.0f) officeFan_ -= 360.0f;
+        refreshBeacons();
+    }
+
+    void reset() override {
+        turbineMotion_.restoreHomes(turbines_);
+        turbineMotion_.reset();
+        siteMotion_.reset();
+        resetInspectionPath(path_);
+        resetWindParticles(particles_);
+        bird_.reset(turbines_[0]);
+        gate_.reset();
+        doors_.reset();
+        officeFan_ = 0.0f;
+        applyMotion();
+        refreshBeacons();
+    }
+
+    void onKey(int key) override {
+        if (key == 'b') {
+            const glm::vec3 lever{gate_.booth.x - 0.35f, 1.15f, gate_.booth.z + 0.15f};
+            const float toBooth = glm::length(camera_ - lever);
+            const float toCabinet = glm::length(camera_ - glm::vec3(gate_.cabinet.x, 1.1f, gate_.cabinet.z));
+            const float nearestGate = std::min(toBooth, toCabinet);
+            if (!doors_.press(camera_, nearestGate)) gate_.press(camera_);
+            return;
+        }
+        onSiteKey(siteMotion_, key);
+        onInspectionKey(path_, key);
     }
 
     void draw(const Context& ctx) const override {
@@ -146,6 +208,14 @@ public:
         } else {
             drawStaticScene();
         }
+        drawFarm();
+        drawSiteMotion(siteMotion_, ctx.frame().time);
+        drawInspectionPath(path_);
+        drawWindParticles(particles_);
+        drawBirdAndNest(bird_, turbines_[0], ctx.frame().time);
+        drawOfficeMotion(ctx.frame().time);
+        drawGateWorks(gate_);
+        drawBuildingDoors(doors_);
         drawLampHeads(night);  // the parts that change with the time of day
         drawLampGlow(night, ctx.frame().cameraPosition);
         drawBeacons(static_cast<float>(ctx.frame().time), ctx.frame().cameraPosition);
@@ -158,9 +228,10 @@ private:
         drawFurniture();
         drawLearningExhibits();
         drawFeatures();
-        drawFarm();
         drawBuildings();
+        drawParkedCars();
         drawSiteDetails();
+        drawBooth(gate_.booth);
         drawVertexMarker(vertexMarker_);
     }
 
@@ -318,12 +389,14 @@ private:
 
     void buildSites() {
         const float x = halfWidth_ * kBuildingXFraction;
-        const float frontZ = halfDepth_ * 0.62f;
+        const float roadFace = (halfDepth_ - 8.0f) - kRoadWidth * 0.5f - 1.1f;
+        const float staffZ = roadFace - 6.0f;
+        const float chiefZ = roadFace - 5.0f;
         const float serviceZ = halfDepth_ * 0.12f;
         buildings_ = {{
-            {Placement{{-x, 0.0f, frontZ}}, {14.0f, 12.0f}},
+            {Placement{{-x, 0.0f, staffZ}}, {14.0f, 12.0f}},
             {Placement{{-x, 0.0f, serviceZ}}, {16.0f, 12.0f}},
-            {Placement{{ x, 0.0f, frontZ}}, {14.0f, 10.0f}},
+            {Placement{{ x, 0.0f, chiefZ}}, {14.0f, 10.0f}},
             {Placement{{ x, 0.0f, serviceZ}}, {14.0f, 12.0f}}
         }};
         for (const auto& site : buildings_) {
@@ -334,8 +407,26 @@ private:
             for (float candidate : crossRoadZ_) {
                 if (candidate >= doorZ && candidate < roadZ) roadZ = candidate;
             }
-            surfaces_.push_back({{p.x, kPavingY, (doorZ + roadZ) * 0.5f},
-                                 {3.0f, roadZ - doorZ}, kPavingColor});
+            addPavingUpToRoad(p.x, 3.0f, doorZ, roadZ);
+        }
+        addParking(buildings_[0].root.position.x,
+                   buildings_[0].root.position.z - buildings_[0].footprint.y * 0.5f, true);
+        addParking(buildings_[2].root.position.x,
+                   buildings_[2].root.position.z - buildings_[2].footprint.y * 0.5f, false);
+    }
+
+    void addParking(float centerX, float buildingBackZ, bool leftSide) {
+        (void)leftSide;
+        const float roadEdge = 22.0f;  // rear edge of the cross road at z = 20
+        const float nearZ = roadEdge;
+        const float farZ = buildingBackZ - 0.20f;
+        if (farZ - nearZ < 3.0f) return;
+        const float depth = farZ - nearZ;
+        const float z = (nearZ + farZ) * 0.5f;
+        surfaces_.push_back({{centerX, 0.022f, z}, {12.4f, depth}, {0.42f, 0.43f, 0.41f}});
+        for (int i = 0; i < 5; ++i) {
+            const float x = centerX - 6.0f + i * 3.0f;
+            surfaces_.push_back({{x, 0.045f, z}, {0.07f, depth - 0.15f}, {0.93f, 0.93f, 0.9f}});
         }
     }
 
@@ -395,7 +486,11 @@ private:
 
         glPushMatrix();
         applyPlacement(solarRoot_);
-        drawSolarStation(solarSupports_);
+        for (float x : {-2.45f, 2.45f}) {
+            for (float z : {-1.85f, 1.85f}) {
+                en1::drawPanelRack({x, en1::kPanelHeight, z}, 0.0f, 1.0f);
+            }
+        }
         glPopMatrix();
     }
 
@@ -476,9 +571,65 @@ private:
                 for (float candidate : crossRoadZ_) {
                     if (candidate >= frontOfBase && candidate < roadZ) roadZ = candidate;
                 }
-                surfaces_.push_back({{turbine.position.x, kPavingY, (frontOfBase + roadZ) * 0.5f},
-                                     {2.0f, roadZ - frontOfBase}, kPavingColor});
+                addPavingUpToRoad(turbine.position.x, 2.0f, frontOfBase, roadZ);
             }
+        }
+    }
+
+    // Pale paving stops at the near edge of the road instead of running onto it.
+    void addPavingUpToRoad(float x, float width, float fromZ, float roadCenterZ) {
+        const float edge = roadCenterZ - kRoadWidth * 0.5f;
+        if (edge - fromZ < 0.08f) return;
+        surfaces_.push_back({{x, kPavingY, (fromZ + edge) * 0.5f},
+                             {width, edge - fromZ}, kPavingColor});
+    }
+
+    void drawParkedCars() const {
+        const auto place = [](float x, float z, int colour) {
+            glPushMatrix();
+            glTranslatef(x, 0.02f, z);
+            glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
+            drawServiceVehicle(colour);
+            glPopMatrix();
+        };
+        const auto& staff = buildings_[0];
+        const auto& chief = buildings_[2];
+        const auto padZ = [](float back) {
+            const float nearZ = 22.0f;
+            const float farZ = back - 0.20f;
+            return (nearZ + farZ) * 0.5f;
+        };
+        const float staffZ = padZ(staff.root.position.z - staff.footprint.y * 0.5f);
+        const float chiefZ = padZ(chief.root.position.z - chief.footprint.y * 0.5f);
+        place(staff.root.position.x - 4.5f, staffZ, 0);
+        place(staff.root.position.x - 1.5f, staffZ, 4);
+        place(chief.root.position.x - 1.5f, chiefZ, 1);
+        place(chief.root.position.x + 1.5f, chiefZ, 5);
+    }
+
+    void drawOfficeMotion(double time) const {
+        glPushMatrix();
+        applyPlacement(buildings_[2].root);
+        drawOfficeFan(officeFan_);
+        drawCigaretteSmoke(time);
+        glPopMatrix();
+    }
+
+    void applyMotion() {
+        for (auto& turbine : turbines_) turbine.hatchAngle = siteMotion_.hatch.value;
+    }
+
+    void refreshBeacons() {
+        beacons_.clear();
+        const glm::mat4 farm = placementMatrix(farmRoot_);
+        for (const auto& turbine : turbines_) {
+            glm::vec3 local = aviationBeaconLocal(turbine);
+            const float a = glm::radians(turbine.nacelleYaw);
+            const float c = std::cos(a);
+            const float s = std::sin(a);
+            const glm::vec3 turned(c * local.x + s * local.z, local.y, -s * local.x + c * local.z);
+            const glm::mat4 root = farm * placementMatrix(Placement{turbine.position, turbine.yaw, 1.0f});
+            beacons_.push_back(glm::vec3(root * glm::vec4(turned, 1.0f)));
         }
     }
 
@@ -514,7 +665,21 @@ private:
             const glm::mat4 root = placementMatrix(site.root);
             const glm::vec2 half = site.footprint * 0.5f;
             addLocalCollider(ctx, root, {-half.x, 0.0f, -half.y}, {half.x, 0.18f, half.y});
-            if (i < kBodyMin.size()) addLocalCollider(ctx, root, kBodyMin[i], kBodyMax[i]);
+            if (i == 1) addLocalCollider(ctx, root, kBodyMin[1], kBodyMax[1]);
+            if (i == 0) {
+                addLocalCollider(ctx, root, {-6.2f, 0.18f, -4.9f}, {6.2f, 7.18f, -4.55f});
+                addLocalCollider(ctx, root, {-6.2f, 0.18f, -4.9f}, {-5.85f, 7.18f, 3.7f});
+                addLocalCollider(ctx, root, {5.85f, 0.18f, -4.9f}, {6.2f, 7.18f, 3.7f});
+                addLocalCollider(ctx, root, {-6.2f, 0.18f, 3.40f}, {-0.82f, 7.18f, 3.70f});
+                addLocalCollider(ctx, root, {0.82f, 0.18f, 3.40f}, {6.2f, 7.18f, 3.70f});
+            }
+            if (i == 2) {
+                addLocalCollider(ctx, root, {-6.0f, 0.18f, -4.2f}, {6.0f, 3.08f, -3.85f});
+                addLocalCollider(ctx, root, {-6.0f, 0.18f, -4.2f}, {-5.65f, 3.08f, 2.85f});
+                addLocalCollider(ctx, root, {5.65f, 0.18f, -4.2f}, {6.0f, 3.08f, 2.85f});
+                addLocalCollider(ctx, root, {-6.0f, 0.18f, 2.58f}, {-0.82f, 3.08f, 2.88f});
+                addLocalCollider(ctx, root, {0.82f, 0.18f, 2.58f}, {6.0f, 3.08f, 2.88f});
+            }
             if (i == 0 || i == 2) {
                 const float columnX = i == 0 ? 1.75f : 2.1f;
                 const float columnZ = i == 0 ? 5.3f : 4.5f;
@@ -530,6 +695,14 @@ private:
                 }
                 addLocalCollider(ctx, root, {-1.0f, 0.2f, 3.2f}, {1.0f, 1.6f, 4.3f});
             }
+        }
+        {
+            const glm::vec3 b = gate_.booth;
+            addLocalCollider(ctx, glm::mat4(1.0f), {b.x - 1.2f, 0.0f, b.z + 0.95f}, {b.x + 1.2f, 2.3f, b.z + 1.1f});
+            addLocalCollider(ctx, glm::mat4(1.0f), {b.x - 1.2f, 0.0f, b.z - 1.1f}, {b.x - 1.05f, 2.3f, b.z + 1.1f});
+            addLocalCollider(ctx, glm::mat4(1.0f), {b.x + 1.05f, 0.0f, b.z - 1.1f}, {b.x + 1.2f, 2.3f, b.z + 1.1f});
+            addLocalCollider(ctx, glm::mat4(1.0f), {b.x - 1.2f, 0.0f, b.z - 1.1f}, {b.x - 0.50f, 2.3f, b.z - 0.95f});
+            addLocalCollider(ctx, glm::mat4(1.0f), {b.x + 0.50f, 0.0f, b.z - 1.1f}, {b.x + 1.2f, 2.3f, b.z - 0.95f});
         }
         for (const auto& turbine : turbines_) {
             const Placement turbineRoot{turbine.position, turbine.yaw, 1.0f};
@@ -625,6 +798,15 @@ private:
     // Change only this root to move or turn the complete turbine group.
     Placement farmRoot_{{0.0f, 0.0f, 0.0f}, 0.0f, 1.0f};
     std::array<TurbineData, 5> turbines_{};
+    TurbineMotion turbineMotion_{};
+    SiteMotion siteMotion_{};
+    InspectionPath path_{};
+    WindParticles particles_{};
+    Bird bird_{};
+    GateWorks gate_{};
+    BuildingDoors doors_{};
+    glm::vec3 camera_{0.0f};
+    float officeFan_ = 0.0f;
     std::vector<Placement> fencePosts_;
     std::vector<Rail> rails_;
 };

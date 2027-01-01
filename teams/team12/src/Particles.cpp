@@ -1,4 +1,7 @@
+#include "Materials.h"
+#include "Textures.h"
 #include "Particles.h"
+#include "Surfaces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,37 +18,19 @@ constexpr float nozzleHeight = 0.86f;
 constexpr float waterHeight = 0.48f;
 constexpr float basinRadius = 2.45f;
 constexpr float insideRadius = 2.21f;
-constexpr int basinSlices = 12;
 constexpr float minLifetime = 0.98f;
 constexpr float maxLifetime = 1.24f;
 constexpr float celebrationDuration = 2.2f;
 constexpr glm::vec3 acceleration{0.65f, -9.81f, -0.25f}; // Wind and gravity, m/s².
 
-glm::vec3 ringPoint(float radius, float height, float angle) {
-    const glm::vec2 p = ovalPoint({radius, radius}, angle);
-    return {p.x, height, p.y};
-}
-
 }  // namespace
 
-void ParticleFountain::init(const StadiumLayout& layout, citylab::Context& ctx) {
+void ParticleFountain::init(const StadiumLayout& layout, citylab::Context& ctx, GLuint stone) {
+    stone_ = stone;
     scale_ = layout.outerSize.x / 112.0f;
-    center_ = {27.0f * scale_, 0.0f, layout.plot.depth * 0.5f - 6.0f * scale_};
+    center_ = {36.0f * scale_, 0.0f, 28.5f * scale_};
 
-    for (int i = 0; i < basinSlices; ++i) {
-        const float a = -glm::two_pi<float>() * i / basinSlices;
-        const float b = -glm::two_pi<float>() * (i + 1) / basinSlices;
-        const auto outerLowA = ringPoint(2.27f, 0.09f, a);
-        const auto outerLowB = ringPoint(2.27f, 0.09f, b);
-        const auto outerHighA = ringPoint(basinRadius, 0.60f, a);
-        const auto outerHighB = ringPoint(basinRadius, 0.60f, b);
-        const auto innerHighA = ringPoint(insideRadius, 0.60f, a);
-        const auto innerHighB = ringPoint(insideRadius, 0.60f, b);
-        addQuad(bowl_, outerLowB, outerHighB, outerHighA, outerLowA);
-        addQuad(rim_, innerHighA, outerHighA, outerHighB, innerHighB);
-        addQuad(bowl_, innerHighA, innerHighB, ringPoint(insideRadius, waterHeight, b),
-                ringPoint(insideRadius, waterHeight, a));
-    }
+    bowl_ = makeFountainBasin();
 
     // Approximate the circular basin with static rectangles inside its stone wall.
     constexpr int bands = 6;
@@ -117,28 +102,77 @@ void ParticleFountain::update(float dt, bool goal) {
 }
 
 void ParticleFountain::drawBasin() const {
-    drawMesh(bowl_, palette::concrete);
-    drawMesh(rim_, palette::facadeRed);
-    {
-        const ScopedMatrix poolFrame;
-        glTranslatef(0.0f, waterHeight, 0.0f);
-        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-        glDisable(GL_LIGHTING);
-        glColor3f(0.10f, 0.34f, 0.44f);
-        citylab::shapes::disk(insideRadius, basinSlices);
-        glPopAttrib();
-        glColor3f(0.26f, 0.31f, 0.38f);
-        citylab::shapes::cylinder(0.27f, nozzleHeight - waterHeight - 0.05f, 8);
+    drawTexturedMesh(bowl_, {0.66f, 0.61f, 0.54f}, stone_);
+    const auto disk = [](float y, float radius, glm::vec3 color) {
+        const ScopedMatrix frame;
+        glTranslatef(0,y,0);
+        glColor3fv(&color.x);
+        citylab::shapes::disk(radius,24);
+    };
+    disk(.11f, insideRadius, {.105f,.155f,.17f});
+    const ScopedMaterial brass{polished};
+    for (const auto band : std::array<glm::vec3,3>{{{.13f,.30f,.30f},{.43f,.21f,.21f},{.64f,.135f,.22f}}}) {
+        const ScopedMatrix frame;
+        glTranslatef(0,band.x,0);
+        glColor3f(.55f,.34f,.18f);
+        citylab::shapes::cylinder(band.y,band.z,10);
     }
-    drawBox({0.0f, nozzleHeight - 0.075f, 0.0f}, {0.28f, 0.10f, 0.28f}, palette::steel);
+
 }
 
-void ParticleFountain::draw(glm::vec3 observer) const {
+void ParticleFountain::draw() const {
     const ScopedMatrix fountainFrame;
     glTranslatef(center_.x, center_.y, center_.z);
     glScalef(scale_, scale_, scale_);
     basinList_.draw([&] { drawBasin(); });
+}
 
+void ParticleFountain::drawWater(double time, float night) const {
+    if (showingNormals()) return;
+    const ScopedMatrix frame;
+    glTranslatef(center_.x,center_.y+waterHeight*scale_,center_.z);
+    glScalef(scale_,scale_,scale_);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_LINE_BIT);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    {
+        const ScopedMaterial finish{polished};
+        glBegin(GL_TRIANGLE_FAN);
+        glColor4f(.12f,.40f,.51f,.52f);
+        glNormal3f(0,1,0);
+        glVertex3f(0,0,0);
+        for (int i = 24; i >= 0; --i) {
+            const auto p = ovalPoint(glm::vec2{insideRadius}, i*glm::two_pi<float>()/24);
+            glVertex3f(p.x,0,p.y);
+        }
+        glEnd();
+    }
+    glDisable(GL_LIGHTING);
+    const auto ring = [](float radius, float height) {
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < 24; ++i) {
+            const auto p = ovalPoint(glm::vec2{radius}, i*glm::two_pi<float>()/24);
+            glVertex3f(p.x,height,p.y);
+        }
+        glEnd();
+    };
+    glLineWidth(1.35f);
+    glColor4f(.24f,.73f,.95f,.42f*night);
+    ring(2.14f,.006f);
+    for (int i = 0; i < 3; ++i) {
+        const float phase = static_cast<float>(std::fmod(time*.65 + i/3.0, 1.0));
+        glColor4f(.61f,.83f,.92f,.32f*(1-phase));
+        ring(.25f+1.86f*phase,.012f);
+    }
+    glPopAttrib();
+}
+
+void ParticleFountain::drawSpray(glm::vec3 observer) const {
+    if (showingNormals()) return;
+    const ScopedMatrix fountainFrame;
+    glTranslatef(center_.x, center_.y, center_.z);
+    glScalef(scale_, scale_, scale_);
     const glm::vec3 offset = observer - center_;
     const float horizontalDistance = std::hypot(offset.x, offset.z);
     const glm::vec3 right = horizontalDistance > 0.01f
@@ -153,17 +187,16 @@ void ParticleFountain::draw(glm::vec3 observer) const {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
-    glBegin(GL_QUADS);
+    glBegin(GL_TRIANGLES);
     for (const auto& droplet : droplets_) {
         const float age = droplet.age / droplet.lifetime;
         const float size = glm::mix(0.065f, 0.030f, age);
         const auto vertex = [&](glm::vec3 p) { glVertex3f(p.x, p.y, p.z); };
         glColor4f(glm::mix(0.76f, 0.34f, age), glm::mix(0.93f, 0.67f, age), 1.0f,
                   glm::mix(0.92f, 0.38f, age));
-        vertex(droplet.position - right * size);
-        vertex(droplet.position - up * (size * 1.65f));
-        vertex(droplet.position + right * size);
-        vertex(droplet.position + up * (size * 1.65f));
+        vertex(droplet.position-right*size-up*.65f*size);
+        vertex(droplet.position+right*size-up*.65f*size);
+        vertex(droplet.position+up*1.65f*size);
     }
     glEnd();
     glPopAttrib();

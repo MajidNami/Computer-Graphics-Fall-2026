@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <vector>
 
 #include <citylab/Context.h>
 
@@ -13,23 +12,14 @@ struct Footprint {
     glm::vec2 size;
 };
 
+inline constexpr float ticketOfficeYaw = 90.f;  // Local +Z faces the pedestrian approach (+X).
 inline constexpr glm::vec2 ticketOfficeSize{3.4f, 5.2f};
 inline constexpr glm::vec2 entranceBillboardSize{5.6f, 0.62f};
 inline constexpr glm::vec2 fanShopSize{16.0f, 10.0f};
 inline constexpr glm::vec2 operationsCenterSize{12.0f, 8.0f};
 inline constexpr glm::vec2 serviceLaneSize{19.0f, 3.2f};
 
-struct SeatPlacement {
-    int id;  // Deterministic index in the generated bowl layout.
-    glm::vec3 position;  // Stadium-local center of the seat surface, in metres.
-    float yawDegrees;  // Local +Z faces the pitch after a rotation about +Y.
-    int tier;
-    int row;
-    int sector;  // Increasing ellipse angle from +X toward +Z.
-    bool occupancyEligible;
-};
-
-struct SeatingTier {
+struct LowerTreadGroup {
     int rows;
     float rowDepth;
     float firstRowHeight;
@@ -58,13 +48,12 @@ inline constexpr int shell = 14000;
 inline constexpr int roof = 7000;
 inline constexpr int landscape = 8000;
 inline constexpr int pitch = 6000;
-inline constexpr int crowd = 10000;
 inline constexpr int commercialBuildings = 7000;
 inline constexpr int target = 80000;
 inline constexpr int limit = 100000;
-// CityLab feedback measurement of the current stadium without the seating bowl.
-inline constexpr int measuredOutsideBowl = 39040;
-inline constexpr int seating = limit - crowd - measuredOutsideBowl;
+// Peak full-day feedback count after subtracting the fine bowl and its spectators.
+inline constexpr int measuredOutsideBowl = 63771;
+inline constexpr int seating = limit - measuredOutsideBowl;
 static_assert(target < limit);
 }  // namespace vertexBudget
 
@@ -84,10 +73,9 @@ struct StadiumLayout {
     Footprint pitch;
     float pitchYawDegrees;
     Footprint playerTunnel;
-    std::array<SeatingTier, 2> tiers;
+    std::array<LowerTreadGroup, 2> lowerTreadGroups;
     glm::vec2 mainEntrance;  // Stadium-local (x, z), on the street-facing shell.
     std::array<Footprint, 4> spectatorCorridors;
-    std::vector<SeatPlacement> seats;
 
     // Buildings and pedestrian routes are plot-local.
     Footprint parking;

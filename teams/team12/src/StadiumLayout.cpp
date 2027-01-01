@@ -4,8 +4,6 @@
 #include <cmath>
 #include <glm/gtc/constants.hpp>
 
-#include "Seating.h"
-
 namespace team12 {
 
 StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
@@ -30,7 +28,7 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
     layout.sidelineClearance = 2.0f * scale;
     layout.pitchYawDegrees = 0.0f;
     layout.mainEntrance = {0.0f, outerRadii.y};
-    layout.tiers = {{
+    layout.lowerTreadGroups = {{
         {4, 0.82f * scale, 1.0f, 0.43f, innerRadii + glm::vec2{0.55f * scale}},
         {3, 0.82f * scale, 4.0f, 0.44f, innerRadii + glm::vec2{4.25f * scale}},
     }};
@@ -47,20 +45,19 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
         rectangle(-outerRadii.x, -innerRadii.x, -aisleHalfWidth, aisleHalfWidth),
     }};
 
-    layout.parking = {glm::vec2{59.0f, -23.0f} * scale, glm::vec2{24.0f, 18.0f} * scale};
+    layout.parking = {glm::vec2{57.0f, -23.0f} * scale, glm::vec2{20.0f, 18.0f} * scale};
     layout.fanShop = {glm::vec2{59.0f, 28.0f} * scale, fanShopSize * scale};
     layout.operationsCenter = {glm::vec2{59.0f, -41.7f} * scale, operationsCenterSize * scale};
     layout.serviceLane = {glm::vec2{59.0f, -34.0f} * scale, serviceLaneSize * scale};
-    layout.monument = {glm::vec2{15.0f, 40.0f} * scale, glm::vec2{5.0f, 5.0f} * scale};
+    layout.monument = {glm::vec2{24.5f, 29.f} * scale, glm::vec2{5.0f, 5.0f} * scale};
     const float gateHalfWidth = plot.gateWidth * 0.5f;
     layout.gateClearance = rectangle(-gateHalfWidth, gateHalfWidth, front - checkedGateDepth, front);
-    layout.entrancePortal = {{layout.gateClearance.center.x, front - checkedGateDepth - 1.8f * scale},
+    layout.entrancePortal = {{layout.gateClearance.center.x, front - 10.85f * scale},
                              {plot.gateWidth + 2.8f * scale, 2.8f * scale}};
-    layout.directory = {gateHalfWidth + 5.45f * scale, front - .66f * scale};
-    layout.ticketOffice = {{gateHalfWidth + 5.0f * scale, front - 4.0f * scale}, ticketOfficeSize * scale};
-    layout.ticketCourt = rectangle(gateHalfWidth, gateHalfWidth + 9.0f * scale,
-                                   front - 12.0f * scale, front - 0.9f * scale);
-    layout.entranceBillboard = {{-gateHalfWidth - 4.4f * scale, front - 3.5f * scale},
+    layout.directory = {-1.6f * scale, 33.45f * scale};
+    layout.ticketOffice = {{-14.f*scale, front - 4.5f*scale}, ticketOfficeSize * scale};
+    layout.ticketCourt = rectangle(-20*scale,-gateHalfWidth,38.3f*scale,front-.3f*scale);
+    layout.entranceBillboard = {{-24.f*scale, front - 3.5f*scale},
                                entranceBillboardSize * scale};
 
     const float serviceZ = -23.0f * scale;
@@ -103,7 +100,7 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
     const float operationsFront = layout.operationsCenter.center.y + layout.operationsCenter.size.y * 0.5f;
     const float laneBack = layout.serviceLane.center.y - layout.serviceLane.size.y * 0.5f;
     layout.paths = {{
-        rectangle(-gateHalfWidth, gateHalfWidth, plazaFront, front),
+        rectangle(-gateHalfWidth, -1.f*scale, plazaFront, front),
         rectangle(entranceX - pathHalfWidth, layout.fanShop.center.x + pathHalfWidth, plazaBack, plazaFront),
         rectangle(entranceX - pathHalfWidth, entranceX + pathHalfWidth, entranceZ - 2.6f * scale, plazaBack),
         rectangle(spineLeft, spineRight, serviceZ + tunnelHalfWidth, plazaBack),
@@ -115,7 +112,6 @@ StadiumLayout makeStadiumLayout(const citylab::PlotInfo& plot) {
         rectangle(entranceX - 2.65f * scale, entranceX + 2.65f * scale,
                   plazaBack, validationZ + 1.13f * scale),
     }};
-    layout.seats = makeSeatPlacements(layout);
     return layout;
 }
 

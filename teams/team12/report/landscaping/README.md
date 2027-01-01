@@ -8,9 +8,9 @@ The angled bench near the stadium entrance now faces the promenade from a small 
 
 | View | Before | After |
 | --- | --- | --- |
-| Decorative trees from the sidewalk | [Before](before-trees.png) | [After](after-trees.png) |
-| Parking, connector and turnaround from above | [Before](before-parking-aerial.png) | [After](after-parking-aerial.png) |
-| Parking boundary at ground level | [Before](before-parking-ground.png) | [After](after-parking-ground.png) |
-| Bench and turnstile approach | [Before](before-entrance-bench.png) | [After](after-entrance-bench.png) |
+| Decorative trees from the sidewalk | [Before](before-trees.jpg) | [After](after-trees.jpg) |
+| Parking, connector and turnaround from above | [Before](before-parking-aerial.jpg) | [After](after-parking-aerial.jpg) |
+| Parking boundary at ground level | [Before](before-parking-ground.jpg) | [After](after-parking-ground.jpg) |
+| Bench and turnstile approach | [Before](before-entrance-bench.jpg) | [After](after-entrance-bench.jpg) |
 
 Both versions used the same camera poses in CityLab. The Release build, team lint and official CityLab check passed. The checker recorded 98,983 vertices before and 99,409 after. The separate regression sweep recorded a peak of 99,955 with the Spidercam curve and goal celebration active, below the 100,000-vertex limit. The sweep also checked both teams' goal messages, invalid shots and recovery. Pedestrian access through the gate and turnstiles passed, along with two collision sweeps from the parking aisle to the turnaround.

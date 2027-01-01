@@ -1,5 +1,7 @@
 # Team 19 · Hospital campus
 
+[Phase 3 report and controls](#phase-3--light-the-plot)
+
 Phase 1 — Build the Plot
 
 | Name | Student ID | GitHub login |
@@ -288,3 +290,190 @@ My review and demonstration cover the parking barrier, main hospital doors, hang
 
 - We used OpenAI Codex to propose the animation design, generate the C++ implementation and keyframe data, run CityLab and numerical tests, capture the F12 views, and draft the calculations and report.
 - The course's CityLab SDK provides the shared environment, primitive shapes, OpenGL context and screenshot function. The Phase 2 brief supplied the mathematical requirements. The models, keyframes and motion calculations are local to this team. No additional third-party models, textures or animation libraries were used.
+
+## Phase 3 — Light the Plot
+
+We used the night view from the street to decide where the light should go. The cool cross by the fountain marks the gate. Short ceramic light strips trace the main walk to the warm canopy. The emergency bay stays cool white, with a moving pool of light ahead of the ambulance. Daylight turns off our four lamps and fades the signs and window illumination.
+
+![Visitor's view at 21:00 from the gate at eye height 1.65 m](report/p3-gate.jpg)
+
+### Walkthrough
+
+From the repository root, run `python tools/citylab.py run team19 --time 20:30`. Stand on or near SV-1 to use the letter keys. Restart at noon with `python tools/citylab.py run team19 --time 12 --time-scale 0` for the shadow calculation. The clock speed setting holds the sun still while the animation continues.
+
+| Key | What to look for |
+|---|---|
+| N | Pink outward normals on the handmade meshes, fountain and roof |
+| F | Compare face and smooth vertex normals on the two curved surfaces |
+| M | Switch between mipmapped and linear-only texture sampling |
+| I | Suppress or restore only the ambient components of our own lights |
+| L | Cycle the ambulance beam through default, direction, cutoff and exponent examples |
+| K | Show the hand-calculated canopy midpoint and, at noon, the shadow corner |
+| B / P | Reverse the parking barrier / show the ambulance route, as in Phase 2 |
+| F6 / F7 | Pause the city clock / advance it by one hour |
+| F8 | Restore the animations, normal lighting and default display options |
+| F10 / F12 | Hide the city overlay / save the current view |
+
+### Table 1 coverage
+
+The code references below use [MyZone.cpp](src/MyZone.cpp) for the scene, [Surfaces.h](src/Surfaces.h) for the meshes, [Lighting.h](src/Lighting.h) for lights and images, and [Shadows.h](src/Shadows.h) for projection.
+
+| Brief | Result on the hospital plot | File and entry point |
+|---|---|---|
+| Outward unit normals and display | Separate hard edges, face normals from physical vertex positions and 0.32 m lines on the curved meshes | MyZone.cpp · `face`, `chamferedPrism`, `rampMesh` and Surfaces.h · `NormalLines` |
+| Turned surface and bicubic patch | 10 profile points × 40 sectors. Two 12 × 12 bicubic grids with analytic normals | Surfaces.h · `basinMesh`, `roofPoint`, `roofMesh` |
+| Light count and motion | 0 by day, 4 at night, including a moving spot and three attenuated point lights | Lighting.h · `nightLights`, `enableLight` |
+| Ambient component | Each lamp has explicit ambient, diffuse and specular RGB values. The default ambient is 18% of diffuse | Lighting.h · `enableLight` |
+| Night entrance | Gate to lobby and both annexes, landmark cross, lit wards, entrance signs, lamp heads, fountain and headlamp pool | MyZone.cpp · `render`, `drawGround`, `lightBox`, `windowModule`, `sign` |
+| Four materials | Matte concrete, satin enamel, polished steel, emissive signs. The first three meet at the two lobby posts | Lighting.h · `material` and MyZone.cpp · `lobbyPosts` |
+| Shadows | Three buildings, beacon and moving ambulance under the sun. Lobby posts and canopy supports under the point light | Shadows.h · `ground`, `cast`, `hull`, `clip` |
+| Four distinct textured surfaces | Six generated images with UVs, including the tiled basin, ribbed canopy and 65 m walk | Lighting.h · `Textures::pixel`, `Textures::init` and MyZone.cpp · `tiled`, `canopy`, `gardenFountain` |
+| Earlier work | All three buildings have exterior collision boxes. Six colliders total, open gate, timed doors, particles, camera, signs, vehicle and flight loops | MyZone.cpp · `HospitalZone::init`, `update`, `reset` and [Motion.h](src/Motion.h) |
+
+### Light settings
+
+Positions use local metres. At full night the table gives the diffuse RGB **D**. For every row, ambient **A** = 0.18D and specular **S** = 0.85D. We scale all three by 1 − `frame.daylight` and leave the lights disabled at full daylight. The half-distance is measured on the beam axis for the spotlight and applies to its distance term alone.
+
+| Slot and purpose | Type and position | D | A | S | Constant, linear, quadratic | Half-distance |
+|---|---|---|---|---|---|---|
+| 1 · lobby | Stationary point (0, 4, −10) | (1.60, 1.21, 0.79) | (.288, .218, .142) | (1.360, 1.029, .672) | 1, .05, .01 | 7.81 m |
+| 2 · ER | Stationary point (−25.2, 3, 16.9) | (1.28, 1.58, 1.85) | (.230, .284, .333) | (1.088, 1.343, 1.573) | 1, .045, .015 | 6.80 m |
+| 3 · fountain | Stationary point (8.7, 2.4, 39) | (.40, 1.39, 1.78) | (.072, .250, .320) | (.340, 1.182, 1.513) | 1, .055, .023 | 5.51 m |
+| 4 · headlights | Spot (0, 1.32, 2.99) in the ambulance frame | (3.60, 3.55, 2.68) | (.648, .639, .482) | (3.060, 3.018, 2.278) | 1, .05, .023 | 5.60 m |
+
+For distance d, attenuation is 1/(1 + ld + qd²). Setting it equal to 0.5 gives qd² + ld − 1 = 0, so d = (√(l² + 4q) − l)/(2q). For the lobby this gives (√0.0425 − 0.05)/0.02 = 7.808 m. The headlight receives the same translation and yaw as the ambulance before any road is drawn. The 40 × 22 road grid lets OpenGL sample the beam at closely spaced vertices.
+
+### Material choices
+
+With colour material enabled, `glColor` sets both ambient and diffuse reflectance. The table gives representative RGB values before the texture and lighting calculation. A scalar specular value means equal R, G and B. `kMatte`, `kSatin`, `kChrome` and the named colours keep the settings repeatable.
+
+| Finish and example | Ambient and diffuse | Specular | Shininess | Emission at night |
+|---|---|---:|---:|---|
+| Matte · post plinth | (.76, .75, .67) | 0 | 0 | 0 |
+| Matte · road | (.30, .34, .36) | 0 | 0 | 0 |
+| Satin · teal post shaft | (.08, .47, .48) | .38 | 12 | 0 |
+| Polished · steel cap | (.52, .59, .62) | .94 | 84 | 0 |
+| Emissive · canopy trim | (.99, .98, .91) | .38 | 12 | .87 × (.36, .85, 1) |
+| Emissive · ward panels | (.14, .34, .43) | .38 | 12 | .14 or .78 × warm (1, .70, .34) or cool (.36, .85, 1) |
+
+The ivory body panels (.92, .92, .84) have more than twice the diffuse reflectance of asphalt (.30, .34, .36) in every channel. At the lobby, compare the flat stone base with the wider, softer highlight on the painted shaft and the narrow highlight on the polished cap.
+
+![Three finishes on the same entry post under the lobby light](report/p3-materials.jpg)
+
+### Texture choices
+
+We generated the following original 256 × 256 RGBA images in C++ from seeded noise, periodic functions and grid coordinates. All six are team assets with no third-party image licence. `HospitalZone::init` calls `Textures::init` once. Each image has two uploads for the M comparison, for a total of 12 texture objects. The default uses repeating UVs, trilinear minification with mipmaps and linear magnification. This keeps fine joints and grain from shimmering at a distance. The comparison copy uses linear filtering without mipmaps.
+
+![One tile each, left to right in table order](report/p3-textures.png)
+
+| Image | Surface | Size of one copy | Mapping decision |
+|---|---|---|---|
+| Lawn | Ground | 3 × 3 m | Repeating grass grain and alternating bands |
+| Road | Parking and ER loop | 3 × 3 m | Fine aggregate at the same scale on both surfaces |
+| Paving | Promenade and plazas | 3.2 × 3.2 m | 0.8 × 0.4 m staggered blocks, anchored in plot coordinates |
+| Wall | Hospital and annexes | 2 × 2 m | One facade panel per 2 m width and two courses per copy |
+| Mosaic | Fountain rim | 20 wraps around the circumference, 0.9 m along the profile per vertical copy | U = 20j/40. V uses accumulated profile distance. At r = 2.87 m each repeat spans about 0.90 m |
+| Roof | Both canopy patches | 2 × 2 m in the horizontal projection | U = 3(patch + v), V = 2.5u. The ribs line up along the join |
+
+### Math in code — ramp and point light
+
+Use the high left corner of the main ramp at P = (−1.70, .328, −13.70). The sloped face in `rampMesh` starts with edges (0, −.30, 3.50) and (3.40, −.30, 3.50). Their cross product is (0, 11.90, 1.02). Dividing by its length gives the outward unit normal N = (0, .99635, .08540). We compute the normal after applying the physical dimensions so the ramp's slope is represented correctly.
+
+For the warm lobby point light at full night, the displacement is (1.70, 3.672, 3.70), d = 5.4830 m and L = (.31005, .66970, .67481). Thus max(N·L, 0) = .72489 and attenuation f = 1/(1 + .05d + .01d²) = .63501. With the matte ramp colour K = (.48, .47, .43) and component-wise products we get
+
+```text
+Ambient     f × K × .18D          = (.0878, .0650, .0388)
+Diffuse     f × K × D × .72489    = (.3535, .2618, .1564)
+This lamp's total                  = (.4413, .3268, .1952)
+```
+
+This isolates a single light. The city adds sky, moon and global ambient terms and the other lamps contribute separately.
+
+### Curved surfaces and the continuous join
+
+In `Surfaces.h`, `basinMesh` revolves a stone profile around the vertical axis through (8.7, 0, 39). From the outside foot over the rim to the inner wall, the (radius, height) pairs in metres are
+
+```text
+(2.86, .04)  (3.04, .12)  (3.10, .22)  (3.06, .35)  (2.96, .47)
+(2.94, .57)  (2.87, .64)  (2.72, .64)  (2.63, .56)  (2.59, .42)
+```
+
+At θ = 2πj/40 we use (r cos θ, y, r sin θ) relative to the centre. We normalize the difference between adjacent profile neighbours, using a one-sided difference at each end. For this unit tangent (dr, dy), the outward normal is (dy cos θ, −dr, dy sin θ). It turns inward on the inner wall. The 40 sectors are 9° each. Column 40 reuses column 0's angle and normal exactly, with U increasing to 20. This gives 400 distinct positions, 410 grid vertices including the seam and 9 × 40 × 2 = 720 triangles.
+
+The canopy uses two bicubic Bézier patches in `roofPoint` and `roofMesh`. The table gives all 16 control points of **each** patch. Read each point as (column x, cell y, row z) in metres from the wall origin (0, 0, −13.7). The left patch uses x = −6 through 0 and the right patch uses x = 0 through 6.
+
+| z / x | −6 | −4 | −2 | 0 shared | 2 | 4 | 6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 3 | 3 | 4.4 | 4.4 | 4.4 | 3 | 3 |
+| 5/3 | 3.3 | 3.3 | 4.7 | 4.7 | 4.7 | 3.3 | 3.3 |
+| 10/3 | 2.75 | 2.75 | 4.15 | 4.15 | 4.15 | 2.75 | 2.75 |
+| 5 | 3 | 3 | 4.4 | 4.4 | 4.4 | 3 | 3 |
+
+Parameter u runs from wall to street and v runs left to right. We evaluate S(u,v) = Σᵢ Σⱼ Bᵢ(u) Bⱼ(v) Pᵢⱼ with cubic Bernstein weights ((1−t)³, 3t(1−t)², 3t²(1−t), t³). Differentiating one basis at a time gives the tangents. The smooth normal is normalize(∂S/∂u × ∂S/∂v). Each patch has 12 × 12 cells, 169 sampled vertices and 288 triangles.
+
+**Bonus 1 · C¹ continuity.** Label the two control grids A and B. For each row i, Aᵢ₃ = Bᵢ₀ and Aᵢ₃ − Aᵢ₂ = Bᵢ₁ − Bᵢ₀. In the three centre columns the row heights are respectively 4.4, 4.7, 4.15 and 4.4. For example, on row 1, (0, 4.7, 5/3) − (−2, 4.7, 5/3) = (2, 4.7, 5/3) − (0, 4.7, 5/3) = (2, 0, 0). All four rows give the same difference. Both cross-edge derivatives are therefore 3(2, 0, 0) = (6, 0, 0) everywhere along the join. The shared boundary curve supplies the same along-edge derivative on both sides.
+
+**Midpoint check.** For the left patch at u = v = 0.5 both sets of weights are (1, 3, 3, 1)/8. Hence x = (−6 − 12 − 6 + 0)/8 = −3, z = (0 + 5 + 10 + 5)/8 = 2.5. The base height is (3 + 9 + 13.2 + 4.4)/8 = 3.7. The row adjustment is (0 + .9 − .75 + 0)/8 = .01875. Adding the wall origin gives **(−3, 3.71875, −11.2)**. K places a pink sphere using this independently calculated position.
+
+![Midpoint marker on the left canopy patch](report/p3-roof.jpg)
+![N shows smooth vertex normals across the join](report/p3-normals.jpg)
+
+### Projected shadows
+
+In `Shadows.h`, `ground` supplies the light and caster transforms to `cast`. For a point P above ground and a local direction s toward the sun, the ray P − ts reaches y = 0 at t = P.y/s.y. The projected point is **Q = P − (P.y/s.y)s**. For a finite lamp at L, replace s by L − P to obtain **Q = P − P.y(L − P)/(L.y − P.y)**. A nearby lamp spreads the shadow outward from the source. The lamp must be higher than the caster.
+
+For the three buildings, gate beacon and moving ambulance we project the eight corners of a box. The ambulance uses its current position and yaw. We take the convex hull, clip it to |x| ≤ 39.97 and |z| ≤ 49.97, and blend one triangle fan per caster. Drawing at y = .055 m lifts the shadow above the paths. The solar shadow fades near the horizon and disappears at sunset. At night the lobby lamp casts the post and support shadows. This approximates silhouettes on level ground. It omits self-shadowing, shadows on walls and small details such as mirrors. Separate overlapping casters can darken the same ground twice.
+
+**Noon check.** SV-1 is rotated 180° in the city. At noon the plot-local `frame.sunDirection` is approximately (0, sin 65°, −cos 65°) = (0, .90631, −.42262). The main building's top front corner is P = (19.2, 11.1, −13.7). Its shadow keeps x = 19.2 and moves to z = −13.7 + 11.1 × .42262/.90631 ≈ −8.524. K marks **(19.2, .055, −8.524)** at noon, including the small drawing offset.
+
+| Noon corner marker | Shadow from the lobby point light at 21:00 |
+|---|---|
+| ![Calculated corner on the solar shadow](report/p3-corner.jpg) | ![Shadow extends away from the warm lamp](report/p3-shadow.jpg) |
+
+### Five comparisons from matched cameras
+
+Each row holds the camera fixed. Open the full-size images to inspect fine lines in the paving and shading on the rim.
+
+| Test | First view | Second view | Observation |
+|---|---|---|---|
+| F · basin | ![Smooth](report/p3-pool.jpg) Smooth | ![Flat](report/p3-flat.jpg) Face normals | The highlight follows the rolled lip smoothly with vertex normals. Individual bands stand out with face normals. |
+| M · walk | ![Trilinear](report/p3-mip.jpg) Mipmaps | ![Linear only](report/p3-raw.jpg) No mipmaps | The distant paving joints become more even with mipmaps. Linear-only sampling leaves broken fine lines at this low angle. |
+| I · lobby | ![Ambient on](report/p3-lobby.jpg) Ambient on | ![Ambient off](report/p3-ambient.jpg) Ambient off | Shaded faces around the entry lose some warm fill. City lighting remains active in both views. |
+| Sun · six hours | ![Morning](report/p3-early.jpg) 09:00 | ![Afternoon](report/p3-late.jpg) 15:00 | Building shadows switch sides as the sun moves. |
+| Whole plot | ![Day](report/p3-day.jpg) 13:00 | ![Night](report/p3-night.jpg) 21:00 | The path strips, signs, fountain and warm entrance take over as daylight fades. |
+
+### Bonus 2 · Transparent glass
+
+In `MyZone.cpp`, `Scene::render` draws opaque walls, lit window interiors, frames and paving before `glassPass`. We keep depth testing on, disable depth writes for the glass and draw the farther entrance windbreak before the nearer one. With `GL_BLEND` and `glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)`, the colour becomes α × pane + (1 − α) × background. The tint fades from α = .47 at the foot to .24 at the top. Drawing the background later would overwrite the tint, or a pane writing depth could hide objects behind it. The scoped state restores depth writes and blending after the pass.
+
+![The path and entrance are visible through both windbreaks](report/p3-glass.jpg)
+
+### Bonus 3 · Moving spotlight
+
+`Lighting.h` attaches `GL_LIGHT4` to the ambulance in `nightLights`. In the vehicle's coordinates +z points forward. The lamp follows the turn into the emergency bay.
+
+![Moving headlamp illuminates the road by the emergency entrance](report/p3-moving.jpg)
+
+The four views below use the same camera and start pose. Each example changes one parameter from the default. Press L four times to return to the original beam.
+
+| Setting | Beam at the start of the drive | Effect |
+|---|---|---|
+| Default | ![Reference beam](report/p3-beam.jpg) | Direction (0, −.31, 1), cutoff 34°, exponent 6. The spot points forward and down. |
+| L · `GL_SPOT_DIRECTION` | ![Beam turned sideways](report/p3-turn.jpg) | (.64, −.31, 1) swings the pool sideways toward the ambulance's local +x. |
+| L twice · `GL_SPOT_CUTOFF` | ![Narrower cone](report/p3-cutoff.jpg) | Reducing the half-angle to 15° removes light outside a narrower cone. |
+| L three times · `GL_SPOT_EXPONENT` | ![Concentrated beam](report/p3-exponent.jpg) | At 55 the cosine power falls off faster away from the axis, concentrating brightness near the centre within the same 34° cone. |
+
+### Verification, contributions and sources
+
+Run `python tools/citylab.py lint team19` and `python tools/citylab.py check team19` from the repository root. The geometry checks covered normal lengths, triangle orientation, both sides of the fountain seam, the canopy midpoint and 101 positions along the canopy join. The 22 views in this section are CityLab F12 captures saved as 1280 × 720 JPEGs.
+
+**Joint contribution.** We (Mustafa Sadiqi and Mustafa Qasimi) used Codex together to extend our Phase 2 hospital. Our shared work covers the curved meshes, lighting, materials, texture mapping, shadows, bonus demonstrations, checks and report. We used the same assistant for these tasks and have recorded them jointly.
+
+**Proposed demo split.** Both members should be ready to explain the entire plot.
+
+- **Mustafa Sadiqi** — demonstrate the normal display, basin, Bézier join, light calculations and moving shadows.
+- **Mustafa Qasimi** — demonstrate the materials, texture scale and filtering, transparent glass, spotlight settings and matched views.
+
+**AI use.** We used OpenAI Codex to design and generate the C++ changes, run checks, drive CityLab's F12 capture process and draft the calculations and report.
+
+**Sources.** The course's Phase 3 brief supplied the requirements. CityLab supplies the SDK, city environment and existing primitives. The six images come from our local `Textures::pixel` function. We used no third-party images, models or extra rendering libraries.

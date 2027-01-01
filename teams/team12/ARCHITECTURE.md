@@ -12,21 +12,28 @@ Plot origin is at ground center. +Y is up, +Z faces the street. The SDK reports 
 | Shell and roof | Stadium origin | Plinth band to y = 4.4. Shell spring y = 20. Roof ridge y = 24, with an 82 × 51 rounded-rectangle opening |
 | Pitch | Stadium (0, 0), yaw 0° | 70 × 36. Goal lines at x = ±35 and sidelines at z = ±18 |
 | Goal and sideline reservations | Stadium-local | 3 m behind each goal line and 10 m wide around z = 0. 2 m runoff beside both sidelines within the ends of the pitch |
-| Lower tier | First row radii (48.55, 30.55) | Four rows at 0.82 radial spacing. Seat surface y = 1.00, 1.43, 1.86, 2.29. Treads y = 0.58, 1.01, 1.44, 1.87 |
-| Upper tier | First row radii (52.25, 34.25) | Three rows at 0.82 radial spacing. Seat surface y = 4.00, 4.44, 4.88. Treads y = 3.58, 4.02, 4.46 |
+| Lower deck | Inner ellipse plus 0.16–6.30 m | Seat strips rise from 0.58 to 4.52 m. Four aisle cuts and the tunnel split the visible strips. |
+| Middle deck | Inner ellipse plus 2.35–7.15 m | Seat strips rise from 6.50 to 11.40 m. Blue fascia and a soffit cover the cantilever. |
+| Upper deck | Inner ellipse plus 3.15–7.62 m | Seat strips rise from 12.70 to 18.05 m. Blue fascia sits below the front edge. |
 | Spectator portals | Four cardinal points of the outer ellipse | 4.8 m nominal opening width. Main +Z portal 4 m high, others 3.5 m. Interior aisles 4 m wide. Stair runs occupy one side |
 | Player tunnel | Stadium z = -18, plot z = -23 | 3 m wide, 3.2 m high shell opening. Reserved stadium x = 36 to about 49.32. Exterior route continues to plot x = 47 |
-| Parking lot | Plot (59, -23) | 24 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
-| Ticket office | Plot (9, 46), beside the gate | 3.4 × 5.2. Windows face the gate path along −X |
-| شهر فرش billboard | Plot (−9.4, 46.5), beside the gate | 5.6 m wide frame. The supplied 893 × 531 artwork faces the street along +Z. Two steel posts carry the panel above eye level. |
+| Parking lot | Plot (57, -23) | 20 × 18. Two rows of six 3 × 5 m spaces with a central aisle and a west-side connection |
+| Ticket office | Plot (−14, 45.5), beside the gate | 5.2 × 3.4 in local coordinates. Windows face +X after the building rotates. |
+| شهر فرش billboard | Plot (−24, 46.5), beside the gate | 5.6 m wide frame. The supplied 893 × 531 artwork faces the street along +Z. Two steel posts carry the panel above eye level. |
 | Fan shop | Plot (59, 28) | 16 × 10. The +Z storefront has two merchandise displays and a 2.6 m entry between them |
-| Football monument | Plot (15, 40) | 5 × 5 reservation beside the gate approach |
+| Football monument | Plot (24.5, 29) | 5 × 5 reservation beside the gate approach |
 
-The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at its corners. The 70 × 36 m pitch fits the goal and sideline reservations above. Actual goals, nets, technical areas, tunnel finishing, and door colliders must be checked when Mahan integrates his geometry. The eastern 4 m spine joins the entrance plaza and all public approaches. The shell portal and clear bowl opening are available for the player route.
+The 76 × 44 m pitch proposed in the plan crosses the chosen inner ellipse at its corners. The 70 × 36 m pitch fits the goal and sideline reservations above. The route regression checks the tunnel, the four portals, and the paths around the pitch reservations. The eastern 4 m spine joins the entrance plaza and all public approaches. The shell portal and clear bowl opening are available for the player route.
 
-## Seat placement and ownership
+## Grandstand hierarchy and walking floor
 
-Four aisle cuts and the player tunnel define the usable ellipse spans for both the concrete treads and the **3,116** shared seat placements. Seat counts come from the measured arc length of each span at 0.55 m nominal spacing. Each record carries a deterministic ID, stadium-local seat-surface center, inward yaw, zero-based tier/row/sector, and occupancy eligibility. Rendering retains the Stadium, Section, Row, and Seat transforms. Spectator rendering can reuse these placements and must cap occupancy using the separate 10,000-vertex allocation.
+The stadium frame parents three vertically translated deck frames. Each deck parents four sector frames, giving 12 sectors with eight strips each. A flat pan and slanted backrest form each row, and the atlas stays continuous across their seam. The raised sectors also own their blue fascia, fascia lettering, and underside mesh. The 1,024 × 512 seat atlas replaces the old mask and contains three padded strips for the seats, aisle steps, vomitory doors and deck lettering. **O** switches between fine and coarse angular tessellation and selects matching crowd positions. **F8** selects fine.
+
+The lower walking floor retains the two original tread groups and the independent stepped collision boxes. The street-facing stair reaches the 4.46 m landing. Aisle access on the other side remains at ground level. The two high decks cantilever above that envelope and have no public walking route. The lower tunnel retains its cut. The goal and runoff reservations still clip the stair and tread colliders.
+
+Two cables suspend the curved scoreboard below the east edge of the roof opening. The screen is about 9.6 m wide and 3.1 m high, with its bottom at 19 m in stadium coordinates, above the upper deck. Its geometry and club names are static, with the match score, timer and goal text drawn per frame. The red radial ribs and inner rim replace the old roof truss set. Six hanging fixture bars share the existing floodlight placement and warm up with the night strength. The blue fascia reuses the pitch advertisement atlas. The six-sided tree crowns, parking bend receivers and triangular spray keep their existing placements and animations.
+
+## Historical implementation checkpoints
 
 | Owner | Module | Working cap | Stage vertices |
 | --- | --- | ---: | ---: |
@@ -43,7 +50,7 @@ The seating revision baseline was **89,414** checker-counted vertices and 379 of
 
 The interior decor revision brings the scene to **97,676** checker-counted vertices with the compact seats. It adds 1,500 for pitchside LEDs, 1,296 for wall ribbons, 1,866 for banners, 1,020 for flags, 960 for roof-mounted lamp assemblies, and 1,728 for steel trusses and the connecting ring. The original 108-vertex visible lamp was replaced by the roof assemblies. CityLab reported the same day and night light counts. The 2,324-vertex margin is shared by future crowd and facility work.
 
-## Implementation checklist and measured checkpoints
+### Phase 1 implementation checklist
 
 - [x] Bootstrap. Official template 180 vertices, revised preview 468. SDK lifecycle, double plot, and baseline setup verified.
 - [x] A1. Closed oval shell segments, 192 staggered cushions, structural portal jambs, and five ground-level openings. Shell checkpoint 13,284 vertices in the scene. Street view inspected. Final cushions use 12 noncoplanar polygon faces, represented by 16 triangles per cushion. CPU edge-pair checks passed for the cushions.
@@ -55,10 +62,10 @@ The interior decor revision brings the scene to **97,676** checker-counted verti
 - [x] M1 pitch. Striped grass, touchlines and goal lines, center line/circle/spot, penalty and goal areas, penalty spots and arcs, corner arcs, and two mirrored goals with fixed grid nets. The goal post center spacing is 5.8 m and rear depth is 2.4 m. Check and lint passed at 48,850 scene vertices. Inspected the close-up goal and overview.
 - [x] Night lighting. Red and white facade cushions gain emission as CityLab daylight fades. One roof-mounted spotlight (GL_LIGHT1) illuminates the pitch and goals only. Day and night captures inspected. Official check and lint passed at 48,958 vertices, with zero extra lights by day and one at night.
 - [x] Scoreboard and banner lighting. The static display reads BAYERN 8-2 BARCELONA with a full-time match clock at 90:00. Each banner has three wall-mounted fixtures. GL_LIGHT2 and GL_LIGHT3 are scoped to the banner draw, and GL_LIGHT1 still illuminates the pitch. Night captures inspected. Check and lint passed at 51,100 vertices.
-- [x] Gate frontage. The ticket booth and street-facing شهر فرش billboard frame the 10 m entrance. The final frontage check passed at 88,742 vertices with 334 colliders, two textures, and zero warnings. The [street view](report/gate.png) and [billboard close-up](report/billboard.png) show the placement.
-- [x] Fan shop and parking. The shop adds three jersey displays, a scarf, caps, a ball and a sales counter. The parking lot uses the former player facilities footprint. The updated check passed at 90,545 vertices with 340 colliders, three textures, and zero warnings. [Fan shop](report/fan-shop.png) · [Parking lot](report/parking.png)
+- [x] Gate frontage. The ticket booth and street-facing شهر فرش billboard frame the 10 m entrance. The final frontage check passed at 88,742 vertices with 334 colliders, two textures, and zero warnings. The [street view](report/gate.jpg) and [billboard close-up](report/billboard.jpg) show the placement.
+- [x] Fan shop and parking. The shop adds three jersey displays, a scarf, caps, a ball and a sales counter. The parking lot uses the former player facilities footprint. The updated check passed at 90,545 vertices with 340 colliders, three textures, and zero warnings. [Fan shop](report/fan-shop.jpg) · [Parking lot](report/parking.jpg)
 - [ ] M1 equipment. Dugouts and flags.
-- [ ] M2. Spectator selection, seated models and static banners.
+- [x] M2. Static spectators on both tiers and stadium banners. The crowd is sampled within the same aisle and tunnel cuts as the seat strips.
 - [x] M3 parking. Two rows of six marked stalls replace the player facilities site.
 - [ ] M3 tunnel. Finish the stadium tunnel.
 - [x] M4. Ticket office and fan shop with accessible frontages and eight or more components each.
@@ -67,11 +74,11 @@ The interior decor revision brings the scene to **97,676** checker-counted verti
 
 ## Phase 2 architecture
 
-The Phase 1 checklist above records the earlier implementation. Phase 2 adds an Operations Center, a paved public route from the plaza spine and a dedicated cart lane behind the original parking stalls. The two fixed off-center pivots are the entrance canopy and Operations Center service door. The pitch's negative-X goal retains its static net, while the positive-X rear panel is drawn after the cached pitch so it can react to an impact.
+The Phase 1 checklist above records the earlier implementation. Phase 2 added an Operations Center, a paved public route from the plaza spine and a cart lane behind the parking stalls. The current hatchback runs on the marked parking road, and the former cart lane is a concrete apron. The two fixed off-center pivots are the entrance canopy and Operations Center service door. The pitch's negative-X goal retains its static net, while the positive-X rear panel is drawn after the cached pitch so it can react to an impact.
 
 | Frame | Phase 2 reservation on SP-1 + SP-2 | Source |
 | --- | --- | --- |
-| Plot | Operations Center centered at (59, −41.7), 12 × 8 m. Service lane at (59, −34), 19 × 3.2 m. | [Layout](src/StadiumLayout.cpp), [Facilities](src/Facilities.cpp) |
+| Plot | Operations Center centered at (59, −41.7), 12 × 8 m. Service apron at (59, −34), 19 × 3.2 m. | [Layout](src/StadiumLayout.cpp), [Facilities](src/Facilities.cpp) |
 | Plot | Turnstile at (−7.7, 40.5), outside the main gate. Fountain at (27, 44), radius 2.45 m. | [Animated facilities](src/AnimatedFacilities.cpp), [Particles](src/Particles.cpp) |
 | Plot | Inner flag poles at (±11.8, 43.6) and outer poles at (±16.6, 46). Each flies away from the gate. | [Animated flags](src/AnimatedFlags.cpp) |
 | Stadium | Crane base at (10, 0.012, 24.75) inside the south pitch apron. Spidercam travels at y = 12. | [Crane](src/BroadcastCamera.cpp), [Spidercam](src/Spidercam.cpp) |
@@ -79,4 +86,4 @@ The Phase 1 checklist above records the earlier implementation. Phase 2 adds an 
 
 [`StadiumZone`](src/MyZone.cpp) owns all animation modules. The key handler queues requests and `update` consumes those requests along with `Frame::dt` and `Frame::time`. The match module emits an impact event for the fountain. `draw` reads the resulting poses in plot, stadium and pitch frames. `reset` clears the queue and restores every module's starting state, including the fountain's seed and staggered particle ages.
 
-The scene retains its static lists. The crane, Spidercam, cart, fountain basin and match ball also compile geometry in their local frames. The seating renderer batches the original compact meshes by row. Each seat's rigid transform is applied to its local vertices before submission while the section and row transforms stay on the matrix stack. This keeps all seat placements and checker-counted vertices. Flags, particles, live cables and the rear net submit small dynamic batches.
+The scene retains its static lists. The crane, Spidercam, cart, fountain basin and match ball also compile geometry in their local frames. In Phase 2 the seating renderer batched the original compact meshes by row. Each seat's rigid transform is applied to its local vertices before submission while the section and row transforms stay on the matrix stack. This keeps all seat placements and checker-counted vertices. Flags, particles, live cables and the rear net submit small dynamic batches.

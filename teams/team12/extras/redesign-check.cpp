@@ -6,11 +6,13 @@
 #include <vector>
 
 #include "citylab/CityLab.h"
+#include "engine/Clock.h"
 #include "engine/Collision.h"
 #include "engine/VertexCount.h"
 #include "framework/PlatformWindow.h"
 #include "Celebration.h"
 #include "BroadcastCamera.h"
+#include "AnimatedFacilities.h"
 #include "Roof.h"
 #include "Spidercam.h"
 
@@ -55,7 +57,7 @@ private:
     std::vector<GLuint> textures;
 };
 
-void walk(const TestContext& ctx, std::initializer_list<glm::vec2> points) {
+void walk(const TestContext& ctx, const std::vector<glm::vec2>& points) {
     auto point = points.begin();
     glm::vec3 feet{point->x,0,point->y};
     for (++point; point != points.end(); ++point) {
@@ -289,17 +291,109 @@ int main() try {
     auto zone = factory();
     zone->init(ctx);
     require(ctx.world.size() <= 400,"collider budget");
-    walk(ctx,{{0,54},{0,37.55f},{-18,37.55f},{-18,23}});
-    walk(ctx,{{0,42},{0,36},{59,36},{59,28},{57.5f,28}});
-    walk(ctx,{{0,42},{0,36},{43,36},{43,-23},{48.7f,-23}});
+    // Climb the stair side of the street-facing aisle from the apron.
+    glm::vec3 feet = layout.stadiumCenter + glm::vec3{-1.10f,0.f,28.30f};
+    float landingHeight = 0.f;
+    for (int step = 0; step < 103; ++step) {
+        const auto next = ctx.world.move(feet,{0,.079f});
+        require(next.y-feet.y <= citylab::CollisionWorld::kStepHeight,"grandstand riser");
+        feet = next;
+        landingHeight = std::max(landingHeight,feet.y);
+    }
+    require(std::abs(landingHeight-4.46f) < .02f,"grandstand stair landing");
+    walk(ctx,{{-3,54},{-3,37.55f},{-18,37.55f},{-18,23}});
+    walk(ctx,{{-3,42},{-3,36},{59,36},{59,28},{57.5f,28}});
+    walk(ctx,{{-3,42},{-3,36},{43,36},{43,-23},{48.7f,-23}});
     walk(ctx,{{43,-23},{43,-37},{54.9f,-37},{54.9f,-39}});
     walk(ctx,{{43,-23},{18.5f,-23}});
-    walk(ctx,{{0,46},{6.8f,47.13f},{7.8f,47.13f}});
-    for (float x : {68.25f,70.15f}) {
-        walk(ctx,{{x,-23},{x,16.9f},{58.0f,16.9f}});
+    for (float z : {44.285f,46.715f}) walk(ctx,{{-3,z},{-11.7f,z}});
+    team12::ParkingTrip parking;
+    parking.init(layout);
+    const auto parkedCars = team12::parkedCarFootprints(layout);
+    const auto initialCar = parking.sample(0).car;
+    const auto finalCar = parking.sample(parking.duration()).car;
+    require(glm::length(initialCar.center-finalCar.center) < .001f,"parking loop position");
+    require(glm::dot(initialCar.forward,finalCar.forward) > .999f,"parking loop heading");
+    bool waitedAtReader = false, backedOut = false, parked = false, crossedArm = false;
+    bool seenGreen = false, closedAfterPassing = false;
+    const float axleRadius = .28f;
+    const auto stall = layout.parking.center+glm::vec2{2.1f,6.f};
+    auto previousCar = initialCar;
+    for (int i = 0; i <= int(parking.duration()*144)+1; ++i) {
+        const auto trip = parking.sample(double(i)/144);
+        const auto& car = trip.car;
+        const auto shadow = team12::movingCarShadow(car);
+        const glm::vec2 right{car.forward.y,-car.forward.x};
+        const auto overlaps = [&](team12::Footprint obstacle) {
+            for (const auto axis : {car.forward,right,glm::vec2{1,0},glm::vec2{0,1}}) {
+                float extent = 0.f;
+                for (const auto p : shadow.perimeter)
+                    extent = std::max(extent,std::abs(glm::dot(p-car.center,axis)));
+                const float other = glm::dot(glm::abs(axis),obstacle.size*.5f);
+                if (std::abs(glm::dot(obstacle.center-car.center,axis)) >= extent+other)
+                    return false;
+            }
+            return true;
+        };
+        for (const auto& obstacle : parkedCars)
+            require(!overlaps(obstacle),"parking car clips a parked vehicle");
+        require(!overlaps({{74.f,-4.25f},{.46f,1.25f}}),"parking car clips the reader");
+        require(!overlaps({{77.47f,-7.f},{.48f,.54f}}),"parking car clips the gate cabinet");
+        for (const auto point : shadow.perimeter) {
+            require(point.x >= 10.f && point.x < 77.f && point.y < 46.1f,"parking car clears plot gate and outer curb");
+        }
+        // The beam and its housing occupy the entry lane only.
+        if (overlaps({{75.78f,-6.633f},{3.32f,.11f}})) {
+            require(trip.gate.green && trip.gate.degrees >= 89.99f,"parking car crosses an open arm");
+            crossedArm = true;
+        }
+        waitedAtReader |= !trip.gate.green && glm::length(car.center-glm::vec2{75.5f,-2.95f}) < .02f && car.speed == 0.f;
+        parked |= glm::length(car.center-stall) < .02f && car.speed == 0.f;
+        backedOut |= car.reversing && car.speed > .5f;
+        seenGreen |= trip.gate.green;
+        closedAfterPassing |= seenGreen && trip.gate.degrees == 0.f;
+        require(glm::dot(previousCar.forward,car.forward) > .998f,"parking car heading jumps");
+        const float signedTravel = car.wheelDistance-previousCar.wheelDistance;
+        const float displacement = glm::length(car.center-previousCar.center);
+        require(std::abs(std::abs(signedTravel)-displacement) < .003f,"wheel travel differs from arc length");
+        if (car.reversing && car.speed > .05f)
+            require(signedTravel/axleRadius <= 0.f,"wheel rotates forward while reversing");
+        previousCar = car;
     }
-    std::cout << "Approach routes pass for stadium, shop, parking, operations, tunnel, tickets and parking turnaround\n";
-
+    require(waitedAtReader && parked && backedOut && crossedArm && closedAfterPassing,"missing parking phase");
+    TestContext dispatchContext;
+    team12::AnimatedFacilities dispatch;
+    dispatch.init(dispatchContext,layout);
+    dispatchContext.now.time = 150;
+    dispatchContext.now.dt = .2f;
+    dispatch.update(dispatchContext.now,false,false,false);
+    require(glm::length(dispatch.parkingCar().center-initialCar.center) < .001f,"idle car uses an absolute clock");
+    dispatch.update(dispatchContext.now,false,false,true);
+    require(dispatch.parkingCar().speed > .1f && dispatch.parkingCar().wheelDistance > 0.f,"manual dispatch");
+    dispatch.reset();
+    require(glm::length(dispatch.parkingCar().center-initialCar.center) < .001f
+            && dispatch.parkingCar().wheelDistance == 0.f,"vehicle reset");
+    std::cout << "Parking car waits, clears the raised arm, parks, reverses and loops\n";
+    walk(ctx,{{3.5f,51},{3.5f,49},{4.8f,45.8f},{8,44.5f},{67,44.5f},{73,42},
+              {75.5f,36},{75.5f,-16},{73,-22},{67,-24.5f},{50,-24.5f}});
+    walk(ctx,{{50,-21.5f},{67,-21.5f},{71,-20},{72.5f,-16},{72.5f,36},{71,40},
+              {67,41.5f},{8,41.5f},{2.7f,43.7f},{.5f,49},{.5f,51}});
+    walk(ctx,{{43,-9.5f},{78.45f,-9.5f},{78.45f,-4.3f},{77.75f,-4.3f}});
+    walk(ctx,{{43,2},{69,2},{69,36},{59,36}});
+    walk(ctx,{{24,36},{24,33},{20,33},{20,25.5f},{29,25.5f},{29,33},{24,33}});
+    walk(ctx,{{43,-5},{36,-5}});
+    const auto concourse = [&](int i) {
+        const float angle = glm::radians(i*.5f);
+        const auto p = team12::ovalPoint(layout.outerSize*.5f+glm::vec2{3.2f},angle);
+        auto point = p + glm::vec2{layout.stadiumCenter.x,layout.stadiumCenter.z};
+        // Join the main promenade past the turnstiles and the directory.
+        if (point.y > 30 && point.x > -21 && point.x < 1) point.y = 37.55f;
+        return point;
+    };
+    std::vector<glm::vec2> circuit;
+    for (int i=0; i<=720; ++i) circuit.push_back(concourse(i));
+    walk(ctx,circuit);
+    std::cout << "Stadium, shop, parking entry and exit, operations, tunnel, tickets and monument pass\n";
     const auto roof = team12::makeStadiumRoof(layout,ctx);
     for (const auto scorer : {Scorer::Bayern,Scorer::Barcelona}) {
         team12::StadiumCelebration celebration;
@@ -320,6 +414,37 @@ int main() try {
     }
     std::cout << "Scoreboard timer and both goal messages stay in disjoint regions\n";
 
+    citylab::CityClock clock;
+    zone->reset();
+    ctx.now.time = 0;
+    ctx.now.dt = .1f;
+    zone->onKey('p');
+    zone->onKey('y');
+    zone->onKey('b');
+    for (int i = 0; i < 90; ++i) {
+        ctx.now.time += ctx.now.dt;
+        zone->update(ctx.now);
+    }
+    long daylightPeak = 0;
+    int peakMinute = 0;
+    for (int minute = 0; minute < 24 * 60; minute += 2) {
+        clock.setHours(minute / 60.0f);
+        const auto sky = clock.environment();
+        // SP-1 turns the city axes 180 degrees about Y.
+        ctx.now.sunDirection = {-sky.sunDirection.x, sky.sunDirection.y, -sky.sunDirection.z};
+        ctx.now.daylight = sky.daylight;
+        const auto sample = citylab::measureDrawing([&] { zone->draw(ctx); });
+        require(!sample.overflow, "full-day feedback overflow");
+        if (sample.vertices > daylightPeak) {
+            daylightPeak = sample.vertices;
+            peakMinute = minute;
+        }
+    }
+    std::cout << "Peak sampled over the full day with the hood, curve and celebration active: "
+              << daylightPeak << " vertices at minute " << peakMinute << '\n';
+    require(daylightPeak <= team12::vertexBudget::limit, "full-day vertex budget");
+    ctx.now.sunDirection = {0, 1, 0};
+
     long peak = 0;
     ctx.now.daylight = 0.0f;
     for (const int kick : {'b','n'}) {
@@ -334,7 +459,7 @@ int main() try {
             zone->update(ctx.now);
             if (i%2 != 0) continue;
             const auto measure = citylab::measureDrawing([&] { zone->draw(ctx); });
-            if (measure.overflow || measure.vertices > 100000) {
+            if (measure.overflow || measure.vertices > team12::vertexBudget::limit) {
                 std::cerr << "Vertex budget exceeded: " << measure.vertices << '\n';
                 throw std::runtime_error("draw exceeds vertex budget");
             }

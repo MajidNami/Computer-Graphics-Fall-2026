@@ -13,18 +13,14 @@ constexpr float pavilionFloor = 0.14f;
 constexpr float pavilionColumnX = 4.65f;
 constexpr float pavilionColumnZ = 3.75f;
 
-void face(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
-    const auto normal = glm::normalize(glm::cross(b - a, c - a));
-    glNormal3f(normal.x, normal.y, normal.z);
-    for (const auto p : {a, b, c, d}) glVertex3f(p.x, p.y, p.z);
-}
+constexpr glm::vec2 pavilionProfile[] = {
+    {-5.75f,4.40f}, {-4.20f,4.64f}, {-2.15f,5.36f}, {0.f,6.78f},
+    {2.15f,5.36f}, {4.20f,4.64f}, {5.75f,4.40f},
+};
 
 void drawPavilionRoof() {
     // Folded roof profile, extruded along z with a closed soffit and fascia.
-    constexpr glm::vec2 profile[] = {
-        {-5.75f, 4.40f}, {-4.20f, 4.64f}, {-2.15f, 5.36f}, {0.0f, 6.78f},
-        {2.15f, 5.36f}, {4.20f, 4.64f}, {5.75f, 4.40f},
-    };
+    const auto& profile = pavilionProfile;
     constexpr float thickness = 0.23f;
     constexpr int bays = sizeof(profile) / sizeof(profile[0]) - 1;
     glBegin(GL_QUADS);
@@ -260,7 +256,7 @@ constexpr Planting plantings[] = {
     {0.37f, 0.905f, 9.2f, 4.2f, 2}, {0.77f, 0.905f, 9.0f, 4.7f, 2},
     {-0.72f, 0.518f, 10.1f, 4.5f, 2}, {-0.19f, 0.552f, 5.2f, 4.6f, 1},
     {0.20f, 0.547f, 5.6f, 4.4f, 1}, {0.72f, 0.518f, 10.1f, 4.5f, 2},
-    {-0.75f, 0.206f, 8.5f, 6.0f, 2}, {-0.22f, 0.170f, 7.6f, 5.2f, 2},
+    {-0.75f, 0.282f, 8.5f, 6.0f, 2}, {-0.22f, 0.273f, 7.6f, 5.2f, 2},
     {0.23f, 0.170f, 7.6f, 5.2f, 2}, {0.75f, 0.206f, 8.5f, 6.0f, 2},
     {-0.13f, -0.556f, 4.1f, 5.2f, 1}, {0.15f, -0.51f, 4.2f, 5.2f, 1},
     {-0.81f, -0.628f, 6.4f, 4.9f, 1}, {0.81f, -0.60f, 6.0f, 5.0f, 1},
@@ -278,26 +274,26 @@ glm::vec2 treePosition(const Planting& bed, glm::vec2 center, int tree) {
                     (tree == 0 ? 0.12f : -0.10f) * bed.depth});
 }
 
-void drawTree(glm::vec2 place, float height, float yaw) {
+void drawTree(glm::vec2 place, float height, float yaw, bool distant) {
     glPushMatrix();
     glTranslatef(place.x, 0.0f, place.y);
     glRotatef(yaw, 0.0f, 1.0f, 0.0f);
     glScalef(0.90f, height, 0.96f);
     tint({0.36f, 0.30f, 0.23f});
-    shapes::cylinder(0.12f, 2.8f, 7);
+    shapes::cylinder(0.12f, 2.8f, distant ? 4 : 6, false);
     glTranslatef(0.0f, 2.0f, 0.0f);
     tint({0.22f, 0.37f, 0.23f});
-    shapes::cone(1.23f, 2.0f, 8);
+    shapes::cone(1.23f, 2.0f, distant ? 5 : 7);
     glTranslatef(0.0f, 0.76f, 0.0f);
     tint({0.29f, 0.45f, 0.26f});
-    shapes::cone(1.04f, 1.77f, 8, false);
+    shapes::cone(1.04f, 1.77f, distant ? 5 : 7, false);
     glTranslatef(0.0f, 0.68f, 0.0f);
     tint({0.37f, 0.50f, 0.30f});
-    shapes::cone(0.76f, 1.46f, 7, false);
+    shapes::cone(0.76f, 1.46f, distant ? 5 : 7, false);
     glPopMatrix();
 }
 
-void drawPlantings(const PlotLayout& layout) {
+void drawPlantings(const PlotLayout& layout, bool distant) {
     int index = 0;
     for (const auto& bed : plantings) {
         const auto center = bedCenter(layout, bed);
@@ -305,14 +301,14 @@ void drawPlantings(const PlotLayout& layout) {
         glTranslatef(center.x, 0.0f, center.y);
         glScalef(0.5f * bed.width, 1.0f, 0.5f * bed.depth);
         tint({0.57f, 0.54f, 0.44f});
-        disk(0.0f, 0.013f, 0.0f, 1.00f, 16);
+        disk(0.0f, 0.013f, 0.0f, 1.00f, distant ? 10 : 16);
         tint({0.34f, 0.32f, 0.23f});
-        disk(0.0f, 0.019f, 0.0f, 0.93f, 16);
+        disk(0.0f, 0.019f, 0.0f, 0.93f, distant ? 10 : 16);
         glPopMatrix();
 
         for (int tree = 0; tree < bed.trees; ++tree) {
             const auto place = treePosition(bed, center, tree);
-            drawTree(place, 0.76f + 0.075f * (index % 5), (index * 23) % 70);
+            drawTree(place, 0.76f + 0.075f * (index % 5), (index * 23) % 70,distant);
             ++index;
         }
 
@@ -322,7 +318,7 @@ void drawPlantings(const PlotLayout& layout) {
                          center.y + (side < 0.0f ? -0.19f : 0.18f) * bed.depth);
             tint({0.35f, 0.49f, 0.25f});
             glScalef(1.3f, 0.70f, 1.0f);
-            shapes::cone(0.52f, 0.88f, 7, false);
+            shapes::cone(0.52f, 0.88f, distant ? 5 : 7, false);
             glPopMatrix();
         }
     }
@@ -334,12 +330,26 @@ void drawPlantings(const PlotLayout& layout) {
 
 }  // namespace
 
-void drawCampusGrounds(const PlotLayout& layout) {
+void drawPavilionNormals(float localZ) {
+    glBegin(GL_LINES);
+    for (std::size_t i = 0; i + 1 < std::size(pavilionProfile); ++i) {
+        const auto a = pavilionProfile[i], b = pavilionProfile[i+1];
+        const float z0 = localZ - pavilionHalfDepth, z1 = localZ + pavilionHalfDepth;
+        const auto n = faceNormal({a.x,a.y,z1},{b.x,b.y,z1},{b.x,b.y,z0});
+        for (float z : {z0,localZ,z1}) {
+            normalLine({a.x,a.y,z},n,.55f);
+            normalLine({b.x,b.y,z},n,.55f);
+        }
+    }
+    glEnd();
+}
+
+void drawCampusGrounds(const PlotLayout& layout, bool distant) {
     drawMeridianPavilion(layout.pavilionZ);
     drawSundial(layout.sundialX, layout.sundialZ);
     drawSkyCourt(layout.courtX, layout.courtZ);
     drawCourtFurniture(layout.courtX, layout.courtZ);
-    drawPlantings(layout);
+    drawPlantings(layout,distant);
     drawViewingTelescope(layout.observatoryX - 7.1f, layout.pavilionZ, -30.0f);
     drawViewingTelescope(layout.observatoryX + 4.5f, layout.pavilionZ, 28.0f);
 }

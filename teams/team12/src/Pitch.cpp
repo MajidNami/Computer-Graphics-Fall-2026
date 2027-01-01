@@ -1,3 +1,6 @@
+#include <citylab/Shapes.h>
+#include "Materials.h"
+#include "Textures.h"
 #include "Pitch.h"
 
 #include <algorithm>
@@ -45,7 +48,20 @@ void markTechnicalAreas(Mesh& mesh, float touchline, float scale) {
     }
 }
 
-void drawDugout() {
+void goalBar(glm::vec3 origin, float height, bool crossbar = false) {
+    if (showingNormals()) {
+        drawFaceNormal(origin, {0,0,1});
+        return;
+    }
+    const ScopedMatrix frame;
+    const ScopedMaterial finish{semiGloss};
+    glTranslatef(origin.x,origin.y,origin.z);
+    if (crossbar) glRotatef(90,1,0,0);
+    glColor3fv(&white.x);
+    citylab::shapes::cylinder(goalPostWidth*.5f,height,8,false);
+}
+
+void drawDugout(GLuint cushions) {
     constexpr float h = dugoutHalfLength;
     constexpr glm::vec3 frame{0.16f, 0.18f, 0.21f};
     constexpr glm::vec3 canopy{0.37f, 0.41f, 0.46f};
@@ -64,27 +80,28 @@ void drawDugout() {
         addQuad(shell, {-h,a.y,a.x}, {h,a.y,a.x}, {h,b.y,b.x}, {-h,b.y,b.x});
         addQuad(shell, {-h,b.y - 0.07f,b.x}, {h,b.y - 0.07f,b.x},
                 {h,a.y - 0.07f,a.x}, {-h,a.y - 0.07f,a.x});
+        addQuad(shell, {-h,a.y,a.x}, {-h,b.y,b.x}, {-h,b.y-.07f,b.x}, {-h,a.y-.07f,a.x});
+        addQuad(shell, {h,b.y,b.x}, {h,a.y,a.x}, {h,a.y-.07f,a.x}, {h,b.y-.07f,b.x});
     }
-    drawMesh(shell, canopy);
+    const auto nose = profile[0], tail = profile[4];
+    addQuad(shell, {h,nose.y,nose.x}, {-h,nose.y,nose.x}, {-h,nose.y-.07f,nose.x}, {h,nose.y-.07f,nose.x});
+    addQuad(shell, {-h,tail.y,tail.x}, {h,tail.y,tail.x}, {h,tail.y-.07f,tail.x}, {-h,tail.y-.07f,tail.x});
+    { const ScopedMaterial finish{semiGloss}; drawMesh(shell, canopy); }
     drawBox({0.0f, 1.96f, 0.32f}, {2.0f * h, 0.12f, 0.10f}, frame);
     for (const float side : {-h + 0.06f, h - 0.06f}) {
         drawBox({side, 1.02f, 0.17f}, {0.12f, 1.80f, 0.12f}, frame);
         drawBox({side, 0.58f, -0.82f}, {0.12f, 0.92f, 1.80f}, canopy);
     }
 
-    constexpr int seatCount = 27;
-    constexpr float seatSpacing = 0.52f;
-    static_assert((seatCount - 1) * seatSpacing + 0.65f < 2.0f * h);
-    drawBox({0.0f, 0.30f, -1.08f}, {2.0f * h - 0.62f, 0.33f, 0.36f}, frame);
-    for (int i = 0; i < seatCount; ++i) {
-        const float x = (i - seatCount / 2) * seatSpacing;
-        const bool coach = i == seatCount / 2;
-        const auto color = coach ? coachRed : red;
-        drawBox({x, 0.50f, -0.97f}, {0.45f, 0.12f, 0.48f}, color);
-        const float backHeight = coach ? 0.69f : 0.57f;
-        drawBox({x, 0.53f + backHeight * 0.5f, -1.18f}, {0.45f, backHeight, 0.14f}, color);
-        drawBox({x + 0.245f, 0.65f, -0.98f}, {0.05f, 0.07f, 0.34f}, frame);
-    }
+    drawBox({0,.30f,-1.08f},{2*h-.62f,.33f,.36f},frame);
+    const auto seat = [&](float left, float right, float backHeight, glm::vec3 paint) {
+        drawTexturedBox({(left+right)*.5f,.50f,-.97f},{right-left,.12f,.48f},paint,cushions,.52f,paint);
+        drawTexturedBox({(left+right)*.5f,.53f+backHeight*.5f,-1.18f},{right-left,backHeight,.14f},
+                        paint,cushions,.52f,paint);
+    };
+    seat(-h+.31f,-.27f,.57f,red);
+    seat(-.25f,.25f,.69f,coachRed);
+    seat(.27f,h-.31f,.57f,red);
 }
 
 void arc(Mesh& mesh, glm::vec2 center, float radius, float start, float end, int segments) {
@@ -119,11 +136,17 @@ void markBox(Mesh& mesh, float goalX, float depth, float halfWidth) {
 }
 
 void netPanel(std::vector<glm::vec3>& lines, glm::vec3 a, glm::vec3 b,
-              glm::vec3 c, glm::vec3 d, int across, int down, int spans = 1) {
+              glm::vec3 c, glm::vec3 d, int across, int down, int spans = 1, float sag = 0.0f) {
     const auto addLine = [&](glm::vec3 start, glm::vec3 end) {
         for (int i = 0; i < spans; ++i) {
-            lines.push_back(glm::mix(start, end, static_cast<float>(i) / spans));
-            lines.push_back(glm::mix(start, end, static_cast<float>(i + 1) / spans));
+            const auto sample = [&](int j) {
+                const float t = static_cast<float>(j) / spans;
+                auto p = glm::mix(start,end,t);
+                p.y = std::max(0.0f, p.y - sag * 4*t*(1-t));
+                return p;
+            };
+            lines.push_back(sample(i));
+            lines.push_back(sample(i+1));
         }
     };
     for (int i = 0; i <= across; ++i) {
@@ -143,12 +166,12 @@ void buildNet(PitchScene& scene) {
     const float rear = scene.rearDepth;
     const float upper = rear * 0.43f;
 
-    netPanel(scene.netLines, {0,y,-z}, {0,y,z}, {upper,y,z}, {upper,y,-z}, 22, 5);
-    netPanel(scene.rearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z}, 22, 10);
+    netPanel(scene.netLines, {0,y,-z}, {0,y,z}, {upper,y,z}, {upper,y,-z}, 16, 4);
+    netPanel(scene.rearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z}, 16, 7, 2, .075f);
     netPanel(scene.responsiveRearNetLines, {upper,y,-z}, {upper,y,z}, {rear,0,z}, {rear,0,-z},
-             22, 10, 4);
+             16, 7, 3, .075f);
     for (const float side : {-z, z}) {
-        netPanel(scene.netLines, {0,y,side}, {upper,y,side}, {rear,0,side}, {0,0,side}, 9, 10);
+        netPanel(scene.netLines, {0,y,side}, {upper,y,side}, {rear,0,side}, {0,0,side}, 7, 7);
     }
 }
 
@@ -166,7 +189,8 @@ void drawGoal(const PitchScene& scene) {
     const float rear = scene.rearDepth;
     const float upper = rear * 0.43f;
     for (const float side : {-z, z}) {
-        drawBox({0.0f,y * 0.5f,side}, {goalPostWidth,y,goalPostWidth}, white);
+        goalBar({0,0,side},y);
+        drawBox({rear-.04f, .038f, side}, {.19f,.076f,.17f}, {.36f,.37f,.39f});
         drawBox({rear * 0.5f,0.045f,side}, {rear,0.09f,0.08f}, white);
         drawBox({upper * 0.5f,y,side}, {upper,0.065f,0.065f}, white);
         const ScopedMatrix strut;
@@ -174,7 +198,19 @@ void drawGoal(const PitchScene& scene) {
         glRotatef(-glm::degrees(std::atan2(y, rear - upper)), 0.0f, 0.0f, 1.0f);
         drawBox({}, {std::hypot(y, rear - upper),0.065f,0.065f}, white);
     }
-    drawBox({0.0f,y,0.0f}, {goalPostWidth,goalPostWidth,scene.goalWidth + goalPostWidth}, white);
+    goalBar({0,y,-z-goalPostWidth*.5f},scene.goalWidth+goalPostWidth,true);
+    if (!showingNormals()) {
+        glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+        glDisable(GL_LIGHTING);
+        glColor3f(.64f,.67f,.71f);
+        glBegin(GL_LINES);
+        for (float side : {-z,z}) {
+            glVertex3f(upper,y,side);
+            glVertex3f(rear+.10f,.055f,side);
+        }
+        glEnd();
+        glPopAttrib();
+    }
     drawBox({rear,0.045f,0.0f}, {0.08f,0.09f,scene.goalWidth}, white);
 
     drawNetLines(scene.netLines);
@@ -194,20 +230,31 @@ PitchScene makePitch(const StadiumLayout& layout) {
 
     constexpr int stripes = 10;
     for (int i = 0; i < stripes; ++i) {
-        rectangle(scene.grass[i % 2], -x + 2.0f * x * i / stripes, -x + 2.0f * x * (i + 1) / stripes,
-                  -z, z, 0.0f);
+        const float left = -x + 2.0f * x * i / stripes;
+        addGrid(scene.grass[i % 2], {left, 0, z}, {2.0f * x / stripes, 0, 0}, {0, 0, -2.0f * z},
+                2.5f, {left / 4.0f, -z / 4.0f}, {2.0f * x / stripes / 4.0f, z / 2.0f});
+    }
+    for (float end : {-1.f,1.f}) {
+        const float left = end < 0 ? -x : x-3.6f*scale;
+        const float depth = 6.0f * scale;
+        addGrid(scene.goalWear,{left,.006f,depth},{3.6f*scale,0,0},{0,0,-2*depth},
+                2.6f,{left/4.f,-depth/4.f},{.9f*scale,.5f*depth});
     }
     // Continue the turf under the goal stays, inside the shared clearance envelope.
+    const auto runoff = [&](float left, float right, float bottom, float top) {
+        addGrid(scene.runoff, {left,0,top}, {right-left,0,0}, {0,0,bottom-top},
+                3.0f, {left/4.0f,-top/4.0f}, {(right-left)/4.0f,(top-bottom)/4.0f});
+    };
     const float endRunoff = layout.goalClearance.x * 0.88f;
-    rectangle(scene.runoff, -x - endRunoff, -x, -z, z, 0.0f);
-    rectangle(scene.runoff, x, x + endRunoff, -z, z, 0.0f);
-    rectangle(scene.runoff, -x, x, -z - layout.sidelineClearance, -z, 0.0f);
-    rectangle(scene.runoff, -x, x, z, z + layout.sidelineClearance, 0.0f);
+    runoff(-x - endRunoff, -x, -z, z);
+    runoff(x, x + endRunoff, -z, z);
+    runoff(-x, x, -z - layout.sidelineClearance, -z);
+    runoff(-x, x, z, z + layout.sidelineClearance);
     for (const float sign : {-1.0f, 1.0f}) {
         const float center = sign * dugoutOffset;
-        rectangle(scene.runoff, (center - technicalHalfLength - 0.15f) * scale,
+        runoff((center - technicalHalfLength - 0.15f) * scale,
                   (center + technicalHalfLength + 0.15f) * scale,
-                  -z - layout.sidelineClearance - 1.4f * scale, -z - layout.sidelineClearance, 0.0f);
+                  -z - layout.sidelineClearance - 1.4f * scale, -z - layout.sidelineClearance);
     }
     auto& marks = scene.markings;
     for (const float side : {-z, z}) alongField(marks, side, -x, x);
@@ -252,20 +299,25 @@ void applyPitchTransform(const StadiumLayout& layout) {
     glRotatef(layout.pitchYawDegrees, 0.0f, 1.0f, 0.0f);
 }
 
-void drawPitch(const StadiumLayout& layout, const PitchScene& scene) {
+void drawPitch(const StadiumLayout& layout, const PitchScene& scene, GLuint turf, GLuint cushions) {
     const ScopedMatrix pitchFrame;
     applyPitchTransform(layout);
-    drawMesh(scene.runoff, {0.13f, 0.34f, 0.16f});
-    drawMesh(scene.grass[0], {0.15f, 0.44f, 0.19f});
-    drawMesh(scene.grass[1], {0.11f, 0.37f, 0.15f});
+    drawTexturedMesh(scene.runoff, {0.13f, 0.34f, 0.16f}, turf, {.87f,.88f,.87f});
+    drawTexturedMesh(scene.grass[0], {0.15f, 0.44f, 0.19f}, turf);
+    drawTexturedMesh(scene.grass[1], {0.11f, 0.37f, 0.15f}, turf, {0.82f, 0.85f, 0.82f});
+    drawTexturedMesh(scene.goalWear, {.21f,.38f,.18f}, turf, {1.03f,.85f,.78f});
     drawMesh(scene.markings, white);
     const float scale = std::min(scene.halfLength / 35.0f, layout.pitch.size.y / 36.0f);
     const float dugoutZ = -layout.pitch.size.y * 0.5f - layout.sidelineClearance - 1.1f * scale;
+    drawBox({0,.56f,dugoutZ-.55f*scale},{1.35f*scale,.09f,.65f*scale},{.22f,.24f,.26f});
+    for (float side : {-1.f,1.f})
+        drawBox({side*.50f*scale,.29f,dugoutZ-.55f*scale},{.06f,.55f,.49f},palette::steel);
+    drawBox({0,.76f,dugoutZ-.59f*scale},{.47f,.28f,.07f},{.15f,.48f,.23f});
     for (const float sign : {-1.0f, 1.0f}) {
         const ScopedMatrix dugoutFrame;
         glTranslatef(sign * dugoutOffset * scale, 0.0f, dugoutZ);
         glScalef(scale, scale, scale);
-        drawDugout();
+        drawDugout(cushions);
     }
     for (const float sign : {-1.0f, 1.0f}) {
         const ScopedMatrix goalFrame;

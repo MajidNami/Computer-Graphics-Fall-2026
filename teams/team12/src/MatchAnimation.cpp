@@ -1,3 +1,4 @@
+#include "Materials.h"
 #include "MatchAnimation.h"
 
 #include <algorithm>
@@ -28,6 +29,24 @@ constexpr float netFrequency = 12.0f; // Radians per second.
 constexpr float netAmplitude = 0.44f; // Metres at the centre, before damping.
 constexpr float returnStartSeconds = impactSeconds + settleSeconds + pauseSeconds;
 constexpr float cycleSeconds = returnStartSeconds + returnSeconds;
+constexpr std::array<glm::vec3,2> keeperShirts{{{.82f,.045f,.12f},{.12f,.27f,.82f}}};
+constexpr std::array<glm::vec3,2> keeperShorts{{{.92f,.91f,.88f},{.48f,.055f,.21f}}};
+
+void drawKeeperBody(glm::vec3 shirt) {
+    drawBox({0,.28f,0},{.43f,.57f,.25f},shirt);
+    drawBox({0,.68f,.016f},{.23f,.26f,.22f},{.72f,.49f,.35f});
+}
+
+void makeKeeperLimb(Mesh& mesh) {
+    const std::array<glm::vec3,3> top{{{-.5f,0,.35f},{.5f,0,.35f},{0,0,-.65f}}};
+    const glm::vec3 down{0,-1,0};
+    addTriangle(mesh,top[0],top[1],top[2]);
+    addTriangle(mesh,top[2]+down,top[1]+down,top[0]+down);
+    for (std::size_t i = 0; i < top.size(); ++i) {
+        const auto next = (i+1)%top.size();
+        addQuad(mesh,top[i]+down,top[next]+down,top[next],top[i]);
+    }
+}
 
 }  // namespace
 
@@ -44,13 +63,19 @@ void MatchAnimation::init(const StadiumLayout& layout, const PitchScene& pitch) 
              - radius_ * std::hypot(1.0f, slope);
 
     buildFootball(whitePanels_, darkPanels_);
-    meshScale_ = radius_ / glm::length(whitePanels_.front().a);
+    meshScale_ = radius_ / glm::length(whitePanels_.front().vertices.front().position);
     ballList_.compile([&] { drawBall(); });
+    makeKeeperLimb(keeperLimb_);
+    for (std::size_t i = 0; i < keeperBodies_.size(); ++i) {
+        keeperBodies_[i].compile([&] { drawKeeperBody(keeperShirts[i]); });
+        keeperLimbs_[i].compile([&] { drawMesh(keeperLimb_,keeperShorts[i]); });
+    }
     reset();
 }
 
 void MatchAnimation::reset() {
     waitSeconds_ = firstKickSeconds;
+    shotSeconds_ = 0.0f;
     queuedShot_ = Shot::None;
     nextAutomaticShot_ = Shot::Bayern;
     random_.seed(passSeed);
@@ -197,7 +222,7 @@ void MatchAnimation::sampleShot() {
         const glm::vec3 settling{
             glm::mix(impactX_, settledX, smoothUnit(settle)) + rebound,
             radius_ + (targetY_ - radius_) * (1.0f - settle) * (1.0f - settle),
-            targetZ_
+            targetZ_ - (shot_ == Shot::Post ? std::copysign(1.35f*scale_*smoothUnit(settle), targetZ_) : 0.0f)
         };
         ballPosition_ = glm::mix(settling, glm::vec3{0.0f, radius_, 0.0f}, retreat);
         const auto impactOrientation = rollFrom(secondPassOrientation_, impact - secondPassEnd_);
@@ -210,8 +235,51 @@ void MatchAnimation::sampleShot() {
 void MatchAnimation::drawBall() const {
     const ScopedMatrix meshFrame;
     glScalef(meshScale_, meshScale_, meshScale_);
+    const ScopedMaterial finish{semiGloss};
     drawMesh(whitePanels_, {0.98f, 0.97f, 0.93f});
     drawMesh(darkPanels_, {0.09f, 0.10f, 0.12f});
+}
+
+void MatchAnimation::drawKeepers() const {
+    const float range = goalWidth_*.36f;
+    const auto track = [range](float z) { return range*std::tanh(z/range); };
+    glPushAttrib(GL_CURRENT_BIT);
+    for (std::size_t i = 0; i < keeperBodies_.size(); ++i) {
+        const float side = i == 0 ? -1.f : 1.f;
+        float z = track(ballPosition_.z);
+        float dive = 0.0f;
+        float direction = 1.0f;
+        if (inPlay_ && side == side_ && shotSeconds_ >= shotStartSeconds) {
+            const float start = track(secondPassEnd_.z);
+            const float target = std::clamp(targetZ_,-range,range);
+            const float move = smoothUnit((shotSeconds_-shotStartSeconds)/(flightSeconds*.92f));
+            const float recovery = smoothUnit((shotSeconds_-returnStartSeconds)/1.65f);
+            direction = target != start ? std::copysign(1.f,target-start) : -std::copysign(1.f,start);
+            dive = move*(1.f-recovery);
+            z = glm::mix(glm::mix(start,target,move),0.f,recovery);
+        }
+        const float stride = std::clamp(z/range,-1.f,1.f);
+        const ScopedMatrix keeper;
+        glTranslatef(side*(goalLine_-.55f*scale_),(.81f-.35f*dive)*scale_,z);
+        glRotatef(direction*dive*72.f,1,0,0);
+        glRotatef(-side*90.f,0,1,0);
+        glScalef(scale_,scale_,scale_);
+        keeperBodies_[i].draw([&] { drawKeeperBody(keeperShirts[i]); });
+        const auto limb = [&](glm::vec3 joint,float angle,glm::vec3 size) {
+            const ScopedMatrix articulation;
+            glTranslatef(joint.x,joint.y,joint.z);
+            glRotatef(angle,0,0,1);
+            glScalef(size.x,size.y,size.z);
+            keeperLimbs_[i].draw([&] { drawMesh(keeperLimb_,keeperShorts[i]); });
+        };
+        for (float limbSide : {-1.f,1.f}) {
+            const float reach = limbSide == direction*side ? 107.f : 55.f;
+            limb({limbSide*.21f,.50f,.02f},limbSide*(21.f+reach*dive),{.15f,.55f,.15f});
+            limb({limbSide*.10f,.04f,0},limbSide*(9.f+20.f*dive)+stride*limbSide*8.f,
+                 {.18f,.82f,.22f});
+        }
+    }
+    glPopAttrib();
 }
 
 void MatchAnimation::draw(const StadiumLayout& layout, const PitchScene& pitch) const {
@@ -219,6 +287,7 @@ void MatchAnimation::draw(const StadiumLayout& layout, const PitchScene& pitch) 
     applyPitchTransform(layout);
     drawResponsiveGoalNet(pitch, 1.0f, side_ > 0 ? netDeflection_ : 0);
     drawResponsiveGoalNet(pitch, -1.0f, side_ < 0 ? netDeflection_ : 0);
+    drawKeepers();
 
     const ScopedMatrix ballFrame;
     const auto position = ballPosition();

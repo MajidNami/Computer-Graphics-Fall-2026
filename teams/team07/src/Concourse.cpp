@@ -17,6 +17,7 @@ void columns(Visit visit) {
 }
 
 void pillar(const Finishes& f, float x, float z) {
+    pool({x, .027f, z}, 1.35f, 1.35f, ink, .87f);
     block({x, 1.57f, z}, {.78f, 3.14f, .78f}, stone, f.marble, 1.72f);
     for (float y : {.16f, 2.98f}) {
         block({x, y, z}, {.97f, .29f, .97f}, stone, f.marble);
@@ -57,7 +58,7 @@ void lift(const Finishes& f, float z) {
     for (float y : {1.25f, 1.11f}) block({1.34f, y, .111f}, {.075f, .061f, .037f}, y > 1.2f ? light : ink);
 }
 
-void operatorDesk(const Finishes& f, float time) {
+void operatorDesk(const Finishes& f, float time, int pill) {
     block(terminal.center, terminal.size, stone, f.marble);
     block({aisle, .24f, -5.2f}, {3.05f, .04f, .04f}, bronze);
     block({aisle, 1.05f, -5.7f}, {3.41f, .064f, 1.08f}, bronze);
@@ -75,7 +76,24 @@ void operatorDesk(const Finishes& f, float time) {
         block({.31f, .061f, .27f}, {.04f, .02f, .011f}, light);
     }
     block({aisle, 1.105f, -5.255f}, {.7f, .043f, .19f}, ink);
-    for (int i = 0; i < 4; i++) horizontal(f.panels, aisle, 1.13f, -5.318f + .04f * i, .61f, .029f, steel, .086f);
+    tile(f.south, 7, {aisle - .34f, 1.128f, -5.17f}, {.68f, 0, 0}, {0, 0, -.17f});
+    for (float side : {-1.f, 1.f}) {
+        const V tint = side < 0 ? V{1, .05f, .08f} : V{.07f, .42f, 1};
+        const float x = aisle + side * .57f;
+        block({x, 1.11f, -5.258f}, {.26f, .047f, .19f}, ink);
+        pool({x, 1.137f, -5.258f}, .13f, .095f, tint, .92f);
+        const ModelMatrix capsule;
+        glTranslatef(x, 1.236f + (pill == side ? .25f : 0) + .023f * std::sin(2 * time + side), -5.258f);
+        glRotatef(40 * time, 0, 1, 0);
+        glRotatef(63, 0, 0, 1);
+        roundPart({0, -.062f, 0}, .043f, .124f, tint, 1, 14);
+        roundPart({0, -.007f, 0}, .044f, .014f, pale, 1, 14);
+        for (int i = 0; i < 2; ++i) {
+            glTranslatef(0, i ? .124f : -.062f, 0);
+            glColor3fv(&tint.x);
+            citylab::shapes::sphere(.042f, 12, 7);
+        }
+    }
     block(booth.center, booth.size, stone, f.marble);
     block({-5.3f, 1.25f, -6.96f}, {2.65f, .061f, 1}, bronze);
     // Desk telephone with a coiled cord.
@@ -85,7 +103,7 @@ void operatorDesk(const Finishes& f, float time) {
     for (int i = 0; i < 12; i++)
         block({-5.38f + .08f * (i % 3), 1.45f, -6.89f + .064f * (i / 3)}, {.064f, .021f, .046f}, steel);
     for (int i = 0; i < 16; i++) block({-5.62f - (i % 2) * .025f, 1.31f, -7.f + i * .022f}, {.067f, .044f, .022f}, ink);
-    drawSign(f.signs, 30, {-5.3f, 2.1f, -7.76f}, 1.6f);
+    drawSign(f.south, 26, {-5.3f, 2.1f, -7.76f}, 1.6f);
 }
 }  // namespace
 
@@ -95,7 +113,9 @@ void addConcourseColliders(citylab::Context& ctx, const V& origin) {
     addBlockCollider(ctx, origin, booth);
 }
 
-void drawConcourse(const Finishes& f, float time) {
+void drawConcourse(const Finishes& f, float time, int pill) {
+    const V chosen = pill == -1 ? V{1, .08f, .065f} : V{.09f, .46f, 1};
+    const V signal = pill ? chosen : light;
     for (float x : {-7.71f, 7.71f})
         for (float z : {-7.71f, 7.71f}) block({x, 1.57f, z}, {.25f, 3.14f, .25f}, stone, f.marble);
     columns([&](float x, float z) { pillar(f, x, z); });
@@ -106,7 +126,7 @@ void drawConcourse(const Finishes& f, float time) {
     for (int i = 0; i < 8; i++) {
         const float z = -6.66f + i * 1.9f;
         block({aisle, 3.087f, z}, {2.78f, .09f, 1.47f}, bronze * .71f);
-        horizontal(f.lights, aisle, 3.037f, z, 2.63f, 1.34f, pale, 1.32f);
+        horizontal(f.lights, aisle, 3.037f, z, 2.63f, 1.34f, pale, 1.32f, true);
         glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT);
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);
@@ -123,6 +143,33 @@ void drawConcourse(const Finishes& f, float time) {
     for (float x : {aisle - 2, aisle + 2}) block({x, 1.57f, -7.68f}, {.06f, 2.84f, .07f}, bronze);
     block({aisle, 2.18f, -7.67f}, {3.01f, 1.52f, .06f}, bronze);
     drawSign(f.signs, 29, {aisle, 2.18f, -7.63f}, 2.93f);
-    operatorDesk(f, time);
+    operatorDesk(f, time, pill);
+    if (pill) {
+        pool({aisle, .038f, -4.68f}, 3.4f, 4.6f, chosen, .92f);
+        for (float x : {aisle - 1.5f, aisle + 1.5f})
+            block({x, .51f, -5.196f}, {.06f, 1, .04f}, chosen);
+        for (int i = 0; i < 64; ++i) {
+            const float phase = std::fmod(time * .41f + i * .377f, 1.f);
+            const float a = i * 2.4f + time * pill;
+            const V p{aisle + std::cos(a) * 1.52f, .11f + 2.84f * phase, -4.19f + std::sin(a) * 1.52f};
+            block(p, {.021f, .24f, .021f}, chosen);
+        }
+    }
+    // Thin curtains of moving code leave the route and the lift doors visible.
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    for (float side : {-1.f, 1.f}) {
+        const float x = aisle + side * 2.35f;
+        for (int i = 0; i < 20; ++i) {
+            const float z = -3.27f + (i % 10) * .238f + (i / 10) * 3.35f;
+            const float t = time * (pill ? 2.f * pill : 1.f) * (.15f + .03f * (i % 7));
+            quad(f.code, {x, .035f, z}, {0, 0, .20f}, {0, 2.94f, 0}, signal, pill ? signal : white, .066f, .72f, .23f * i, t);
+            quad(f.code, {x, .035f, z}, {-side * 1.24f, 0, 0}, {0, 0, .20f}, signal * .46f, signal * .46f,
+                 .33f, .06f, t, .23f * i);
+        }
+    }
+    glPopAttrib();
 }
 }  // namespace team07

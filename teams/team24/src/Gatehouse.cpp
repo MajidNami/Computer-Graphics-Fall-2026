@@ -290,11 +290,14 @@ void drawSecurityGatehouse(const GatehouseSpec& spec, unsigned int signTexture) 
     drawCheckpointBooth(signTexture, spec.yawDeg == 0.0f);
     drawOpenBoothDoor(spec.doorAngleDeg);
     glPopMatrix();
+    // (Phase 2) the boom barrier is animated: see drawGatehouseBarrier() and BoomBarrierMotion.
+}
 
+void drawGatehouseBarrier(const GatehouseSpec& spec, float angleDeg) {
     glPushMatrix();
     glTranslatef(spec.barrierX, 0.0f, spec.barrierZ);
     glRotatef(spec.yawDeg, 0.0f, 1.0f, 0.0f);
-    drawBoomBarrier(spec.barrierAngleDeg);
+    drawBoomBarrier(angleDeg);
     glPopMatrix();
 }
 

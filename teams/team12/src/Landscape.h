@@ -33,7 +33,10 @@ struct StadiumGrounds {
 };
 
 StadiumGrounds makeGrounds(const StadiumLayout& layout, citylab::Context& ctx);
-void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds);
+void drawLandscapeGround(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint pavingTexture, GLuint lawnTexture, GLuint concrete);
+void drawLandscape(const StadiumLayout& layout, const StadiumGrounds& grounds, GLuint wood, GLuint stone);
+void drawLampPool(glm::vec3 center, float radius, float night);
+void drawLandscapeLights(const StadiumLayout& layout, const StadiumGrounds& grounds, float night);
 void buildFootball(Mesh& whitePanels, Mesh& blackPanels);
 
 }  // namespace team12

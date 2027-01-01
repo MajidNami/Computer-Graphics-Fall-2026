@@ -1,3 +1,5 @@
+#include "Materials.h"
+#include <citylab/Shapes.h>
 #include "Spidercam.h"
 
 #include <algorithm>
@@ -27,7 +29,15 @@ void drawBody() {
 
 void drawLens() {
     drawBox({0.0f, 0.0f, 0.17f}, {0.39f, 0.30f, 0.22f}, graphite);
-    drawBox({0.0f, 0.0f, 0.286f}, {0.24f, 0.18f, 0.02f}, glass);
+    const ScopedMatrix lens;
+    glTranslatef(0,0,.26f);
+    glRotatef(90,1,0,0);
+    glColor3fv(&graphite.x);
+    citylab::shapes::cylinder(.09f,.09f,10,false);
+    glTranslatef(0,.091f,0);
+    const ScopedMaterial finish{polished};
+    glColor3fv(&glass.x);
+    citylab::shapes::disk(.087f,10);
 }
 
 void drawMounts(const std::array<glm::vec3, 4>& anchors, float scale) {
@@ -118,9 +128,9 @@ void Spidercam::aim(const BezierPath::Pose& pose, glm::vec3 target) {
     lensFrame_ = {glm::vec4{right, 0.0f}, glm::vec4{up, 0.0f}, glm::vec4{forward, 0.0f}, glm::vec4{pivot, 1.0f}};
 }
 
-void Spidercam::draw(bool showCurve) const {
+void Spidercam::draw(bool showCurve, float night) const {
     mountsList_.draw([&] { drawMounts(anchors_, scale_); });
-    glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
     glDisable(GL_LIGHTING);
     glLineWidth(1.0f);
     glColor3f(0.40f, 0.45f, 0.50f);
@@ -144,12 +154,40 @@ void Spidercam::draw(bool showCurve) const {
     }
     const ScopedMatrix gimbal;
     glMultMatrixf(glm::value_ptr(lensFrame()));
-    glScalef(scale_, scale_, scale_);
-    lensList_.draw(drawLens);
+    {
+        const ScopedMatrix lens;
+        glScalef(scale_, scale_, scale_);
+        lensList_.draw(drawLens);
+    }
+    if (night <= 0 || showingNormals()) return;
+    constexpr int sides = 8;
+    constexpr float length = 6.0f;
+    constexpr float radius = 1.8f;
+    const float tip = .353f*scale_;
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glShadeModel(GL_SMOOTH);
+    glBegin(GL_TRIANGLES);
+    for (int i = 0; i < sides; ++i) {
+        glColor4f(.65f,.76f,1.f,.06f*night);
+        glVertex3f(0,0,tip);
+        glColor4f(.65f,.76f,1.f,0);
+        for (int j : {i,i+1}) {
+            const auto rim = ovalPoint(glm::vec2{radius},j*glm::two_pi<float>()/sides);
+            glVertex3f(rim.x,rim.y,tip+length);
+        }
+    }
+    glEnd();
+    glPopAttrib();
 }
 
 void Spidercam::drawCurve() const {
-    glPushAttrib(GL_ENABLE_BIT | GL_LINE_BIT | GL_POINT_BIT);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_LINE_BIT | GL_POINT_BIT);
     glDisable(GL_LIGHTING);
     glLineWidth(2.0f);
     glColor3f(0.20f, 0.96f, 1.0f);

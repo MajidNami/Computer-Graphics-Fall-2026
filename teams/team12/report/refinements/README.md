@@ -10,11 +10,11 @@
 
 | Feature | View |
 | --- | --- |
-| Directory | [Street approach](directions.png), [pedestrian close-up](directions-close.png) |
-| Validation lanes | [At rest](turnstiles.png), [during admission](turnstiles-rotated.png) |
-| Fan shop | [Interior](shop-interior.png), [storefront](shop-storefront.png) |
-| Parking | [Layout](parking.png), [vehicle details](car-details.png) |
-| Scoreboard | [Bayern goal](goal-bayern.png), [Barcelona goal](goal-barcelona.png), [after recovery](scoreboard-recovered.png) |
+| Directory | [Street approach](directions.jpg), [pedestrian close-up](directions-close.jpg) |
+| Validation lanes | [At rest](turnstiles.jpg), [during admission](turnstiles-rotated.jpg) |
+| Fan shop | [Interior](shop-interior.jpg), [storefront](shop-storefront.jpg) |
+| Parking | [Layout](parking.jpg), [vehicle details](car-details.jpg) |
+| Scoreboard | [Bayern goal](goal-bayern.jpg), [Barcelona goal](goal-barcelona.jpg), [after recovery](scoreboard-recovered.jpg) |
 
 Screenshots use fixed camera poses and times. The Barcelona and rotated turnstile captures use a local replay that feeds the normal N and G commands into the zone at startup. The replay exists only in the build directory.
 

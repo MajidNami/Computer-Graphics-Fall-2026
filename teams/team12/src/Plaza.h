@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string_view>
-#include "Geometry.h"
+#include "Surfaces.h"
 
 namespace team12 {
 
@@ -22,11 +22,11 @@ enum class Wayfinding {
 };
 
 GLuint makeWayfinding(citylab::Context& ctx);
-void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height);
+void drawWayfinding(GLuint texture, Wayfinding label, glm::vec3 center, float width, float height, bool backlit = true);
 void drawPaving(Footprint area, float height, glm::vec3 paint);
 void registerPlaza(const StadiumLayout& layout, citylab::Context& ctx);
-void drawPlaza(const StadiumLayout& layout, GLuint signs);
-void drawPlazaBench();
+void drawPlaza(const StadiumLayout& layout, GLuint signs, const Canopy& canopy, GLuint cloth, GLuint wood);
+void drawPlazaBench(GLuint wood = 0);
 void drawPlazaPlanter();
 void drawPlazaBin();
 

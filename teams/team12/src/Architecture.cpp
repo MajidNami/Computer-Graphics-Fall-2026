@@ -1,4 +1,6 @@
 #include "Architecture.h"
+#include "Materials.h"
+#include "Textures.h"
 
 #include <algorithm>
 #include <cmath>
@@ -33,18 +35,21 @@ void addCushion(Mesh& mesh, glm::vec2 center, glm::vec2 tangent, glm::vec2 outwa
         point(0.0f, halfHeight, 0.04f), point(-halfWidth, 0.0f, 0.04f),
         point(0.0f, -halfHeight, 0.04f)};
     const auto bulge = point(0.0f, 0.0f, 0.54f);
+    constexpr glm::vec2 uv[]{{1,.5f},{.5f,1},{0,.5f},{.5f,0}};
     for (int i = 0; i < 4; ++i) {
         const int next = (i + 1) % 4;
-        addTriangle(mesh, front[i], front[next], bulge);
+        const auto normal = glm::normalize(glm::cross(front[next]-front[i], bulge-front[i]));
+        addSmoothTriangle(mesh, {front[i],normal,uv[i]}, {front[next],normal,uv[next]},
+                          {bulge,normal,{.5f,.5f}});
     }
-    // Close the hidden rear with a flat cap, retaining the original front facets.
-    addQuad(mesh, front[3], front[2], front[1], front[0]);
 }
 
 }  // namespace
 
-StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx) {
+StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx, GLuint plinthTexture, GLuint cushionTexture) {
     StadiumShell shell;
+    shell.plinthTexture = plinthTexture;
+    shell.cushionTexture = cushionTexture;
     const auto radii = layout.outerSize * 0.5f;
     const auto facade = radii - glm::vec2{facadeInset};
     const float bay = fullTurn / facadeBays;
@@ -85,7 +90,22 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
         }
     }
 
+    for (auto& triangle : shell.plinth) {
+        const auto angle = [](glm::vec3 p) { return std::atan2(p.z, p.x); };
+        const float origin = angle(triangle.vertices.front().position);
+        for (auto& vertex : triangle.vertices) {
+            const float along = origin + std::remainder(angle(vertex.position) - origin, fullTurn);
+            vertex.uv = {along * radii.x / 3.0f, vertex.position.y / 3.0f};
+        }
+    }
+
     // The upper backing is a single closed ring. Portal cuts end at the plinth.
+    // Match the sloping roof underside at both wall faces on the same 48 rays.
+    const float roofRun = radii.x - (layout.innerSize.x * .5f + 2.2f);
+    const float slope = (layout.roofHeight - .50f - layout.shellSpringHeight) / roofRun;
+    const auto wallRise = [&](float inset) {
+        return glm::vec3{0,layout.shellSpringHeight - lowerWallHeight + inset * slope,0};
+    };
     for (int i = 0; i < backingSlices; ++i) {
         const float a = fullTurn * i / backingSlices;
         const float b = fullTurn * ((i + 1) % backingSlices) / backingSlices;
@@ -95,16 +115,21 @@ StadiumShell makeStadiumShell(const StadiumLayout& layout, citylab::Context& ctx
             const auto p = ovalPoint(radii, angle);
             return glm::vec3{p.x, y, p.y};
         };
-        const float lo = lowerWallHeight, hi = layout.shellSpringHeight;
+        const float lo = lowerWallHeight;
         const auto oa = point(outer, a, lo), ob = point(outer, b, lo);
         const auto ia = point(inner, a, lo), ib = point(inner, b, lo);
-        const glm::vec3 up{0.0f, hi - lo, 0.0f};
-        addQuad(shell.walls, ob, oa, oa + up, ob + up);
-        addQuad(shell.walls, ia, ib, ib + up, ia + up);
-        addQuad(shell.walls, oa + up, ia + up, ib + up, ob + up);
-        addQuad(shell.walls, ob, ib, ia, oa);
+        const auto outerUp = wallRise(radii.x - outer.x);
+        const auto innerUp = wallRise(radii.x - inner.x);
+        addQuad(shell.walls, ob, oa, oa + outerUp, ob + outerUp);
+        addQuad(shell.walls, ia, ib, ib + innerUp, ia + innerUp);
+        if (i % 2 == 0) {
+            // Mount on the inside of the actual flat bay, clear of the cushion panels.
+            const auto inward = glm::normalize(glm::cross(ib - ia, innerUp));
+            const auto foot = (ia + ib) * .5f + inward * .05f;
+            shell.mullions.push_back(foot);
+            shell.mullions.push_back(foot + glm::vec3{0,layout.shellSpringHeight + .20f - lo,0});
+        }
     }
-
     const float rowHeight = (layout.shellSpringHeight - lowerWallHeight) / facadeRows;
     for (int row = 0; row < facadeRows; ++row) {
         for (int section = 0; section < facadeBays; ++section) {
@@ -128,8 +153,9 @@ namespace {
 
 void drawShellBase(const StadiumShell& shell) {
     drawMesh(shell.walls, palette::steel);
-    drawMesh(shell.plinth, palette::concrete);
+    drawTexturedMesh(shell.plinth, palette::concrete, shell.plinthTexture);
     drawMesh(shell.portalFrames, {0.74f, 0.74f, 0.75f});
+    drawSteelLines(shell.mullions,{.25f,.29f,.33f});
 }
 
 struct PanelMaterial {
@@ -150,24 +176,23 @@ void ArchitectureLists::compile(const StadiumShell& shell) {
     base_.compile([&] { drawShellBase(shell); });
     for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
         const auto& panel = panelMaterials[i];
-        panels_[i].compile([&] { drawMesh(shell.*panel.mesh, panel.paint); });
+        panels_[i].compile([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });
     }
 }
 
 void ArchitectureLists::draw(const StadiumShell& shell, float nightLight, float celebration, float pulse) const {
     base_.draw([&] { drawShellBase(shell); });
-    glPushAttrib(GL_LIGHTING_BIT);
+    const ScopedMaterial finish{semiGloss};
     for (std::size_t i = 0; i < panelMaterials.size(); ++i) {
         const auto& panel = panelMaterials[i];
         const auto red = glm::vec3{.93f,.02f,.10f};
         const auto white = glm::vec3{.94f,.91f,.92f};
         const auto flash = glm::mix(red,white,i == 1 ? 1-pulse : pulse);
-        const auto glow = glm::mix(panel.glow*nightLight,flash,celebration);
+        const auto glow = glm::mix(panel.glow,flash,celebration)*nightLight;
         const GLfloat emission[] = {glow.r,glow.g,glow.b,1};
         glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
-        panels_[i].draw([&] { drawMesh(shell.*panel.mesh, panel.paint); });
+        panels_[i].draw([&] { drawTexturedMesh(shell.*panel.mesh, panel.paint, shell.cushionTexture, panel.paint); });
     }
-    glPopAttrib();
 }
 
 }  // namespace team12

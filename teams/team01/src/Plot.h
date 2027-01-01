@@ -19,7 +19,7 @@ struct PlotLayout {
           courtX(0.55f * halfWidth),
           courtZ(halfDepth - 14.2f) {}
 
-    static constexpr float observatoryRadius = 16.0f;
+    static constexpr float observatoryRadius = 18.0f;
     static constexpr float observatoryRoofY = 17.2f;
     static constexpr float entranceDepth = 1.9f;
     static constexpr float planetariumHalfWidth = 14.0f;
@@ -42,11 +42,15 @@ struct PlotLayout {
     float courtZ;
 };
 
-void drawSite(const PlotLayout& layout);
-void drawCampusGrounds(const PlotLayout& layout);
+void drawSite(const PlotLayout& layout, GLuint pavingTexture, bool distant);
+constexpr int orbitingPlanetMeshCount = 3;
+GLuint cacheOrbitingPlanetMeshes();
+void drawOrbitingPlanets(const PlotLayout& layout, double seconds, float dusk, GLuint meshes);
+void drawCampusGrounds(const PlotLayout& layout, bool distant);
 void addCampusColliders(citylab::Context& ctx, const PlotLayout& layout);
 void addSiteColliders(citylab::Context& ctx, const PlotLayout& layout);
 void drawObservatory();
+void drawObservatoryNormals(float time, float shutter);
 void addObservatoryColliders(citylab::Context& ctx, const PlotLayout& layout);
 struct TransformDemo {
     bool showVertex = false;
@@ -54,6 +58,12 @@ struct TransformDemo {
 };
 
 void drawPlanetarium();
+void drawPlanetariumNormals();
+void drawPavilionNormals(float localZ);
+float planetariumAisleHeight(float localZ);
+bool insidePlanetariumTheater(const glm::vec3& eye);
+bool canSeePlanetariumInterior(const glm::vec3& eye);
+void drawTheaterInterior();
 void drawPlanetariumShade(const TransformDemo& demo);
 void addPlanetariumColliders(citylab::Context& ctx, const PlotLayout& layout);
 

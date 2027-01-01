@@ -8,7 +8,7 @@ class BroadcastCamera {
 public:
     void init(const StadiumLayout& layout, glm::vec3 ballPosition);
     void update(glm::vec3 ballPosition);
-    void draw() const;
+    void draw(float night = 0.0f) const;
     glm::mat4 lensFrame() const;
 
 private:

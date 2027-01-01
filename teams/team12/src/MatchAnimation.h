@@ -30,8 +30,11 @@ private:
     glm::quat rollFrom(glm::quat orientation, glm::vec3 displacement) const;
     void sampleShot();
     void drawBall() const;
+    void drawKeepers() const;
 
     DisplayList ballList_;
+    std::array<DisplayList,2> keeperBodies_, keeperLimbs_;
+    Mesh keeperLimb_;
     Mesh whitePanels_;
     Mesh darkPanels_;
     glm::vec3 ballPosition_{};

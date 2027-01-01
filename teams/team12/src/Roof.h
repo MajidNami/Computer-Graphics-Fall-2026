@@ -26,40 +26,42 @@ struct StadiumRoof {
     Mesh membrane;
     Mesh fascia;
     Mesh liner;
-    Mesh banners;
-    Mesh lettering;
+    GLuint membraneTexture = 0;
     Mesh scoreboard;
+    Mesh scoreboardBezel;
+    glm::vec3 scoreboardOffset;
     glm::vec2 scoreboardPrint;
+    std::vector<glm::vec3> roofCables;
+    std::array<Mesh,3> scoreboardCrests;
     Mesh clockText;
     ScoreText teamNames;
     ScoreText timer;
     GLuint scoreFont = 0;
     Mesh goalStrip;
-    Mesh trusses;
-    Mesh roofRing;
-    Mesh lampHousings;
-    Mesh lampFaces;
-    std::array<glm::vec3, 6> bannerFixtures;
+    Mesh floodlightLenses;
+    Mesh ribs;
+    Mesh openingRing;
+    std::vector<glm::vec3> lightBars;
+    std::vector<glm::vec3> speakers;
     std::vector<RoofSupport> supports;
     glm::vec3 canopyHinge;
 };
 
-StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx);
+StadiumRoof makeStadiumRoof(const StadiumLayout& layout, citylab::Context& ctx,
+                           GLuint membraneTexture = 0);
 void drawStadiumRoof(const StadiumRoof& roof);
 void updateScoreboard(const StadiumRoof& roof, const StadiumCelebration& celebration,
                       ScoreText& score, ScoreText& announcement);
+void updateScoreClock(StadiumRoof& roof, int seconds);
 void drawScoreboardContent(const StadiumRoof& roof, const ScoreText& score, const ScoreText& announcement, bool active);
 
 class RoofSignLists {
 public:
     void compile(const StadiumRoof& roof);
-    void draw(const StadiumRoof& roof, float nightLight, const StadiumCelebration& celebration) const;
+    void draw(const StadiumRoof& roof, float nightLight) const;
 
 private:
-    DisplayList fixtures_;
-    DisplayList lampFaces_;
-    DisplayList banners_;
-    DisplayList lettering_;
+    DisplayList floodlightLenses_;
     DisplayList scoreboard_;
 };
 
