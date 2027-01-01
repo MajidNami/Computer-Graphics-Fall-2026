@@ -23,7 +23,7 @@ private:
         glm::vec2 origin;
         float outward;
         std::array<Column, columns + 1> wave;
-        Mesh primary, secondary;
+        Mesh cloth;
     };
     std::array<Flag, 4> flags_{};
     GLuint atlas_ = 0;
