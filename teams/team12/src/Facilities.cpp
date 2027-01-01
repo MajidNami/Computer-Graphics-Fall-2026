@@ -52,9 +52,17 @@ constexpr std::array<SolidBox, 8> operationsObstacles{{
     {{-5.575f, 1.97f, 3.84f}, {0.85f, 3.70f, 0.32f}, palette::facadeWhite},
     {{-1.325f, 1.97f, 3.84f}, {3.25f, 3.70f, 0.32f}, palette::facadeWhite},
     {{5.40f, 1.97f, 3.84f}, {1.20f, 3.70f, 0.32f}, palette::facadeWhite},
-    {{-0.8f, 1.04f, -2.95f}, {3.00f, 1.84f, 0.82f}, palette::steel},
-    {{4.45f, 0.53f, -2.60f}, {1.45f, 0.82f, 1.22f}, palette::facadeRed},
+    {{-1.75f, .56f, -1.65f}, {3.50f, .88f, .92f}, graphite},
+    {{-.55f, 1.22f, -3.20f}, {1.55f, 2.20f, .74f}, graphite},
 }};
+
+constexpr SolidBox broadcastVan{{2.55f,1.00f,.08f},{1.98f,1.76f,5.03f},palette::facadeWhite};
+
+void placeOperations(const Footprint& operations) {
+    glTranslatef(operations.center.x,0,operations.center.y);
+    const float scale = operations.size.x/operationsCenterSize.x;
+    glScalef(scale,scale,scale);
+}
 
 constexpr glm::vec3 operationsDoorPivot{-5.12f, 0.0f, 3.78f};
 constexpr float operationsDoorAngle = 65.0f;
@@ -875,40 +883,45 @@ void drawParking(const Footprint& parking, GLuint signs) {
     drawWayfinding(signs,Wayfinding::Accessible,{accessible.x,1.47f,accessible.y+.045f},1.48f,.32f,false);
 }
 
-void drawOperationsCenter(const Footprint& operations, const StadiumTextures& textures) {
+void drawOperationsCenter(const Footprint& operations, const StadiumTextures& textures, GLuint signs) {
     const ScopedMatrix building;
     const float scale = operations.size.x / operationsCenterSize.x;
-    glTranslatef(operations.center.x, 0.0f, operations.center.y);
-    glScalef(scale, scale, scale);
-
-    drawClerestories(6,4,2.55f);
-    drawBox({0, 0.06f, 0}, {12.0f, 0.12f, 8.0f}, palette::concrete);
+    placeOperations(operations);
+    drawBox({0,.06f,0},{12,.12f,8},palette::concrete);
     for (std::size_t i = 0; i < operationsObstacles.size(); ++i) {
         const auto& box = operationsObstacles[i];
-        if (i < 6) drawBuildingWall(box, scale, textures.concrete);
-        else drawBox(box.center, box.size, box.color);
+        if (i == 4) {
+            // The original full-height collider also represents the glazing.
+            drawBuildingWall({{-1.325f,.63f,3.84f},{3.25f,1.02f,.32f},box.color},scale,textures.concrete);
+        } else if (i < 6) drawBuildingWall(box,scale,textures.concrete);
+        else drawBox(box.center,box.size,box.color);
     }
-    drawSheetRoof({0, 3.88f, 0.06f}, {12.38f, 0.23f, 8.30f}, scale, textures.roof);
-    drawBox({0, 3.58f, 4.00f}, {12.34f, 0.55f, 0.30f}, palette::facadeRed);
-    drawBox({0, 3.23f, 4.05f}, {12.33f, 0.12f, 0.41f}, palette::facadeWhite);
-    drawBox({-4.05f, 2.93f, 3.84f}, {2.30f, 0.64f, 0.32f}, palette::facadeWhite);
-    for (float x : {0.30f, 4.80f}) {
-        drawBox({x, 1.61f, 4.03f}, {0.18f, 2.97f, 0.36f}, palette::steel);
-    }
+    drawSheetRoof({0,3.88f,.06f},{12.38f,.23f,8.30f},scale,textures.roof);
+    drawBox({0,3.58f,4.00f},{12.34f,.55f,.30f},palette::facadeRed);
+    drawBox({0,3.23f,4.05f},{12.33f,.12f,.41f},palette::facadeWhite);
+    drawBox({-4.05f,2.93f,3.84f},{2.30f,.64f,.32f},palette::facadeWhite);
+    for (float x : {-2.92f,-1.31f,.30f,4.80f})
+        drawBox({x,2.16f,3.92f},{.10f,2.06f,.23f},palette::steel);
+    drawWayfinding(signs,Wayfinding::Broadcast,{-.55f,3.59f,4.158f},8.15f,.47f,false);
+    drawWayfinding(signs,Wayfinding::TechnicalBay,{2.56f,2.93f,3.99f},3.55f,.33f,false);
 
-    // Glazing above a closed service bay, beside the open pedestrian entrance.
-    drawBox({2.56f, 1.42f, 3.83f}, {4.36f, 2.60f, 0.19f}, palette::steel);
-    for (int slat = 0; slat < 6; ++slat) {
-        drawBox({2.56f, 0.28f + slat * 0.36f, 3.94f}, {4.28f, 0.045f, 0.026f}, palette::concrete);
-    }
-    {
-        const ScopedMaterial finish{polished};
-        for (float x : {1.20f, 2.56f, 3.92f})
-            drawBox({x, 2.95f, 3.89f}, {1.24f, 0.37f, 0.125f}, windowGlass);
-    }
-    drawBox({-1.35f, 2.00f, 4.015f}, {2.30f, 1.04f, 0.09f}, palette::steel);
-    { const ScopedMaterial finish{polished}; drawBox({-1.35f, 2.00f, 4.070f}, {2.14f, 0.88f, 0.03f}, windowGlass); }
-    drawBox({-1.35f, 2.00f, 4.093f}, {0.06f, 0.90f, 0.035f}, palette::facadeWhite);
+    // The shutter is parked overhead, leaving the vehicle and kit visible.
+    drawBox({2.56f,3.07f,3.31f},{4.34f,.22f,1.19f},palette::steel);
+    drawBox(broadcastVan.center,broadcastVan.size,broadcastVan.color);
+    drawVerticalPanel({2.55f,1.48f,2.598f},1.81f,.48f,windowGlass);
+    drawVerticalPanel({2.55f,.77f,2.599f},1.92f,.20f,palette::facadeRed);
+    drawWayfinding(signs,Wayfinding::TechnicalBay,{2.55f,.78f,2.600f},1.32f,.17f,false);
+    for (float x : {1.47f,3.63f}) for (float z : {-1.55f,1.57f})
+        drawBox({x,.30f,z},{.23f,.42f,.53f},graphite);
+    drawBox({4.48f,.64f,-2.46f},{.98f,1.04f,.97f},graphite);
+    drawVerticalPanel({4.48f,.66f,-1.972f},.83f,.09f,metal);
+
+    // Operator displays and the equipment rack are visible through the front wall.
+    for (float x : {-2.66f,-.84f})
+        drawBox({x,1.35f,-1.65f},{1.48f,.64f,.13f},graphite);
+    drawVerticalPanel({-1.75f,2.38f,-3.651f},3.0f,.88f,graphite);
+    for (float y : {.68f,1.05f,1.42f,1.79f})
+        drawVerticalPanel({-.55f,y,-2.826f},1.33f,.09f,metal);
 
     {
         const ScopedMatrix door;
@@ -1028,7 +1041,7 @@ StadiumFacilities makeFacilities(const StadiumLayout& layout, citylab::Context& 
         addBoxCollider(ctx, operationsOrigin, operationsScale, box);
     }
     addBoxCollider(ctx, operationsOrigin, operationsScale,
-                   {{2.55f, 1.58f, 3.84f}, {4.50f, 2.92f, 0.32f}, palette::steel});
+                   broadcastVan);
     const float doorAngle = glm::radians(operationsDoorAngle);
     const glm::vec3 doorDirection{std::cos(doorAngle), 0.0f, -std::sin(doorAngle)};
     const auto doorSegment = glm::abs(doorDirection * (operationsDoorWidth / 3.0f)) +
@@ -1066,7 +1079,7 @@ void drawFacilitiesGround(const StadiumLayout& layout, const StadiumFacilities& 
 void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facilities,
                     const StadiumTextures& textures) {
     drawParking(layout.parking, facilities.wayfinding);
-    drawOperationsCenter(layout.operationsCenter, textures);
+    drawOperationsCenter(layout.operationsCenter, textures, facilities.wayfinding);
     drawFanShop(layout.fanShop, facilities.wayfinding, textures);
     drawTicketOffice(layout.ticketOffice, facilities.wayfinding, textures.wood, textures.concrete);
     drawPlaza(layout, facilities.wayfinding, facilities.entranceCanopy, textures.cloth, textures.wood);
@@ -1079,6 +1092,26 @@ void drawFacilities(const StadiumLayout& layout, const StadiumFacilities& facili
 
 void drawFacilityGlass(const StadiumLayout& layout, glm::vec3 camera) {
     if (showingNormals()) return;
+    {
+        const ScopedMatrix frame;
+        placeOperations(layout.operationsCenter);
+        const ScopedMaterial finish{polished};
+        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glColor4f(.63f,.75f,.84f,.16f);
+        const auto& operations = layout.operationsCenter;
+        const float front = operations.center.y+3.985f*operations.size.x/operationsCenterSize.x;
+        glNormal3f(0,0,camera.z >= front ? 1.f : -1.f);
+        glBegin(GL_QUADS);
+        glVertex3f(-2.92f,1.14f,3.985f);
+        glVertex3f(.30f,1.14f,3.985f);
+        glVertex3f(.30f,3.20f,3.985f);
+        glVertex3f(-2.92f,3.20f,3.985f);
+        glEnd();
+        glPopAttrib();
+    }
     const auto& shop = layout.fanShop;
     const float scale = shop.size.x / fanShopSize.x;
     const glm::vec3 origin{shop.center.x, 0, shop.center.y};
@@ -1166,7 +1199,6 @@ void drawFacilityLights(const StadiumLayout& layout, float night) {
             drawClerestories(halfWidth,halfDepth,2.55f,false,true);
         };
         clerestoryGlow(shop,8,5);
-        clerestoryGlow(layout.operationsCenter,6,4);
         const auto& office = layout.ticketOffice;
         const ScopedMatrix booth;
         glTranslatef(office.center.x,0,office.center.y);

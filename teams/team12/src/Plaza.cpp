@@ -23,7 +23,7 @@ constexpr std::array<std::string_view, signCount> signs{{
     "01  EUR 25", "02  EUR 25", "HOME / AWAY", "SCARVES", "FOOTBALLS",
     "CHECKOUT", "ACCESSIBLE", "PARKING ENTRY", "PARKING EXIT", "TICKETS", "FC BAYERN FAN SHOP", "OPEN 10:00-20:00", "MATCHDAY COLLECTION",
     "EUR 89", "EUR 18", "EUR 24", "TICKET VALIDATION", "PAY HERE",
-    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "ARENA BROADCAST / VAR", "TECHNICAL BAY"
 }};
 
 glm::vec2 portalColumn(const StadiumLayout& layout, float side) {

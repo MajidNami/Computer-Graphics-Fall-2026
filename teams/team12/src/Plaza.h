@@ -18,7 +18,7 @@ enum class Wayfinding {
     Arena, Stadium, Tickets, Shop, Parking, TicketOne, TicketTwo,
     Kits, Scarves, Footballs, Checkout, Accessible, Entry, Exit, TicketOffice, FanShop, Hours, Matchday, JerseyPrice, ScarfPrice, BallPrice, Validate,
     Pay, Stall01, Stall02, Stall03, Stall04, Stall05, Stall06,
-    Stall07, Stall08, Stall09, Stall10, Stall11, Stall12, Count
+    Stall07, Stall08, Stall09, Stall10, Stall11, Stall12, Broadcast, TechnicalBay, Count
 };
 
 GLuint makeWayfinding(citylab::Context& ctx);
